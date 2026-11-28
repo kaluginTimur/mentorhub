@@ -44,8 +44,8 @@ No commitment and no order.
 - End-to-end tests of scenarios on the real stack, with their own data rather than the sample center's.
 - Every `dev` start now cleans the dev database, so a `dev` run no longer freezes a migration: reword that statement in `docs/development/backend.md` (How to run) and relax the hooks in `.claude/hooks/` that rely on it.
 - Pages of a user, such as a student or a mentor, reached from their name on every screen that shows it (a track, a calendar, an assignment), with what is relevant about them.
-- Contrast of mockups measured, not estimated: `ui-designer` has no tool to compute WCAG ratios, so its contrast in both themes is a guess until someone checks it; give every mockup a measured check of its foreground and background pairs.
 - Quieter buttons in the dark theme: the Helm outline button (`bg-input/30` with its border) and the primary button read as too bright on dark surfaces; tone them down for the whole app.
+- Focus rings of 3:1: the Helm focus ring (`ring-ring/50`, 3 px) is estimated at about 1.9:1 against the page in the light theme (not measured), under the 3:1 of WCAG 2.2 SC 1.4.11; fields reach 3:1 through the border that turns `--ring` on focus, buttons and other controls without that border may not. Measure the app's controls and fix the ring for the whole app.
 - The indeterminate loading bar honours `prefers-reduced-motion`: a static or slowly pulsing bar for users who asked their system to reduce motion; app-wide, not required by WCAG AA.
 - Bulk enrollment: a coordinator enrolls several students on a track at once.
 - My tracks for a coordinator: a "My track" pill, a filter of all, mine and not mine, own tracks first, a quick action on the home page, the list in the profile.
