@@ -1,6 +1,6 @@
 ---
 name: browser
-description: How an agent looks at the running app and at an approved mockup in a headless browser - playwright-cli commands, sessions per persona, sign-in, screenshots, reaching states, the restricted mockup session. Preloaded into manual-tester and frontend-dev; not a task of its own.
+description: How an agent looks at the running app and at an approved mockup in a headless browser - playwright-cli commands, sessions per persona, sign-in, screenshots, reaching states, the restricted mockup session. Preloaded into manual-tester and frontend-dev, and into ui-designer for the mockup session only; not a task of its own.
 ---
 
 The procedure for looking at the running MentorHub application and at an approved mockup. The stack must be up first (`node scripts/stack.mjs start`, as your own definition says). What you do with what you see, report it or fix it, is in your own definition.
@@ -31,7 +31,7 @@ The owner approved the mockup, so a difference from it is a defect unless the pl
    ```
    cd <repo>/frontend && PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=true ~/.nvm/nvm-exec npx playwright-cli -s=mockup open file://<repo>/.screens/<change>/mockups/<screen>.html --browser=chromium
    ```
-   Open nothing but the mockup in that session: it can read every local file, so `guard-bash.mjs` lets it only look at the page (no `goto`, `eval` or other navigation, script or file command); run the command above exactly as written, and name every session as `-s=<name>`, with no `$`, backtick, ` -s` or ` --s` elsewhere in a `playwright-cli` command, typed text included. A refusal means the command is not allowed there: do not rephrase it. Switch it between the themes with the mockup's theme button.
+   Open nothing but the mockup in that session: it can read every local file, so `guard-bash.mjs` lets it only look at the page (no `goto`, `eval` or other navigation, script or file command; `console` reads its errors), with the options this skill uses and `--filename=` only into `../.screens/`; run the command above exactly as written, and name every session as `-s=<name>`, with no `$`, backtick, ` -s` or ` --s` elsewhere in a `playwright-cli` command, typed text included. A refusal means the command is not allowed there: do not rephrase it. Switch it between the themes with the mockup's theme button.
 2. For each state of the chosen variant that the mockup shows (its headings name the state and the width), screenshot that part of the mockup (`screenshot <locator> --filename=../.screens/<change>/<run>/mockup-<state>-<width>-<theme>.png`) and the built screen in the same state, at the same width (`resize 1280 800`, `resize 390 844`) and in the same theme. Read both back. The app switches its theme in the top bar: the button named `Theme: …` opens a menu with Light, Dark and System.
 3. Name every visual difference: tints and backgrounds, lines and borders, underlines and other text decoration, spacing, alignment, sizes, icons, texts. Keep both screenshots for each, and the plan's line when the Design decides it. Data that differs (other names, other counts) is not a difference.
 

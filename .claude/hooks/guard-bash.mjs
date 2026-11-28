@@ -1,10 +1,13 @@
 import path from 'node:path';
 import {
   DEFAULT_BRANCH_REASON,
+  MOCKUP_COMMAND,
   MIGRATION_IN_MAIN_REASON,
   MIGRATION_DIR,
   deny,
   isMigrationInMain,
+  isMockupOpen,
+  mockupOptionsOk,
   isThisProject,
   onDefaultBranch,
   readInput,
@@ -128,31 +131,25 @@ if (migrations.length && MUTATES_FILE.test(command)) {
   }
 }
 
-// playwright-cli refuses `file:` URLs unless a session starts with unrestricted file access. Only manual-tester's mockup
-// session starts so, by the one command the browser skill (.claude/skills/browser/SKILL.md) gives, and then takes only commands that look at the page, so
-// it cannot read another local file (a `.env`, `~/.ssh`) or send one out. `playwright-cli *` in settings.json allows it
+// playwright-cli refuses `file:` URLs unless a session starts with unrestricted file access. Only the mockup session
+// (of manual-tester and ui-designer) starts so, by the one command the browser skill (.claude/skills/browser/SKILL.md)
+// gives, and then takes only commands that look at the page (MOCKUP_COMMAND in lib.mjs), so it cannot read another local file (a `.env`, `~/.ssh`) or send one out. `playwright-cli *` in settings.json allows it
 // all, so the hook accepts exact forms only; an unknown form is refused, never parsed.
 const FILE_ACCESS = /PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS|allowUnrestrictedFileAccess|cli\.config\.json/;
 const UNCLEAR_SESSION = /PLAYWRIGHT_CLI_SESSION|[$`]|\s--s|\s-s(?!=)/;
 const MOCKUP_SESSION = /\s-s=mockup(?=\s|$)/;
-const MOCKUP_COMMAND = /\s-s=mockup (close|click|hover|press|mousewheel|resize|snapshot|find|screenshot|reload|set-color-scheme)(\s|$)/;
 const MOCKUP_ONLY =
   'Local files open only by the mockup command of the browser skill, exactly as written there; name a session only as ' +
   '`-s=<name>`, with no `$`, backtick, ` -s` or ` --s` elsewhere in the command, typed text included; the mockup session ' +
-  'takes only commands that look at the page. A refusal means the command is not allowed: do not rephrase it to get past this.';
-const isMockupOpen = (s) =>
-  new RegExp(
-    '^PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=true ~/\\.nvm/nvm-exec npx playwright-cli -s=mockup open file://' +
-      toPosix(repoRoot(cwd) ?? '/nonexistent').replace(/[.*+?^${}()|[\]\\]/g, '\\$&') +
-      '/\\.screens/[\\w-]+/mockups/[\\w-]+\\.html --browser=chromium$',
-  ).test(s);
-
+  'takes only commands that look at the page, with the options of the skill and output only into `../.screens/`. A refusal means the command is not allowed: do not rephrase it to get past this.';
 // What the shell runs, so a commit message that names the variable passes; a playwright-cli command with its quoted text.
 const runs = executed(command).split(/&&|\|\||[;|\n]/).map((s) => s.replace(/\s+/g, ' ').trim());
 const checked = runs.some((s) => /\bplaywright-cli\b/.test(s)) ? segments.map((s) => s.replace(/["']/g, '')) : runs;
-for (const s of checked) {
+checked.forEach((s, i) => {
   const playwright = /\bplaywright-cli\b/.test(s);
   const fileAccess = FILE_ACCESS.test(s) || (playwright && /--config\b|\bfile:/i.test(s));
-  const badSession = playwright && (UNCLEAR_SESSION.test(s) || (MOCKUP_SESSION.test(s) && !MOCKUP_COMMAND.test(s)));
-  if ((fileAccess || badSession) && !isMockupOpen(s)) deny(`Blocked: \`${s}\`. ${MOCKUP_ONLY}`);
-}
+  const badSession =
+    playwright &&
+    (UNCLEAR_SESSION.test(s) || (MOCKUP_SESSION.test(s) && !(MOCKUP_COMMAND.test(s) && mockupOptionsOk(checked === runs ? s : segments[i]))));
+  if ((fileAccess || badSession) && !isMockupOpen(s, repoRoot(cwd))) deny(`Blocked: \`${s}\`. ${MOCKUP_ONLY}`);
+});
