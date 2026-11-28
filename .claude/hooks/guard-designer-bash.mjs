@@ -1,6 +1,7 @@
 // PreToolUse hook of `ui-designer` on Bash: it has the shell only to look at its own mockup in the mockup session of the
 // browser skill, so it runs nothing else. guard-bash.mjs still applies on top. Accepted, joined only by `&&`:
 //   mkdir -p <repo>/.screens/<change>/mockups/shots
+//   node <repo>/scripts/mockup-contrast.mjs <repo>/.screens/<change>/mockups/<screen>.html
 //   cd <repo>/frontend, then
 //   the open command of the browser skill, exactly (isMockupOpen), or
 //   ~/.nvm/nvm-exec npx playwright-cli -s=mockup <a command of MOCKUP_COMMAND> ..., with the options of
@@ -15,6 +16,7 @@ const repo = root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const ONLY =
   'ui-designer runs only the commands of "Look at it" in its definition: `mkdir -p <repo>/.screens/<change>/mockups/shots`, ' +
+  '`node <repo>/scripts/mockup-contrast.mjs <repo>/.screens/<change>/mockups/<screen>.html`, ' +
   'and `cd <repo>/frontend && ` followed by the open command of the browser skill or a command of the mockup session, ' +
   'with its options as written there and screenshots and snapshots into `../.screens/<change>/mockups/shots/`. ' +
   'A refusal means the command is not allowed: do not rephrase it; say in your report what you could not check.';
@@ -25,6 +27,7 @@ if (input.tool_input?.run_in_background === true || /[;|<>$`\\\n&]/.test(command
 
 const CD = new RegExp(`^cd ${repo}/frontend$`);
 const MKDIR = new RegExp(`^mkdir -p ${repo}/\\.screens/[\\w-]+/mockups/shots$`);
+const CONTRAST = new RegExp(`^node ${repo}/scripts/mockup-contrast\\.mjs ${repo}/\\.screens/[\\w-]+/mockups/[\\w-]+\\.html$`);
 const LOOK = /^~\/\.nvm\/nvm-exec npx playwright-cli -s=mockup \S+/;
 const SHOTS = /^\.\.\/\.screens\/[\w-]+\/mockups\/shots\/[\w.-]+\.(png|md)$/;
 
@@ -37,7 +40,7 @@ for (const raw of command.split('&&')) {
     inFrontend = true;
     continue;
   }
-  if (MKDIR.test(s)) continue;
+  if (MKDIR.test(s) || CONTRAST.test(s)) continue;
   const open = isMockupOpen(s, root);
   const look =
     LOOK.test(s) &&

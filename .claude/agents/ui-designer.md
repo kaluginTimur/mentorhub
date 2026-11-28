@@ -35,11 +35,11 @@ The plan's path and the screens to design: what each must show, for which person
 One self-contained HTML file per screen, `.screens/<change>/mockups/<screen>.html`, that loads and navigates to nothing: every URL in it is `#...` or `data:`, icons are inline `<svg>`, the script only toggles classes and attributes. A hook refuses anything else, since you open the file in a session that can read local files.
 
 - **Variants:** two or three, labelled A, B, C, each a different structure (a column against a row of chips against a popover), not the same layout in other colors. Each says in one line what it is good and bad at. Follow the patterns of `docs/ui/guidelines.md`; when a variant departs from one, say which and why.
-- **Theme:** copy the values of the semantic tokens the screen uses from `:root` and `.dark` in `frontend/src/styles/tailwind.css` into CSS variables, and add a button that switches the theme. Never invent a color: the brand must stay a token change.
+- **Theme:** copy the values of the semantic tokens the screen uses from `:root` and `.dark` in `frontend/src/styles/tailwind.css` into CSS variables, with the dark values under the `dark` class on `<html>` as in the app, and add a button that toggles that class. Never invent a color: the brand must stay a token change.
 - **Sizes:** each variant at desktop width (1280 px) and at phone width (390 px), side by side or one under the other.
 - **States:** the ones the brief names, and the ones the data makes likely: an empty list, one item and many, a long name or email, the marks of an inactive user, the view of each role that differs.
 - **Real content:** the personas' names and data, and the texts the screen would show, in English. Show what a click opens (a popover, a dialog) as a static open copy next to the variant.
-- **Readable for everyone:** contrast at WCAG AA in both themes; color never carries meaning alone; a mark or an icon has its words.
+- **Readable for everyone:** contrast at WCAG 2.2 AA in both themes, measured (step 4 of **Look at it**): 4.5:1 for text (3:1 for large text), 3:1 for an icon without words beside it, for the boundary of a field, checkbox, radio or switch, and for the focus indicator. Style focus with `:focus-visible`, so that the measurement sees it. Color never carries meaning alone; a mark or an icon has its words.
 - Prefer what `frontend/src/app/shared/` already has (dialog, popover, paginator, chips); name a new component a variant would need.
 
 ## Look at it
@@ -48,6 +48,7 @@ Before every report, the first and each round's, open the mockup in a headless b
 
 ```
 mkdir -p <repo>/.screens/<change>/mockups/shots
+node <repo>/scripts/mockup-contrast.mjs <repo>/.screens/<change>/mockups/<screen>.html
 cd <repo>/frontend && PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=true ~/.nvm/nvm-exec npx playwright-cli -s=mockup open file://<repo>/.screens/<change>/mockups/<screen>.html --browser=chromium
 cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=mockup console
 cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=mockup resize 1280 900
@@ -62,7 +63,8 @@ cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=mockup close
 1. Open the mockup and read `console`: an error there is a defect of the mockup, fix it first.
 2. Screenshot the whole page in each theme, switching with the mockup's own theme button, and each variant at 1280 and at 390 px. Give each frame an `id`, so that it is its own locator. Read every screenshot back with `Read`.
 3. Look for what breaks: a frame that does not render or is empty, text that overflows, wraps badly or is cut, a row that does not fit its width, overlapping elements, a state the brief names that is missing, text that is hard to read in either theme. Fix it in the file with `Edit` (the shell runs nothing but the commands above), `reload` the page and look again, until nothing is broken.
-4. Close the session. The screenshots stay in `shots/`, and the report names what you checked and what you could not.
+4. Measure the contrast: run `scripts/mockup-contrast.mjs` on the mockup (the command above). It checks both themes itself, text by axe-core and icons, boundaries and focus indicators against 3:1, and lists every pair below its ratio with the frame's `id`. Fix each one with `Edit` and run it again, until it prints `PASS`. What it lists as not measured (a background image or gradient, a control the browser draws, focus shown by a change of color) you judge in the screenshots, and name in the report. Never estimate a ratio yourself.
+5. Close the session. The screenshots stay in `shots/`, and the report names what you checked and what you could not.
 
 ## Rounds
 
@@ -91,6 +93,7 @@ The owner's remarks come in their own words and language, with the paths of any 
 
 ### Checked in the browser
 - Console: no errors | <errors left, and why>
+- Contrast: PASS | <each pair still below its ratio, which makes the report BLOCKED>; not measured: none | <each item, and what the screenshots show>
 - Seen: <variants, widths and themes screenshotted>; fixed after looking: <what, or none>
 - Not checked: none | <what, and why (a refused command, a state the page cannot reach)>
 
