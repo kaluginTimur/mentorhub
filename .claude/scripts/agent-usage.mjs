@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { inspectsDependency } from '../hooks/lib.mjs';
 
 function fail(message) {
   console.error(`agent-usage: ${message}`);
@@ -130,11 +131,6 @@ function chainOf(file) {
   while (next.has(id) && !chain.includes(next.get(id))) chain.push((id = next.get(id)));
   return chain.map((x) => byId.get(x));
 }
-
-// Tool calls that look into a dependency's artifacts: the work api-lookup exists for.
-const dependencyInspection = /\bjavap\b|\bunzip -l\b|\bjar tf\b|dependency:build-classpath|\.m2\/repository|node_modules\//;
-const inspectsDependency = (input) =>
-  [input?.command, input?.file_path, input?.path, input?.pattern].some((v) => typeof v === 'string' && dependencyInspection.test(v));
 
 function analyse(files, window = {}) {
   const seen = new Set();
@@ -332,6 +328,9 @@ if (record) {
   console.log(`agent-usage: recorded ${rows.length} agents (${k(total)} weighted) as ${record.feature}/${record.phase} in ${path.relative(root, file)}:`);
   for (const p of perSession.filter((p) => p.first || p.agents)) console.log(`  session ${p.id}  ${p.first ?? '-'} to ${p.last ?? '-'}  ${p.agents} subagents`);
   if (since) console.log(`  calls after ${since}, the session's record of ${otherPhases.find((r) => r.recordedAt === since).phase}`);
+  // /feature reads this at the stops between phases: above about 100k it recommends `/clear` (Cost and context).
+  const main = rows.find((r) => r.agent === 'main');
+  if (main) console.log(`  main session context: ${k(main.context)} at its last call`);
   process.exit(0);
 }
 
