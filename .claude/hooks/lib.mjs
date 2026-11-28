@@ -72,3 +72,32 @@ export function deny(reason) {
   );
   process.exit(0);
 }
+
+// The mockup session of the browser skill (.claude/skills/browser/SKILL.md): the one command that opens a mockup with
+// local file access, and the commands that only look at the page afterwards. guard-bash.mjs holds every agent to them,
+// guard-designer-bash.mjs holds ui-designer to nothing else.
+export const MOCKUP_COMMAND =
+  /\s-s=mockup (close|click|hover|press|mousewheel|resize|snapshot|find|screenshot|reload|set-color-scheme|console)(\s|$)/;
+
+export function isMockupOpen(segment, root) {
+  const repo = toPosix(root ?? '/nonexistent').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(
+    '^PLAYWRIGHT_MCP_ALLOW_UNRESTRICTED_FILE_ACCESS=true ~/\\.nvm/nvm-exec npx playwright-cli -s=mockup open file://' +
+      repo +
+      '/\\.screens/[\\w-]+/mockups/[\\w-]+\\.html --browser=chromium$',
+  ).test(segment);
+}
+
+// The options a command of the mockup session may take, and where it may write: that session can read every local
+// file, so its screenshots and snapshots stay in .screens/, and an option the list does not know is refused.
+// `outputs` is the pattern a --filename must match, relative to frontend/.
+const MOCKUP_OPTION = /^(-s=mockup|--filename=\S+|--full-page|--hires|--type=(png|jpeg|webp)|--depth=\d+|--boxes|--all|--clear)$/;
+export const MOCKUP_OUTPUT = /^\.\.\/\.screens\/(?!.*\.\.)[\w./-]+$/;
+
+export function mockupOptionsOk(segment, outputs = MOCKUP_OUTPUT) {
+  const options = segment
+    .replace(/"[^"]*"|'[^']*'/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length > 1 && t.startsWith('-') && !/^-\d+(\.\d+)?$/.test(t));
+  return options.every((o) => MOCKUP_OPTION.test(o) && (!o.startsWith('--filename=') || outputs.test(o.slice(11))));
+}
