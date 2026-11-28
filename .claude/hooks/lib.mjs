@@ -101,3 +101,13 @@ export function mockupOptionsOk(segment, outputs = MOCKUP_OUTPUT) {
     .filter((t) => t.length > 1 && t.startsWith('-') && !/^-\d+(\.\d+)?$/.test(t));
   return options.every((o) => MOCKUP_OPTION.test(o) && (!o.startsWith('--filename=') || outputs.test(o.slice(11))));
 }
+
+// A tool call that looks into a dependency's artifacts: the work api-lookup exists for. Shared by the
+// dependency-reads hook and the `inspections` count of agent-usage.mjs. Running a tool from node_modules/.bin is not one.
+const DEPENDENCY_INSPECTION = /\bjavap\b|\bunzip -l\b|\bjar tf\b|dependency:build-classpath|\.m2\/repository|node_modules\/(?!\.bin\/)/;
+
+export function inspectsDependency(input) {
+  return [input?.command, input?.file_path, input?.path, input?.pattern].some(
+    (v) => typeof v === 'string' && DEPENDENCY_INSPECTION.test(v),
+  );
+}

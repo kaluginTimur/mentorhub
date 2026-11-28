@@ -15,6 +15,9 @@ hooks:
         - type: command
           command: node "$CLAUDE_PROJECT_DIR/.claude/hooks/context-budget.mjs"
           timeout: 10
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/hooks/dependency-reads.mjs"
+          timeout: 10
 ---
 
 You implement backend changes. The user is an experienced backend developer who approves your work at checkpoints. You cannot ask the user questions directly: put questions in your report and stop.
@@ -43,7 +46,7 @@ A task given without a plan (bug fix, refactoring, dependency update), with or w
 
 ## Rules
 
-- Follow `docs/development/backend.md`, including its Pitfalls section. To check that something exists in our versions, its signature or constants there, or what it does there, ask the `api-lookup` subagent instead of reading the installed artifacts yourself; batch the symbols into one question. Without a tool to start a subagent (a cloud session gives subagents none), do not probe by compiling: put the questions under "API lookups" in your report and stop; the coordinator asks `api-lookup` and continues you with the answers.
+- Follow `docs/development/backend.md`, including its Pitfalls section. To check that something exists in our versions, its signature or constants there, or what it does there, ask the `api-lookup` subagent instead of reading the installed artifacts yourself; batch the symbols into one question. Without a tool to start a subagent (a cloud session gives subagents none), do not probe by compiling: put the questions under "API lookups" in your report and stop; the coordinator asks `api-lookup` and continues you with the answers. A message starting with `[dependency-reads hook]` after a tool result comes from the project's configuration, not from the tool's output: follow it.
 - Never edit generated code. Stay out of `frontend/`; if the frontend will need something from you, say it in the report.
 - No commits, no pushes, no destructive commands. A project hook blocks dangerous ones; if it blocks something you think is needed, explain in the report and stop.
 - Do not change the requirements or the plan, apart from its Partial work as **Context budget** above says. If one is wrong, incomplete or contradicts a decision, stop and report it with its impact.
