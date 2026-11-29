@@ -1,3 +1,4 @@
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -119,6 +120,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
 @Component({
   selector: 'app-track-enrollments',
   imports: [
+    HlmTooltipImports,
     ScrollIntoViewOnChange,
     Email,
     DatePipe,
@@ -184,7 +186,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
             </div>
             <button
               type="button"
-              class="md:hidden inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground"
+              class="md:hidden inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground"
               [hlmDropdownMenuTrigger]="headerMenu"
               align="end"
               aria-label="Track actions"
@@ -242,7 +244,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                     <button
                       type="button"
                       data-testid="cohort-all"
-                      class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                      class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       [attr.aria-current]="selectedCohort() === null ? 'true' : null"
                       (click)="choose(null)"
                     >
@@ -265,7 +267,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                       <button
                         type="button"
                         data-testid="cohort-item"
-                        class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                        class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         [attr.data-cohort-id]="c.id"
                         [attr.aria-current]="on ? 'true' : null"
                         (click)="choose(c.id)"
@@ -330,7 +332,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                     <select
                       id="cohort-select"
                       data-testid="cohort-select"
-                      class="h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                      class="h-11 w-full min-w-0 rounded-md border border-input bg-transparent px-2.5 text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/30"
                       (change)="choose($any($event.target).value || null)"
                     >
                       <option value="" [selected]="selectedCohort() === null">
@@ -475,15 +477,10 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                                 <button
                                   hlmPopoverTrigger
                                   type="button"
-                                  class="relative flex max-w-full min-w-0 items-center gap-2 rounded-sm text-start hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none after:pointer-events-none after:absolute after:bottom-full after:left-0 after:z-20 after:mb-1.5 after:rounded-md after:bg-foreground after:px-2 after:py-1 after:text-xs after:font-normal after:whitespace-nowrap after:text-background after:opacity-0 after:transition-opacity after:content-[attr(data-tip)] data-[open=true]:after:invisible"
-                                  [class]="
-                                    isMarked(first)
-                                      ? 'text-muted-foreground hover:text-foreground hover:after:opacity-100 focus-visible:after:opacity-100'
-                                      : 'text-muted-foreground hover:text-foreground'
-                                  "
-                                  [attr.data-tip]="isMarked(first) ? markOnly(first) : null"
+                                  class="flex max-w-full min-w-0 items-center gap-2 rounded-sm text-start text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                  [hlmTooltip]="isMarked(first) ? markOnly(first) : ''"
+                                  [tooltipDisabled]="popoverState(e.id, first.id) === 'open'"
                                   [attr.aria-label]="mentorLabel(first)"
-                                  [attr.data-open]="popoverState(e.id, first.id) === 'open'"
                                 >
                                   <span>{{ first.name }}</span>
                                   @if (isMarked(first)) {
@@ -529,14 +526,9 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                                   <button
                                     hlmPopoverTrigger
                                     type="button"
-                                    class="relative flex shrink-0 items-center gap-0.5 rounded-sm px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none after:pointer-events-none after:absolute after:bottom-full after:left-0 after:z-20 after:mb-1.5 after:rounded-md after:bg-foreground after:px-2 after:py-1 after:text-xs after:font-normal after:whitespace-nowrap after:text-background after:opacity-0 after:transition-opacity after:content-[attr(data-tip)] data-[open=true]:after:invisible"
-                                    [class]="
-                                      inactiveCount(ms) > 0
-                                        ? 'hover:after:opacity-100 focus-visible:after:opacity-100'
-                                        : ''
-                                    "
-                                    [attr.data-tip]="inactiveCount(ms) > 0 ? moreLabel(ms) : null"
-                                    [attr.data-open]="popoverState(e.id, '+') === 'open'"
+                                    class="flex shrink-0 items-center gap-0.5 rounded-sm px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    [hlmTooltip]="inactiveCount(ms) > 0 ? moreLabel(ms) : ''"
+                                    [tooltipDisabled]="popoverState(e.id, '+') === 'open'"
                                     [attr.aria-label]="moreLabel(ms)"
                                   >
                                     +{{ ms.length - 1 }}
@@ -551,7 +543,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                                   </button>
                                   <hlm-popover-content
                                     *hlmPopoverPortal
-                                    class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] divide-y overflow-y-auto p-3"
+                                    class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] gap-0 divide-y overflow-y-auto p-3"
                                     [attr.aria-label]="'Mentors of ' + e.student.name"
                                   >
                                     @for (m of ms.slice(1); track m.id) {
@@ -582,7 +574,8 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                               <button
                                 type="button"
                                 data-testid="enrollment-assign-mentor"
-                                class="group/tip relative inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:size-8 after:pointer-events-none after:absolute after:end-0 after:bottom-full after:z-20 after:mb-1.5 after:rounded-md after:bg-foreground after:px-2 after:py-1 after:text-xs after:font-normal after:whitespace-nowrap after:text-background after:opacity-0 after:transition-opacity after:content-['Assign_mentor'] hover:after:opacity-100 focus-visible:after:opacity-100"
+                                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:size-8"
+                                hlmTooltip="Assign mentor"
                                 [attr.aria-label]="'Assign mentor for ' + e.student.name"
                                 (click)="onRowAction(e, 'assign')"
                               >
@@ -592,7 +585,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                             } @else {
                               <button
                                 type="button"
-                                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
+                                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
                                 [hlmDropdownMenuTrigger]="rowMenu"
                                 align="end"
                                 [attr.aria-label]="'Actions for ' + e.student.name"
@@ -665,7 +658,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
     <ng-template #cohortActions let-c>
       <button
         type="button"
-        class="me-1 shrink-0 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
+        class="me-1 shrink-0 inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
         [hlmDropdownMenuTrigger]="cohortMenu"
         align="end"
         [attr.aria-label]="'Actions for ' + c.name"
@@ -720,6 +713,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
             variant="outline"
             size="icon-sm"
             type="button"
+            hlmTooltip="Remove"
             [attr.aria-label]="'Remove ' + m.name"
             [class]="removeClass"
             (click)="closePopovers(); removeMentor(e, m)"

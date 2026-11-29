@@ -197,12 +197,22 @@ describe('InvitationsList', () => {
     api.resolve(listInvitations, page([invitation()]));
     const { harness, element } = await open('/invitations?page=2');
     const input = element.querySelector('input') as HTMLInputElement;
-    input.value = 'iv';
-    input.dispatchEvent(new Event('input'));
-    input.value = 'ivan';
-    input.dispatchEvent(new Event('input'));
-    expect(TestBed.inject(Router).url).toBe('/invitations?page=2');
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/invitations?q=ivan'));
+    const router = TestBed.inject(Router);
+    vi.useFakeTimers();
+    try {
+      input.value = 'iv';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(200);
+      input.value = 'ivan';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(299);
+      expect(router.url).toBe('/invitations?page=2');
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(router.url).toBe('/invitations?q=ivan');
+    } finally {
+      vi.useRealTimers();
+    }
     await harness.fixture.whenStable();
     expect(listParams()).toEqual(expect.objectContaining({ q: 'ivan', page: 0 }));
   });

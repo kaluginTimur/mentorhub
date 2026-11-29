@@ -191,15 +191,22 @@ describe('details of the mentors card on the track page', () => {
     await settle();
     const field = overlay().querySelector<HTMLInputElement>('input');
     expect(field, 'the search field').not.toBeNull();
-    if (field) {
-      field.value = 'omar';
-      field.dispatchEvent(new Event('input'));
+    const searched = () => api.callsFor(listTrackMentorCandidates).some((c) => c.q === 'omar');
+    vi.useFakeTimers();
+    try {
+      if (field) {
+        field.value = 'omar';
+        field.dispatchEvent(new Event('input'));
+      }
+      await vi.advanceTimersByTimeAsync(299);
+      expect(searched()).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(searched()).toBe(true);
+    } finally {
+      vi.useRealTimers();
     }
     await settle();
-
-    await vi.waitFor(() =>
-      expect(api.callsFor(listTrackMentorCandidates).some((c) => c.q === 'omar')).toBe(true),
-    );
     expect(api.callsFor(listTrackMentorCandidates).every((c) => c.id === TRACK_ID)).toBe(true);
   });
 });

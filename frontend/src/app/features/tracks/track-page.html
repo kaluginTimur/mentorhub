@@ -250,9 +250,10 @@
                         variant="outline"
                         size="sm"
                         type="button"
-                        class="relative shrink-0 self-center border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-mh-destructive-hover-foreground max-sm:size-10 max-sm:px-0 max-sm:after:pointer-events-none max-sm:after:absolute max-sm:after:right-full max-sm:after:z-20 max-sm:after:mr-1.5 max-sm:after:rounded-md max-sm:after:bg-foreground max-sm:after:px-2 max-sm:after:py-1 max-sm:after:text-xs max-sm:after:font-normal max-sm:after:whitespace-nowrap max-sm:after:text-background max-sm:after:opacity-0 max-sm:after:transition-opacity max-sm:after:content-[attr(data-tip)] max-sm:hover:after:opacity-100 max-sm:focus-visible:after:opacity-100 dark:border-destructive/50 dark:bg-card dark:hover:bg-destructive/20"
+                        class="shrink-0 self-center border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-mh-destructive-hover-foreground max-sm:size-10 max-sm:px-0 dark:border-destructive/50 dark:bg-card dark:hover:bg-destructive/20"
                         [attr.aria-label]="'Remove ' + m.name"
-                        [attr.data-tip]="'Remove ' + m.name"
+                        [hlmTooltip]="'Remove ' + m.name"
+                        [tooltipDisabled]="!narrow()"
                         (click)="removeMentor(t, m)"
                       >
                         <span class="max-sm:hidden">Remove</span>

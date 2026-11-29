@@ -24,3 +24,4 @@ The access screens (`frontend/src/app/features/access/access-screen.ts`) and the
 - Snackbars: "Dismiss" action; success messages are polite, conflict (409) messages are assertive.
 - Color never carries meaning alone: a state shown in the error color also says it in words.
 - A control disabled for a reason the user should read stays focusable (`disabledInteractive` or `aria-disabled="true"`) and is linked to a visible hint with `aria-describedby`.
+- An icon button's hint is the tooltip of `shared/ui`, shown on hover and keyboard focus; never a CSS-only tooltip.

@@ -117,12 +117,22 @@ describe('UsersList', () => {
     api.resolve(listUsers, page([summary('a')]));
     const { harness, element } = await open('/users?page=2');
     const input = element.querySelector('input') as HTMLInputElement;
-    input.value = 'iv';
-    input.dispatchEvent(new Event('input'));
-    input.value = 'ivan';
-    input.dispatchEvent(new Event('input'));
-    expect(TestBed.inject(Router).url).toBe('/users?page=2');
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/users?q=ivan'));
+    const router = TestBed.inject(Router);
+    vi.useFakeTimers();
+    try {
+      input.value = 'iv';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(200);
+      input.value = 'ivan';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(299);
+      expect(router.url).toBe('/users?page=2');
+      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(router.url).toBe('/users?q=ivan');
+    } finally {
+      vi.useRealTimers();
+    }
     await harness.fixture.whenStable();
     expect(params()).toEqual(expect.objectContaining({ q: 'ivan', page: 0 }));
   });
@@ -243,13 +253,21 @@ describe('UsersList', () => {
       harness.detectChanges();
       return result;
     });
-    input.value = 'a';
-    input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(router.url).toBe('/users?q=a'));
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    expect(input.value).toBe('ab');
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/users?q=ab'));
+    vi.useFakeTimers();
+    try {
+      input.value = 'a';
+      input.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(router.url).toBe('/users?q=a');
+      harness.detectChanges();
+      expect(input.value).toBe('ab');
+      await vi.advanceTimersByTimeAsync(300);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(router.url).toBe('/users?q=ab');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('syncs the input with the URL on Back', async () => {
