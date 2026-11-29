@@ -139,7 +139,7 @@ describe('UserPage', () => {
     expect(element.textContent).toContain('Anna Petrova');
     expect(element.textContent).toContain('System');
     expect(element.querySelectorAll('h2').length).toBe(3);
-    expect(element.querySelector('.back')?.getAttribute('href')).toBe('/users');
+    expect(element.querySelector('[data-testid="back"]')?.getAttribute('href')).toBe('/users');
   });
 
   it.each([
@@ -172,11 +172,13 @@ describe('UserPage', () => {
       p.page === 1 ? historyPage([entry('h3')], 3) : historyPage([entry('h1'), entry('h2')], 3),
     );
     const { element, settle } = await open();
-    expect(element.querySelectorAll('.history li')).toHaveLength(2);
-    expect(element.querySelector('.history li')?.textContent).toContain('Roles changed');
+    expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(2);
+    expect(element.querySelector('[data-testid="history"] li')?.textContent).toContain(
+      'Roles changed',
+    );
     click(buttonByText(element, 'Show more'));
     await settle();
-    expect(element.querySelectorAll('.history li')).toHaveLength(3);
+    expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(3);
     expect(buttonByText(element, 'Show more')).toBeUndefined();
   });
 
@@ -193,7 +195,7 @@ describe('UserPage', () => {
     );
     click(buttonByText(element, 'Retry'));
     await settle();
-    expect(element.querySelectorAll('.history li')).toHaveLength(1);
+    expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(1);
   });
 
   describe('disabling', () => {
@@ -256,7 +258,9 @@ describe('UserPage', () => {
       expect(element.textContent).toContain('Other — Left');
       expect(element.querySelector('[hlmBadge]')?.textContent).toContain('Disabled');
       expect(buttonByText(element, 'Enable user')).toBeDefined();
-      expect(element.querySelector('.history')?.textContent).toContain('Disabled: Other — Left');
+      expect(element.querySelector('[data-testid="history"]')?.textContent).toContain(
+        'Disabled: Other — Left',
+      );
     });
 
     it('shows server field errors under the fields and keeps the dialog open', async () => {
@@ -329,7 +333,7 @@ describe('UserPage', () => {
     await vi.waitFor(() => expect(snack()).toContain('User enabled'));
     await settle();
     expect(buttonByText(element, 'Disable user')).toBeDefined();
-    expect(element.querySelector('.history')?.textContent).toContain('Enabled');
+    expect(element.querySelector('[data-testid="history"]')?.textContent).toContain('Enabled');
   });
 
   it('does not enable when the confirmation is cancelled', async () => {
@@ -369,7 +373,7 @@ describe('UserPage', () => {
       await settle();
       expect(api.callsFor(setUserRoles)).toEqual([{ id: USER_ID, body: { roles: [] } }]);
       expect(snack()).toContain('Roles saved');
-      expect(element.querySelector('.history')?.textContent).toContain(
+      expect(element.querySelector('[data-testid="history"]')?.textContent).toContain(
         'Roles changed: removed Mentor',
       );
     });
@@ -579,7 +583,7 @@ describe('UserPage', () => {
     const element = harness.routeNativeElement as HTMLElement;
     expect(element.querySelector('h1')?.textContent).toBe('Ivan Sidorov');
 
-    click(element.querySelector('.back'));
+    click(element.querySelector('[data-testid="back"]'));
     await harness.fixture.whenStable();
     harness.detectChanges();
     const router = TestBed.inject(Router);

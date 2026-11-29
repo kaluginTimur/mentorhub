@@ -84,7 +84,7 @@ describe('InvitePage', () => {
 
   async function settle(harness: RouterTestingHarness) {
     await harness.fixture.whenStable();
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    harness.detectChanges();
     await harness.fixture.whenStable();
     harness.detectChanges();
   }
@@ -101,8 +101,10 @@ describe('InvitePage', () => {
     const element = harness.routeNativeElement as HTMLElement;
     expect(element.querySelector('[role=status]')?.textContent).toContain('Loading');
     release(PREVIEW);
-    await settle(harness);
-    expect(element.querySelector('h1')?.textContent).toBe("You're invited to MentorHub");
+    await vi.waitFor(() => {
+      harness.detectChanges();
+      expect(element.querySelector('h1')?.textContent).toBe("You're invited to MentorHub");
+    });
   });
 
   it('INV-20.3 moves the token to session storage and removes it from the address and router', async () => {

@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import {
   Component,
   DestroyRef,
@@ -45,6 +46,7 @@ export type AssignMentorResult = true | 'refused';
 @Component({
   selector: 'app-assign-mentor-dialog',
   imports: [
+    ProgressBar,
     HlmDialogHeader,
     HlmDialogTitle,
     HlmDialogDescription,
@@ -126,13 +128,7 @@ export type AssignMentorResult = true | 'refused';
 
           <div class="h-1">
             @if (candidates.isLoading()) {
-              <div
-                role="progressbar"
-                aria-label="Loading mentors"
-                class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-              >
-                <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-              </div>
+              <app-progress-bar label="Loading mentors" />
             }
           </div>
 

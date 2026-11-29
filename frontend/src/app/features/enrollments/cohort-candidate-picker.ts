@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import {
   Component,
   DestroyRef,
@@ -31,7 +32,7 @@ export type CandidateLoader = (
 /** The students to put into a cohort: search, the "Only without cohort" switch, paging, choice across pages (COH-8). */
 @Component({
   selector: 'app-cohort-candidate-picker',
-  imports: [HlmInput, HlmButton, HlmCheckbox, AssignmentMark],
+  imports: [ProgressBar, HlmInput, HlmButton, HlmCheckbox, AssignmentMark],
   host: { class: 'block min-w-0', 'data-testid': 'candidate-picker' },
   template: `
     <div class="flex min-w-0 flex-col gap-3">
@@ -72,13 +73,7 @@ export type CandidateLoader = (
       <div class="relative min-w-0" [attr.aria-busy]="candidates.isLoading()">
         <div class="absolute inset-x-0 -top-1.5 h-1">
           @if (candidates.isLoading()) {
-            <div
-              role="progressbar"
-              aria-label="Loading students"
-              class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-            >
-              <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-            </div>
+            <app-progress-bar label="Loading students" />
           }
         </div>
         @if (candidates.error()) {

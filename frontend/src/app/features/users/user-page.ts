@@ -40,6 +40,7 @@ import { CurrentUserService } from '../../core/auth/current-user.service';
 import { displayName } from '../../core/auth/user-name';
 import { PROBLEM, isForbidden, problemOf } from '../../core/problem';
 import { Avatar } from '../../shared/avatar/avatar';
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
 import { Loading } from '../../shared/loading/loading';
 import { ProfileForm, ProfileValues } from '../../shared/profile-form/profile-form';
@@ -56,6 +57,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 @Component({
   selector: 'app-user-page',
   imports: [
+    ProgressBar,
     Email,
     DatePipe,
     RouterLink,

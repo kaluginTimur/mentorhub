@@ -322,7 +322,7 @@ describe('UsersList', () => {
       });
       api.resolve(listUsers, page([summary('a')]));
       const { element } = await open();
-      expect(element.querySelector('.heading h1')?.textContent).toBe('Users');
+      expect(element.querySelector('[data-testid="heading"] h1')?.textContent).toBe('Users');
       inviteButton(element)?.click();
       await vi.waitFor(() =>
         expect(document.querySelector('cdk-dialog-container')?.textContent).toContain(

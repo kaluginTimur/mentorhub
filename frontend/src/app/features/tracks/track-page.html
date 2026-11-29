@@ -6,7 +6,8 @@
   @if (track.value(); as t) {
     <main class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
       <a
-        class="back inline-flex w-fit items-center gap-1.5 text-sm font-medium text-mh-link hover:text-mh-link-hover hover:underline"
+        data-testid="back"
+        class="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-mh-link hover:text-mh-link-hover hover:underline"
         routerLink="/tracks"
         [queryParams]="listState.query()"
       >
@@ -297,17 +298,11 @@
         <div hlmCardContent class="relative space-y-3" [attr.aria-busy]="historyLoading()">
           <div class="absolute inset-x-(--card-spacing) -top-2 h-1">
             @if (historyLoading()) {
-              <div
-                role="progressbar"
-                aria-label="Loading history"
-                class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-              >
-                <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-              </div>
+              <app-progress-bar label="Loading history" />
             }
           </div>
           @if (entries().length > 0) {
-            <ol class="history divide-y divide-border">
+            <ol data-testid="history" class="divide-y divide-border">
               @for (entry of entries(); track entry.id) {
                 <li
                   class="grid items-baseline gap-1 py-2.5 text-sm leading-5 sm:grid-cols-[11rem_12rem_1fr] sm:gap-4"

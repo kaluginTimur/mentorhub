@@ -109,7 +109,11 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               "
             />
             @if (inviteForm.email().touched() && inviteForm.email().errors().length > 0) {
-              <div id="invite-email-error" class="field-error space-y-0.5 text-xs text-destructive">
+              <div
+                id="invite-email-error"
+                data-testid="field-error"
+                class="space-y-0.5 text-xs text-destructive"
+              >
                 @for (error of inviteForm.email().errors(); track error.message) {
                   <p>{{ error.message }}</p>
                 }
@@ -137,7 +141,7 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               Without roles the person can sign in but has no access to anything.
             </p>
             @if (rolesError(); as message) {
-              <p class="error text-xs text-destructive" role="alert">{{ message }}</p>
+              <p data-testid="error" class="text-xs text-destructive" role="alert">{{ message }}</p>
             }
           </fieldset>
 
@@ -158,7 +162,8 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
           @if (conflict(); as c) {
             <div
-              class="conflict flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              data-testid="conflict"
+              class="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
               role="alert"
             >
               @if (c.kind === 'user-active') {
@@ -190,10 +195,12 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
             </div>
           }
           @if (emailUnavailable()) {
-            <p class="error text-xs text-destructive" role="alert">{{ emailUnavailableText }}</p>
+            <p data-testid="error" class="text-xs text-destructive" role="alert">
+              {{ emailUnavailableText }}
+            </p>
           }
           @if (failure()) {
-            <p class="error text-xs text-destructive" role="alert">
+            <p data-testid="error" class="text-xs text-destructive" role="alert">
               Something went wrong. Try again.
             </p>
           }

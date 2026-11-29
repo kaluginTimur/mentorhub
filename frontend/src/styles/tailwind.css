@@ -61,6 +61,7 @@
   --mh-warning: #b45309;
   --mh-warning-soft: #fef3c7;
   --mh-warning-soft-foreground: #92400e;
+  --mh-progress-track: rgba(26, 86, 168, 0.15);
   --mh-info: #1a56a8;
   --mh-info-soft: #e8eff8;
   --mh-info-soft-foreground: #153e75;
@@ -148,6 +149,7 @@
   --mh-warning: #fbbf24;
   --mh-warning-soft: rgba(251, 191, 36, 0.16);
   --mh-warning-soft-foreground: #fde68a;
+  --mh-progress-track: rgba(0, 0, 0, 0.3);
   --mh-info: #60a5fa;
   --mh-info-soft: rgba(96, 165, 250, 0.16);
   --mh-info-soft-foreground: #93c5fd;
@@ -197,6 +199,7 @@
   --color-mh-warning: var(--mh-warning);
   --color-mh-warning-soft: var(--mh-warning-soft);
   --color-mh-warning-soft-foreground: var(--mh-warning-soft-foreground);
+  --color-mh-progress-track: var(--mh-progress-track);
   --color-mh-info: var(--mh-info);
   --color-mh-info-soft: var(--mh-info-soft);
   --color-mh-info-soft-foreground: var(--mh-info-soft-foreground);
@@ -250,15 +253,13 @@
   }
 }
 
-.animate-mh-indeterminate {
+@utility animate-mh-indeterminate {
   animation: mh-progress-indeterminate 1.4s ease-in-out infinite;
-}
 
-/* No sliding under a request to reduce motion: a full-width bar that pulses slowly. */
-@media (prefers-reduced-motion: reduce) {
-  .animate-mh-indeterminate {
+  /* No sliding under a request to reduce motion: a full-width bar that pulses slowly. */
+  @media (prefers-reduced-motion: reduce) {
     transform: none;
-    width: 100%;
+    width: 100% !important;
     animation: mh-progress-pulse 2.4s ease-in-out infinite;
   }
 }

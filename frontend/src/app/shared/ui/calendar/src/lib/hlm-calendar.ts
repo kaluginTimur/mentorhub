@@ -95,7 +95,7 @@ const monthName = (month: number, style: 'long' | 'short') =>
 
         <button
           brnCalendarPreviousButton
-          [class.invisible]="_view() !== 'days'"
+          [class.invisible]="_navHidden()"
           variant="ghost"
           hlmBtn
           class="order-first size-(--cell-size) p-0 select-none aria-disabled:opacity-50"
@@ -148,7 +148,7 @@ const monthName = (month: number, style: 'long' | 'short') =>
 
         <button
           brnCalendarNextButton
-          [class.invisible]="_view() !== 'days'"
+          [class.invisible]="_navHidden()"
           hlmBtn
           variant="ghost"
           class="order-last size-(--cell-size) p-0 select-none aria-disabled:opacity-50"
@@ -277,6 +277,7 @@ export class HlmCalendar<T> {
 
   /** What the calendar shows: the days, or a grid to choose the month or the year in place of them. */
   protected readonly _view = signal<'days' | 'months' | 'years'>('days');
+  protected readonly _navHidden = computed(() => this._view() !== 'days');
   private readonly _host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly _injector = inject(Injector);
 

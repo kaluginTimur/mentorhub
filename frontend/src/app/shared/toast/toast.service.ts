@@ -140,8 +140,8 @@ export class ToastService {
     @for (toast of toasts(); track toast.id) {
       <div
         class="pointer-events-auto flex w-full max-w-md items-center justify-between gap-3 rounded-lg border bg-popover px-4 py-3 text-sm text-popover-foreground shadow-lg"
-        [class.border-destructive/50]="toast.politeness === 'assertive'"
-        [class.border-border]="toast.politeness !== 'assertive'"
+        [class.border-destructive/50]="isAssertive(toast)"
+        [class.border-border]="!isAssertive(toast)"
         [attr.role]="toast.politeness === 'assertive' ? 'alert' : 'status'"
         [attr.aria-live]="toast.politeness"
         aria-atomic="true"
@@ -165,6 +165,10 @@ export class ToastHost {
   private readonly toastService = inject(ToastService);
 
   protected readonly toasts = this.toastService.toasts;
+
+  protected isAssertive(toast: ToastItem): boolean {
+    return toast.politeness === 'assertive';
+  }
 
   protected dismiss(id: number): void {
     this.toastService.dismiss(id);
