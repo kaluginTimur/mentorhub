@@ -6,22 +6,22 @@ import type { ClassValue } from 'clsx';
 import { injectBrnButtonConfig } from './hlm-button.token';
 
 export const buttonVariants = cva(
-  "focus-visible:border-ring focus-visible:ring-ring/50 data-[matches-spartan-invalid=true]:ring-destructive/20 dark:data-[matches-spartan-invalid=true]:ring-destructive/40 data-[matches-spartan-invalid=true]:border-destructive dark:data-[matches-spartan-invalid=true]:border-destructive/50 rounded-md border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed data-[matches-spartan-invalid=true]:ring-3 [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_ng-icon]:pointer-events-none [&_ng-icon]:shrink-0",
+  "focus-visible:border-ring focus-visible:ring-ring data-[matches-spartan-invalid=true]:ring-destructive/20 dark:data-[matches-spartan-invalid=true]:ring-destructive/40 data-[matches-spartan-invalid=true]:border-destructive dark:data-[matches-spartan-invalid=true]:border-destructive/50 rounded-md border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-2 aria-disabled:opacity-50 aria-disabled:cursor-not-allowed data-[matches-spartan-invalid=true]:ring-3 data-[matches-spartan-invalid=true]:focus-visible:ring-2! data-[matches-spartan-invalid=true]:focus-visible:ring-destructive! [&_ng-icon:not([class*='text-'])]:text-[length:--spacing(4)] group/button inline-flex shrink-0 items-center justify-center whitespace-nowrap transition-colors outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_ng-icon]:pointer-events-none [&_ng-icon]:shrink-0",
   {
     variants: {
       variant: {
         default:
-          'bg-primary text-primary-foreground hover:bg-mh-primary-hover active:bg-mh-primary-active',
+          'bg-mh-primary-fill text-primary-foreground hover:bg-mh-primary-hover active:bg-mh-primary-active',
         highlight:
           'bg-mh-highlight text-mh-highlight-foreground hover:bg-mh-highlight/90 active:bg-mh-highlight/80',
         outline:
-          'border-input bg-background hover:bg-muted hover:text-foreground active:bg-muted/80 dark:bg-input/30 dark:border-input dark:hover:bg-muted dark:active:bg-muted/80 aria-expanded:bg-muted aria-expanded:text-foreground shadow-xs',
+          'border-input bg-background hover:bg-muted hover:text-foreground active:bg-muted/80 dark:bg-input/10 dark:border-input/50 dark:hover:bg-input/25 dark:active:bg-input/35 dark:aria-expanded:bg-input/25 aria-expanded:bg-muted aria-expanded:text-foreground shadow-xs',
         secondary:
           'bg-secondary text-secondary-foreground aria-expanded:bg-secondary aria-expanded:text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] active:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_10%)]',
         ghost:
           'hover:bg-muted hover:text-foreground active:bg-muted/80 dark:hover:bg-muted/50 dark:active:bg-muted/70 aria-expanded:bg-muted aria-expanded:text-foreground',
         destructive:
-          'bg-destructive/10 hover:bg-destructive/20 active:bg-destructive/25 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive hover:text-mh-destructive-hover-foreground active:text-mh-destructive-hover-foreground focus-visible:border-destructive/40 dark:hover:bg-destructive/30 dark:active:bg-destructive/35',
+          'bg-destructive/10 hover:bg-destructive/20 active:bg-destructive/25 dark:bg-destructive/20 text-destructive hover:text-mh-destructive-hover-foreground active:text-mh-destructive-hover-foreground dark:hover:bg-destructive/30 dark:active:bg-destructive/35',
         link: 'text-mh-link hover:text-mh-link-hover underline-offset-4 hover:underline active:opacity-80',
       },
       size: {

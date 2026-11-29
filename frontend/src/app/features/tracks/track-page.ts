@@ -1,7 +1,9 @@
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
@@ -75,6 +77,7 @@ type Outcome = 'done' | 'refused' | 'failed';
 @Component({
   selector: 'app-track-page',
   imports: [
+    HlmTooltipImports,
     Email,
     Avatar,
     MentorStudents,
@@ -118,6 +121,9 @@ export class TrackPage {
     initialValue: this.route.snapshot.paramMap,
   });
   private readonly id = computed(() => this.routeParams().get('id') ?? '');
+
+  // The Remove button shows its label from `sm` up; below that only an icon, so only then the tooltip is needed.
+  protected readonly narrow = this.belowSm();
 
   protected readonly track = resource({
     params: () => this.id(),
@@ -512,5 +518,16 @@ export class TrackPage {
     }
     this.refreshed();
     return true;
+  }
+
+  private belowSm() {
+    const mq = typeof matchMedia === 'function' ? matchMedia('(max-width: 639.98px)') : null;
+    const state = signal(mq?.matches ?? false);
+    if (mq) {
+      const onChange = (e: MediaQueryListEvent) => state.set(e.matches);
+      mq.addEventListener('change', onChange);
+      inject(DestroyRef).onDestroy(() => mq.removeEventListener('change', onChange));
+    }
+    return state.asReadonly();
   }
 }

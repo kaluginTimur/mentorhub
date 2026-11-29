@@ -44,13 +44,15 @@ No commitment and no order.
 - End-to-end tests of scenarios on the real stack, with their own data rather than the sample center's.
 - Every `dev` start now cleans the dev database, so a `dev` run no longer freezes a migration: reword that statement in `docs/development/backend.md` (How to run) and relax the hooks in `.claude/hooks/` that rely on it.
 - Pages of a user, such as a student or a mentor, reached from their name on every screen that shows it (a track, a calendar, an assignment), with what is relevant about them.
-- Quieter buttons in the dark theme: the Helm outline button (`bg-input/30` with its border) and the primary button read as too bright on dark surfaces; tone them down for the whole app.
-- Focus rings of 3:1: the Helm focus ring (`ring-ring/50`, 3 px) is estimated at about 1.9:1 against the page in the light theme (not measured), under the 3:1 of WCAG 2.2 SC 1.4.11; fields reach 3:1 through the border that turns `--ring` on focus, buttons and other controls without that border may not. Measure the app's controls and fix the ring for the whole app.
-- The indeterminate loading bar honours `prefers-reduced-motion`: a static or slowly pulsing bar for users who asked their system to reduce motion; app-wide, not required by WCAG AA.
 - Bulk enrollment: a coordinator enrolls several students on a track at once.
 - My tracks for a coordinator: a "My track" pill, a filter of all, mine and not mine, own tracks first, a quick action on the home page, the list in the profile.
 - A page size chosen by the user in every paged list, and the list scrolled into view on a change of page; `docs/ui/guidelines.md` says "a paginator without a page-size selector" today.
-- Tooltips through the Spartan tooltip in `shared/ui`: today icon buttons carry CSS-only tooltips (`after:content` in long repeated class strings, six of them after cohort-mentors), shown on hover only; one shared primitive for the whole app.
+- Frontend regressions caught before the review: in `chore/ui-polish` the owner and the reviewer, not the agents, found a tooltip that opened on its own (on a popover's autofocus and on the focus returned to its trigger), leftovers of removed classes that Tailwind silently ignored (a lost dark hover, a button of the wrong size), a theme token toned down for buttons that took spinners, loading bars and checkboxes below 3:1, and a fixed wait in a test against the frontend guide. Our checks confirm the expected behavior and miss what goes wrong around it. Parts, each a first guess:
+  - A lint rule that rejects class names Tailwind does not know (such as `no-unregistered-classes` of `eslint-plugin-better-tailwindcss`; support for Tailwind v4 and Angular templates, inline ones included, is not checked yet).
+  - A lint rule against `setTimeout` and other fixed waits in `*.spec.ts`, so the rule of the frontend guide is checked rather than read.
+  - A change of a theme token lists every use of the token and measures each kind of use, not only the one the change is about.
+  - A list of interaction states for `frontend-dev` and `manual-tester` (hover, keyboard and click focus, overlays opening and closing, tap) with the check that nothing extra appears.
+  - An exploration of Bombadil (property-based testing of web UIs): properties such as "a tooltip shows only on hover or `:focus-visible`", "focus does not land on `body` after an overlay closes", "no axe violations in any state", proven when Bombadil finds the tooltip bug put back on purpose (the `:focus-visible` guard of the `shared/ui` tooltip removed). Open: signing in through Keycloak, random actions changing data, nondeterminism in CI.
 - Unknown properties of a request body: the contract's `additionalProperties: false` is not enforced, so a body with an unknown property is accepted (seen on `EnrollmentCreate`, probably every operation); to decide for all operations at once.
 
 ## Product decisions

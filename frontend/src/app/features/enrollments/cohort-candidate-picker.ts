@@ -51,7 +51,7 @@ export type CandidateLoader = (
           type="button"
           role="switch"
           data-testid="only-without-cohort"
-          class="inline-flex min-h-11 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-9"
+          class="inline-flex min-h-11 items-center gap-2 rounded-md text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-9"
           [attr.aria-checked]="withoutCohort()"
           (click)="setWithoutCohort(!withoutCohort())"
         >

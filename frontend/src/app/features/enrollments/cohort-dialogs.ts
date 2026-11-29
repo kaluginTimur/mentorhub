@@ -45,7 +45,7 @@ export interface MoveConfirmData {
         aria-label="Students to move"
         tabindex="0"
         data-testid="move-list"
-        class="max-h-60 overflow-y-auto rounded-md border border-border px-3 py-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        class="max-h-60 overflow-y-auto rounded-md border border-border px-3 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ul class="divide-y divide-border text-sm">
           @for (c of data.moving; track c.id) {

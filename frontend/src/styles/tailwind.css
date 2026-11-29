@@ -34,6 +34,7 @@
   --input: #76869b;
   --ring: #ea580c;
 
+  --mh-primary-fill: #1a56a8;
   --mh-primary-hover: #15468a;
   --mh-primary-active: #123b75;
   --mh-link: #1a56a8;
@@ -46,7 +47,7 @@
   --mh-topbar-hover: rgba(255, 255, 255, 0.12);
   --mh-topbar-active: rgba(255, 255, 255, 0.16);
   --mh-topbar-border: rgba(255, 255, 255, 0.14);
-  --mh-topbar-ring: #fb923c;
+  --mh-topbar-ring: #fda35a;
   --mh-hero-start: #153e75;
   --mh-hero-end: #225ca8;
   --mh-hero-foreground: #ffffff;
@@ -120,15 +121,16 @@
   --input: #6c8dbd;
   --ring: #fb923c;
 
-  --mh-primary-hover: #245b96;
-  --mh-primary-active: #1e4d80;
+  --mh-primary-fill: #25609f;
+  --mh-primary-hover: #1f5088;
+  --mh-primary-active: #1a436f;
   --mh-link: #60a5fa;
   --mh-link-hover: #93c5fd;
   --mh-destructive-hover-foreground: #fca5a5;
 
   --mh-topbar: #0f2c54;
   --mh-topbar-foreground: #f8fafc;
-  --mh-topbar-muted: #94a3b8;
+  --mh-topbar-muted: #bcc8d8;
   --mh-topbar-hover: rgba(255, 255, 255, 0.1);
   --mh-topbar-active: rgba(255, 255, 255, 0.16);
   --mh-topbar-border: rgba(255, 255, 255, 0.12);
@@ -169,6 +171,7 @@
 @theme inline {
   --font-display: var(--font-display);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-mh-primary-fill: var(--mh-primary-fill);
   --color-mh-primary-hover: var(--mh-primary-hover);
   --color-mh-primary-active: var(--mh-primary-active);
   --color-mh-link: var(--mh-link);
@@ -199,6 +202,16 @@
   --color-mh-info-soft-foreground: var(--mh-info-soft-foreground);
 }
 
+@keyframes mh-progress-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 @keyframes mh-progress-indeterminate {
   0% {
     transform: translateX(-100%);
@@ -210,7 +223,14 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
+  }
+
+  /* Keyboard focus of every control without its own ring: a full-colour outline, not the browser's `outline: auto`. */
+  :focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: 2px;
   }
 
   html,
@@ -232,6 +252,15 @@
 
 .animate-mh-indeterminate {
   animation: mh-progress-indeterminate 1.4s ease-in-out infinite;
+}
+
+/* No sliding under a request to reduce motion: a full-width bar that pulses slowly. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-mh-indeterminate {
+    transform: none;
+    width: 100%;
+    animation: mh-progress-pulse 2.4s ease-in-out infinite;
+  }
 }
 
 /*

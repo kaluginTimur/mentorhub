@@ -1,3 +1,4 @@
+import { HlmTooltipImports } from '@spartan-ng/helm/tooltip';
 import {
   Component,
   ElementRef,
@@ -30,7 +31,7 @@ import {
 
 /** The icon button that removes a mentor; its tooltip says "Remove" and its name carries the object. */
 export const REMOVE_MENTOR_BUTTON_CLASS =
-  "relative shrink-0 border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-mh-destructive-hover-foreground dark:border-destructive/50 dark:bg-card dark:hover:bg-destructive/20 after:pointer-events-none after:absolute after:right-0 after:bottom-full after:z-20 after:mb-1.5 after:rounded-md after:bg-foreground after:px-2 after:py-1 after:text-xs after:font-normal after:text-background after:opacity-0 after:transition-opacity after:content-['Remove'] hover:after:opacity-100 focus-visible:after:opacity-100";
+  'shrink-0 border-destructive/40 bg-card text-destructive hover:bg-destructive/10 hover:text-mh-destructive-hover-foreground dark:border-destructive/50 dark:bg-card dark:hover:bg-destructive/20';
 
 export interface CohortRef {
   id: string;
@@ -40,7 +41,7 @@ export interface CohortRef {
 /** The cards of the mentors of a cohort: name, email, the marks as words, and the removal for who may change. */
 @Component({
   selector: 'app-cohort-mentor-cards',
-  imports: [Avatar, Email, AssignmentMark, HlmButton, NgIcon],
+  imports: [Avatar, Email, AssignmentMark, HlmButton, HlmTooltipImports, NgIcon],
   providers: [provideIcons({ lucideUserMinus })],
   host: { class: 'block' },
   template: `
@@ -70,6 +71,7 @@ export interface CohortRef {
               variant="outline"
               size="icon-sm"
               type="button"
+              hlmTooltip="Remove"
               [class]="removeClass"
               [attr.aria-label]="'Remove ' + m.name + ' as a mentor of ' + cohortName()"
               (click)="remove.emit(m)"
@@ -114,7 +116,7 @@ export class CohortMentorCards {
       <button
         hlmPopoverTrigger
         type="button"
-        class="flex min-h-11 w-fit max-w-full min-w-0 items-center gap-1.5 rounded-lg py-1 ps-1.5 pe-2 text-start text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-secondary aria-expanded:text-foreground md:min-h-8"
+        class="flex min-h-11 w-fit max-w-full min-w-0 items-center gap-1.5 rounded-lg py-1 ps-1.5 pe-2 text-start text-xs text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-secondary aria-expanded:text-foreground md:min-h-8"
         [attr.aria-label]="'Mentors of ' + cohort().name + ': ' + summary()"
       >
         <span class="inline-flex items-center" aria-hidden="true">
