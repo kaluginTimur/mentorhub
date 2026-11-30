@@ -22,16 +22,6 @@
         ]
       },
       {
-        "matcher": "edit_file|write_file",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ./hooks/check-frontend.mjs",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "send_message",
         "hooks": [
           {

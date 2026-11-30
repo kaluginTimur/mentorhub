@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { EnrollmentCandidatePage } from '../../core/api/models/enrollment-candidate-page';
@@ -7,7 +8,8 @@ import { enrollmentCandidate } from './test-data';
 const overlay = () => document.querySelector('.cdk-overlay-container') as HTMLElement;
 const field = () => overlay().querySelector<HTMLInputElement>('#enroll-student-search');
 const options = () => [...overlay().querySelectorAll<HTMLElement>('[role=option]')];
-const flush = () => new Promise((resolve) => setTimeout(resolve, 400));
+// Waits for the pending tasks of the app, which include the debounced search.
+const flush = () => TestBed.inject(ApplicationRef).whenStable();
 
 describe('EnrollStudentDialog candidates drop-down', () => {
   let enroll: EnrollStudentDialogData['enroll'];

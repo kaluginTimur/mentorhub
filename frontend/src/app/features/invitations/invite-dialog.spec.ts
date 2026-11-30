@@ -1,3 +1,4 @@
+import { ApplicationRef } from '@angular/core';
 import { Dialog } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -41,13 +42,14 @@ describe('InviteDialog', () => {
 
   async function open(data?: object) {
     ref = TestBed.inject(HlmDialogService).open(InviteDialog, { context: data });
-    await new Promise((resolve) => setTimeout(resolve));
+    await vi.waitFor(() => expect(document.querySelector('app-invite-dialog')).not.toBeNull());
+    await stable();
     const root = document.querySelector('app-invite-dialog') as HTMLElement;
     return { root };
   }
 
   const stable = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await TestBed.inject(ApplicationRef).whenStable();
   };
 
   function type(root: HTMLElement, value: string) {
@@ -98,7 +100,7 @@ describe('InviteDialog', () => {
     const { root } = await open();
     type(root, value);
     await submitForm(root);
-    expect(root.querySelector('.field-error')?.textContent).toContain(message);
+    expect(root.querySelector('[data-testid="field-error"]')?.textContent).toContain(message);
     expect(api.allCalls()).toHaveLength(0);
   });
 
@@ -172,7 +174,7 @@ describe('InviteDialog', () => {
     type(root, 'ivan@example.com');
     checkbox(root, 'Mentor').click();
     await submitForm(root);
-    const alert = root.querySelector('.conflict[role=alert]') as HTMLElement;
+    const alert = root.querySelector('[data-testid="conflict"][role=alert]') as HTMLElement;
     expect(alert.textContent).toContain('This person already has access.');
     const link = alert.querySelector('a') as HTMLAnchorElement;
     expect(link.textContent?.trim()).toBe('Open user');
@@ -202,7 +204,7 @@ describe('InviteDialog', () => {
     const { root } = await open();
     type(root, ' ivan@example.com ');
     await submitForm(root);
-    const alert = root.querySelector('.conflict[role=alert]') as HTMLElement;
+    const alert = root.querySelector('[data-testid="conflict"][role=alert]') as HTMLElement;
     expect(alert.textContent).toContain('There is already an invitation for this email.');
     const link = alert.querySelector('a') as HTMLAnchorElement;
     expect(link.textContent?.trim()).toBe('Show invitation');
@@ -217,10 +219,10 @@ describe('InviteDialog', () => {
     const { root } = await open();
     type(root, 'ivan@example.com');
     await submitForm(root);
-    expect(root.querySelector('.field-error')?.textContent).toContain(
+    expect(root.querySelector('[data-testid="field-error"]')?.textContent).toContain(
       'must be a well-formed email address',
     );
-    expect(root.querySelector('.error[role=alert]')).toBeNull();
+    expect(root.querySelector('[data-testid="error"][role=alert]')).toBeNull();
   });
 
   it('shows a role error under the roles', async () => {
@@ -228,7 +230,7 @@ describe('InviteDialog', () => {
     const { root } = await open();
     type(root, 'ivan@example.com');
     await submitForm(root);
-    expect(root.querySelector('fieldset .error[role=alert]')?.textContent).toContain(
+    expect(root.querySelector('fieldset [data-testid="error"][role=alert]')?.textContent).toContain(
       'unknown role',
     );
   });
@@ -238,7 +240,7 @@ describe('InviteDialog', () => {
     const { root } = await open();
     type(root, 'ivan@example.com');
     await submitForm(root);
-    expect(root.querySelector('.error[role=alert]')?.textContent).toContain(
+    expect(root.querySelector('[data-testid="error"][role=alert]')?.textContent).toContain(
       'Something went wrong. Try again.',
     );
     expect((root.querySelector('input[type=email]') as HTMLInputElement).value).toBe(
@@ -293,7 +295,7 @@ describe('InviteDialog', () => {
       type(root, 'ivan@example.com');
       checkbox(root, 'Mentor').click();
       await submitForm(root);
-      expect(root.querySelector('.error[role=alert]')?.textContent).toContain(
+      expect(root.querySelector('[data-testid="error"][role=alert]')?.textContent).toContain(
         'Sending email is not available. Reload the page and try again.',
       );
       expect((root.querySelector('input[type=email]') as HTMLInputElement).value).toBe(

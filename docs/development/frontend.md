@@ -59,6 +59,7 @@ Sign-in is OIDC Authorization Code + PKCE through `angular-auth-oidc-client`. Co
 
 - Tailwind CSS v4 and Spartan UI (owned Helm primitives in `frontend/src/app/shared/ui/`); theme tokens are in `frontend/src/styles/tailwind.css` (decision 0007).
 - Components take colors, typography and shapes only from semantic theme tokens (`bg-background`, `text-foreground`, `bg-primary`, `text-mh-link`, `font-display`, ...). No literal colors or `font-family` in components: themes and brand palette stay a token change.
+- A token used in a new pairing (text on a surface, an indicator on a track) adds its pair to `frontend/src/styles/theme-contrast.spec.ts`.
 - Screens follow `docs/ui/guidelines.md`.
 - A popover that can be open while the page scrolls uses the scroll strategy in `frontend/src/app/shared/popover/` and stays below the site bar.
 
@@ -73,7 +74,6 @@ Sign-in is OIDC Authorization Code + PKCE through `angular-auth-oidc-client`. Co
 
 ## Pitfalls
 
-- `provideApiConfiguration('')`, never `'/'`: contract paths already start with `/api` and the generated client joins `rootUrl` and the path, so `'/'` produces `//api/...`.
 - CDK, Spartan UI and overlay code reached by a static import in `app.config.ts`, interceptors or guards lands in the initial bundle together with everything lazy routes use from it. Load rarely used pieces with `import()` (for example `ToastService` in `frontend/src/app/core/auth/error.interceptor.ts`) and watch the initial-size budget in the build output.
 - Angular requires Node ^24.15. An older default Node fails with `EBADENGINE`, including the Angular CLI MCP server.
 - Angular conventions changed recently (standalone and `OnPush` by default, signal APIs, native control flow); older examples use the previous style. Follow [Angular conventions](#angular-conventions).

@@ -44,6 +44,7 @@ import { Role } from '../../core/api/models/role';
 import { ClientConfigService } from '../../core/client-config.service';
 import { PROBLEM, isForbidden, problemOf } from '../../core/problem';
 import { Avatar } from '../../shared/avatar/avatar';
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import {
   ConfirmDialog,
   ConfirmDialogData,
@@ -64,6 +65,7 @@ const SEARCH_LIMIT = 254;
 @Component({
   selector: 'app-invitations-list',
   imports: [
+    ProgressBar,
     Email,
     DatePipe,
     RouterLink,

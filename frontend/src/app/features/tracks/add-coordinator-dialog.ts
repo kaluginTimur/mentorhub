@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { Component, computed, inject, signal } from '@angular/core';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -22,6 +23,7 @@ export interface AddCoordinatorDialogData {
 @Component({
   selector: 'app-add-coordinator-dialog',
   imports: [
+    ProgressBar,
     HlmDialogHeader,
     HlmDialogTitle,
     HlmDialogDescription,
@@ -44,13 +46,7 @@ export interface AddCoordinatorDialogData {
 
       <form novalidate (submit)="onSubmit($event)" class="space-y-4" [attr.aria-busy]="loading()">
         @if (loading()) {
-          <div
-            role="progressbar"
-            aria-label="Loading coordinators"
-            class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-          >
-            <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-          </div>
+          <app-progress-bar label="Loading coordinators" />
         } @else if (failed()) {
           <div class="flex flex-wrap items-center gap-3">
             <p role="alert" class="text-sm text-destructive">Could not load the coordinators.</p>

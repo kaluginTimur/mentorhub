@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { DatePipe } from '@angular/common';
 import {
   Component,
@@ -31,7 +32,7 @@ const LONG_LIST = 8;
  */
 @Component({
   selector: 'app-mentor-students',
-  imports: [DatePipe, NgIcon, HlmButton, HlmBadge, Avatar, Email, AssignmentMark],
+  imports: [ProgressBar, DatePipe, NgIcon, HlmButton, HlmBadge, Avatar, Email, AssignmentMark],
   providers: [provideIcons({ lucideChevronUp, lucideUsers })],
   host: { class: 'block' },
   template: `
@@ -55,13 +56,7 @@ const LONG_LIST = 8;
         <div
           class="col-span-2 row-start-1 border-t border-border px-3 py-3 text-sm text-muted-foreground sm:col-span-1 sm:col-start-2"
         >
-          <div
-            role="progressbar"
-            [attr.aria-label]="'Loading the students of ' + mentorName()"
-            class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-          >
-            <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-          </div>
+          <app-progress-bar [label]="'Loading the students of ' + mentorName()" />
           <p class="mt-2">Loading the students of {{ mentorName() }}...</p>
         </div>
       } @else if (items().length === 0) {

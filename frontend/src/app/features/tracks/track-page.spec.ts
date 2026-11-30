@@ -286,7 +286,7 @@ describe('TrackPage', () => {
       expect(rowOf('daniel@example.com')?.textContent).toContain('Daniel Mentor');
       expect(rowOf('daniel@example.com')?.textContent).toContain('No coordinator role');
       expect(rowOf('daniel@example.com')?.textContent).not.toContain('Disabled');
-      const history = element.querySelector('.history') as HTMLElement;
+      const history = element.querySelector('[data-testid="history"]') as HTMLElement;
       const entries = [...history.querySelectorAll('li')];
       expect(entries).toHaveLength(3);
       expect(entries[0].textContent).toContain('Anna Petrova');
@@ -294,7 +294,7 @@ describe('TrackPage', () => {
       expect(entries[1].textContent).toContain('Testing');
       expect(entries[1].textContent).toContain('Quality Assurance');
       expect(entries[2].textContent).toContain('System');
-      expect(element.querySelector('.back')?.getAttribute('href')).toBe('/tracks');
+      expect(element.querySelector('[data-testid="back"]')?.getAttribute('href')).toBe('/tracks');
     });
 
     it('does not explain marked assignments when no coordinator is marked', async () => {
@@ -383,10 +383,10 @@ describe('TrackPage', () => {
         );
         api.resolve(getTrack, track());
         const { element, settle } = await open();
-        expect(element.querySelectorAll('.history li')).toHaveLength(2);
+        expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(2);
         buttonByText(element, 'Show more')?.click();
         await settle();
-        expect(element.querySelectorAll('.history li')).toHaveLength(3);
+        expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(3);
         expect(buttonByText(element, 'Show more')).toBeUndefined();
       });
 
@@ -399,7 +399,7 @@ describe('TrackPage', () => {
         api.resolve(getTrackHistory, historyPage([entry('h1')]));
         buttonByText(element, 'Retry')?.click();
         await settle();
-        expect(element.querySelectorAll('.history li')).toHaveLength(1);
+        expect(element.querySelectorAll('[data-testid="history"] li')).toHaveLength(1);
       });
     });
 
