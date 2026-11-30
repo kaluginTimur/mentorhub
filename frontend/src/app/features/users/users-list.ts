@@ -31,6 +31,7 @@ import { CurrentUserService } from '../../core/auth/current-user.service';
 import { displayName } from '../../core/auth/user-name';
 import { isForbidden } from '../../core/problem';
 import { Avatar } from '../../shared/avatar/avatar';
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { Paginator } from '../../shared/paginator/paginator';
 import { Unavailable } from '../../shared/unavailable/unavailable';
 import { ROLE_LABELS, STATUS_LABELS } from './labels';
@@ -44,6 +45,7 @@ const SEARCH_LIMIT = 100;
 @Component({
   selector: 'app-users-list',
   imports: [
+    ProgressBar,
     Email,
     RouterLink,
     NgIcon,

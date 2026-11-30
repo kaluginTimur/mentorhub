@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, linkedSignal, resource } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -23,6 +24,7 @@ const PAGE_SIZE = 25;
 @Component({
   selector: 'app-my-students-page',
   imports: [
+    ProgressBar,
     DatePipe,
     Email,
     HlmBadge,
@@ -54,15 +56,7 @@ const PAGE_SIZE = 25;
             <div hlmCard class="relative" [attr.aria-busy]="students.isLoading()">
               <div class="absolute inset-x-(--card-spacing) -top-2 h-1">
                 @if (students.isLoading()) {
-                  <div
-                    role="progressbar"
-                    aria-label="Loading students"
-                    class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-                  >
-                    <div
-                      class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"
-                    ></div>
-                  </div>
+                  <app-progress-bar label="Loading students" />
                 }
               </div>
               <div hlmCardContent>

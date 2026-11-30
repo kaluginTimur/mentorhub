@@ -52,6 +52,7 @@ import { TrackUpdate } from '../../core/api/models/track-update';
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { PROBLEM, isForbidden, problemOf } from '../../core/problem';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { Loading } from '../../shared/loading/loading';
 import { ToastOptions, ToastService } from '../../shared/toast/toast.service';
 import { trackLabel } from '../../shared/track-label/track-label';
@@ -77,6 +78,7 @@ type Outcome = 'done' | 'refused' | 'failed';
 @Component({
   selector: 'app-track-page',
   imports: [
+    ProgressBar,
     HlmTooltipImports,
     Email,
     Avatar,

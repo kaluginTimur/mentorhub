@@ -16,7 +16,7 @@ const LABELS: Record<FailureModeName, string> = {
   template: `
     @if (active()) {
       <div
-        class="rounded border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-medium text-destructive shadow-xs"
+        class="rounded-sm border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-medium text-destructive shadow-xs"
         role="status"
         data-testid="failure-indicator"
       >
@@ -26,7 +26,7 @@ const LABELS: Record<FailureModeName, string> = {
     <select
       aria-label="Simulated API failures"
       data-testid="failure-switch"
-      class="rounded border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-xs"
+      class="rounded-sm border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-xs"
       [value]="failureMode.mode()"
       (change)="select($event)"
     >

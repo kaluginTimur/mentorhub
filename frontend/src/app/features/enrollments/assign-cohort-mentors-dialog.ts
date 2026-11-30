@@ -1,3 +1,4 @@
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import {
   Component,
   DestroyRef,
@@ -38,6 +39,7 @@ export interface AssignCohortMentorsDialogData {
 @Component({
   selector: 'app-assign-cohort-mentors-dialog',
   imports: [
+    ProgressBar,
     HlmCheckbox,
     HlmDialogHeader,
     HlmDialogTitle,
@@ -77,13 +79,7 @@ export interface AssignCohortMentorsDialogData {
           <div class="relative min-w-0" [attr.aria-busy]="candidates.isLoading()">
             <div class="absolute inset-x-0 -top-1.5 h-1">
               @if (candidates.isLoading()) {
-                <div
-                  role="progressbar"
-                  aria-label="Loading mentors"
-                  class="h-1 w-full overflow-hidden rounded-full bg-primary/15"
-                >
-                  <div class="animate-mh-indeterminate h-full w-1/3 rounded-full bg-primary"></div>
-                </div>
+                <app-progress-bar label="Loading mentors" />
               }
             </div>
             @if (candidates.error()) {

@@ -16,6 +16,7 @@ import { TrackStatusFilter } from '../../core/api/models/track-status-filter';
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { isForbidden } from '../../core/problem';
 import { ToastService } from '../../shared/toast/toast.service';
+import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { Unavailable } from '../../shared/unavailable/unavailable';
 import { AssignmentMark } from './assignment-mark';
 import { TRACK_FILTER_LABELS } from './labels';
@@ -28,6 +29,7 @@ const FILTERS: TrackStatusFilter[] = ['ACTIVE', 'ARCHIVED', 'ALL'];
 @Component({
   selector: 'app-tracks-list',
   imports: [
+    ProgressBar,
     RouterLink,
     NgIcon,
     HlmButton,
