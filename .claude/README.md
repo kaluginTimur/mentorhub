@@ -28,7 +28,8 @@ feature/  /spec <change>     main session + you: the plan docs/plans/<change>.md
   test-engineer     red tests with ids → commit of requirements, contract, plan and tests, if you agree
   backend-dev       tasks of the plan, tests go green ── you check the backend ──
   frontend-dev      tasks of the plan, after the sample data of their screens, which it looks at itself
-  manual-tester     the changed screens as their personas, and the manual checks → you read its report ──
+  manual-tester     the changed screens as their personas, and the manual checks; then the interaction run
+                    (Bombadil) on the screens the change reaches → you read its reports ──
                     frontend-dev fixes what you choose → manual-tester re-checks once ── you look at the screens ──
                     frontend-dev fixes your own remarks → you check them (a regression run only on your word)
                     the list of details from both → you decide

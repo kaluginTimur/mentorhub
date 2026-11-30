@@ -5,15 +5,16 @@
 // started it; `stop <token>` stops only the groups of that run, never a process found by name or port, so one agent
 // cannot stop a stack another agent or the owner is using. A service that already answers is used as it is when it runs
 // from this checkout; `start` refuses one from another live checkout, and stops one left by a deleted worktree under
-// .claude/worktrees/, the only service it stops without having started it. The Docker services that Spring Boot starts
-// from infra/compose.yaml stay up, as after a person's run.
+// .claude/worktrees/, the only service it stops without having started it. A start keeps the logs of the last ten
+// earlier starts of each service beside the current one. The Docker services that Spring Boot starts from
+// infra/compose.yaml stay up, as after a person's run.
 //
 //   node scripts/stack.mjs start          start what is not running, wait until both answer, print the run's token
 //   node scripts/stack.mjs status         whether each answers, which run started it, or which checkout it runs from
 //   node scripts/stack.mjs stop <token>   stop what the run with that token started
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, openSync, readdirSync, readFileSync, readlinkSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, uptime } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +26,9 @@ const nvmExec = path.join(homedir(), '.nvm', 'nvm-exec');
 const LOCK_WAIT = 420;
 // Boot time is derived from the clock and the uptime, and the WSL clock jumps after the host sleeps.
 const BOOT_TOLERANCE = 600;
+// A start keeps the log of the service's previous start, renamed with its time, so that a later start does not lose
+// what an earlier run met; only this many earlier logs of each service are kept.
+const KEPT_LOGS = 10;
 
 const SERVICES = [
   {
@@ -191,8 +195,21 @@ async function stopDeleted(s, { pid, cwd }) {
   return listener(s) === null;
 }
 
+// Renames the previous log to <service>.<time it was last written>.log and deletes the oldest beyond KEPT_LOGS.
+function keepPreviousLog(s) {
+  if (existsSync(logFile(s))) {
+    const time = statSync(logFile(s)).mtime.toISOString().replace(/[:.]/g, '-');
+    renameSync(logFile(s), path.join(dir, `${s.name}.${time}.log`));
+  }
+  const earlier = readdirSync(dir)
+    .filter((f) => f.startsWith(`${s.name}.`) && f.endsWith('.log') && f !== path.basename(logFile(s)))
+    .sort();
+  for (const f of earlier.slice(0, Math.max(0, earlier.length - KEPT_LOGS))) rmSync(path.join(dir, f), { force: true });
+}
+
 function launch(s, token) {
   mkdirSync(dir, { recursive: true });
+  keepPreviousLog(s);
   const out = openSync(logFile(s), 'w');
   const child = spawn('sh', ['-c', s.command], { cwd: s.cwd, detached: true, stdio: ['ignore', out, out] });
   const state = { pgid: child.pid, token, leaderStart: processStart(child.pid), boot: bootTime() };

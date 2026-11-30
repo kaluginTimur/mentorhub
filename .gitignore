@@ -17,5 +17,7 @@ Thumbs.db
 .env.*
 
 .screens/
+# frontend/scripts/bombadil.mjs: its build, runs, traces and reports
+.bombadil/
 # playwright-cli writes its page snapshots here, next to where it runs
 .playwright-cli/
