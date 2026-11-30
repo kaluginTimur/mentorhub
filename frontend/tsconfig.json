@@ -41,6 +41,9 @@
     },
     {
       "path": "./tsconfig.spec.json"
+    },
+    {
+      "path": "./bombadil/tsconfig.json"
     }
   ]
 }

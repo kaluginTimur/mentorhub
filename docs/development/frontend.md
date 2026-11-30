@@ -47,7 +47,7 @@ Sign-in is OIDC Authorization Code + PKCE through `angular-auth-oidc-client`. Co
 - `authInterceptor` adds the bearer token to same-origin `/api/` requests except the public ones: add a new public endpoint to `frontend/src/app/core/auth/api-urls.ts`.
 - `errorInterceptor`: 401 starts sign-in again once (a 401 after a fresh sign-in shows the startup error); 403 `not-invited` / `access-ended` reload the caller and open the access screen; 403 `forbidden` shows a snackbar. Handle other errors in the component that made the call.
 - The current user is `CurrentUserService`. Build names with `displayName()` from `frontend/src/app/core/auth/user-name.ts`.
-- The local Keycloak client comes from `infra/keycloak/mentorhub-realm.json`. The frontend relies on it being a public client with PKCE S256, with `http://localhost:4200/*` as redirect and post-logout URI.
+- The local Keycloak client comes from `infra/keycloak/mentorhub-realm.json`. The frontend relies on it being a public client with PKCE S256, with `http://localhost:4200/*` (the dev server) and `http://localhost:4300/*` (the Bombadil runs) as redirect and post-logout URIs.
 
 ## Permissions and list state
 

@@ -43,7 +43,8 @@
       "Bash(node scripts/stack.mjs *)",
       "Bash(gh auth status *)",
       "Bash(gh pr view *)",
-      "Bash(gh pr list *)"
+      "Bash(gh pr list *)",
+      "Bash(node scripts/bombadil.mjs *)"
     ],
     "ask": [
       "Bash(git commit *)",

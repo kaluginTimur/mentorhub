@@ -116,6 +116,17 @@ node --test scripts/requirements.test.mjs && node scripts/requirements.mjs trace
 
 The pre-commit hook also runs `node scripts/check-docs.mjs`.
 
+## Interaction runs (Bombadil)
+
+[Bombadil](https://github.com/antithesishq/bombadil) explores the screens a change reaches at random, as every persona that sees them, at a desktop and a phone width, and checks properties that hold on every screen: no uncaught error, a tooltip only on hover or keyboard focus, focus kept when an overlay closes, no axe violation. Not in CI; locally:
+
+```bash
+cd frontend && npm run bombadil              # the screens the diff against origin/main reaches
+cd frontend && npm run bombadil -- --all     # every screen
+```
+
+It builds the development configuration, serves it on http://localhost:4300 (the Keycloak client allows it; a Keycloak container created before that needs recreating once, see [Changing the realm](#changing-the-realm)), brings the backend up with `scripts/stack.mjs`, and writes its report, traces and screenshots to `.bombadil/runs/`. Runs are not deterministic, so the report gives each violation with the number of runs that found it and the first one's trace, screenshot and actions; its `--reproduce` command is a hint that may diverge. Bombadil changes the data it reaches: when the backend was already running, restart it afterwards to get the sample center back. A call keeps to a time budget (9 minutes by default) and skips the runs that would pass it; `--dry-run` estimates the time and splits a long matrix into calls. Bombadil ships binaries for Linux (x64, arm64) and macOS on Apple silicon only. Options are at the top of `frontend/scripts/bombadil.mjs`.
+
 ## Setup
 
 Enable the repository's git hooks once per clone; they check that documentation still matches the code on every commit (see `docs/development/docs.md`):
