@@ -1,5 +1,5 @@
 import { formatCalendarDate } from '../../shared/date/date-format';
-import { OUTCOME_LABELS } from '../users/history-text';
+import { OUTCOME_LABELS } from '../../shared/enrollment-outcome/outcome-labels';
 import { TrackHistoryEntry } from '../../core/api/models/track-history-entry';
 
 export function describeTrackEntry(entry: TrackHistoryEntry): string {

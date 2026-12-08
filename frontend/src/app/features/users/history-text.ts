@@ -1,6 +1,6 @@
-import { EnrollmentOutcome } from '../../core/api/models/enrollment-outcome';
 import { HistoryEntry } from '../../core/api/models/history-entry';
 import { ProfileField } from '../../core/api/models/profile-field';
+import { OUTCOME_LABELS } from '../../shared/enrollment-outcome/outcome-labels';
 import { formatCalendarDate } from '../../shared/date/date-format';
 import { trackLabel } from '../../shared/track-label/track-label';
 import { REASON_LABELS, ROLE_LABELS } from './labels';
@@ -9,12 +9,6 @@ const FIELD_LABELS: Record<ProfileField, string> = {
   firstName: 'first name',
   lastName: 'last name',
   phone: 'phone',
-};
-
-export const OUTCOME_LABELS: Record<EnrollmentOutcome, string> = {
-  GRADUATED: 'Graduated',
-  EXPELLED: 'Expelled',
-  WITHDRAWN: 'Withdrawn',
 };
 
 const value = (v: string | null): string => (v ? v : '(empty)');

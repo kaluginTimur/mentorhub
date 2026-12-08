@@ -134,4 +134,69 @@ describe('MyEnrollmentPage', () => {
     expect(element.textContent).toContain('Mia Mentor');
     expect(element.textContent).not.toMatch(/no mentor/i);
   });
+  it('says there is no active enrollment when all are ended, and keeps the contacts of all but the first behind a button', async () => {
+    api.resolve(listMyEnrollments, {
+      items: [
+        myEnrollment({
+          status: 'ENDED',
+          endDate: '2026-11-05',
+          outcome: 'GRADUATED',
+          mentors: [contact({ name: 'Mia Mentor', email: 'mia@example.com' })],
+        }),
+        myEnrollment({
+          id: 'e2',
+          track: { id: 't2', code: 'DOE', name: 'DevOps Engineering' },
+          status: 'ENDED',
+          endDate: '2025-12-12',
+          outcome: 'EXPELLED',
+          coordinators: [contact({ name: 'Dora Coordinator', email: 'dora@example.com' })],
+        }),
+      ],
+    });
+
+    const element = await open();
+
+    await vi.waitFor(() =>
+      expect(element.textContent).toContain(
+        'You have no active enrollment. Your earlier enrollments are below.',
+      ),
+    );
+    expect(element.textContent).toContain('Graduated');
+    expect(element.textContent).toContain('Expelled');
+    expect(element.textContent).toContain('Mia Mentor');
+    expect(element.textContent).not.toContain('Dora Coordinator');
+
+    const show = [...element.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Show contacts',
+    );
+    expect(show?.getAttribute('aria-expanded')).toBe('false');
+    show?.click();
+    await vi.waitFor(() => expect(element.textContent).toContain('Dora Coordinator'));
+    expect(show?.textContent?.trim()).toBe('Hide contacts');
+    expect(show?.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows the active enrollment with an Active badge and the ended one collapsed', async () => {
+    api.resolve(listMyEnrollments, {
+      items: [
+        myEnrollment(),
+        myEnrollment({
+          id: 'e2',
+          track: { id: 't2', code: 'DOE', name: 'DevOps Engineering' },
+          status: 'ENDED',
+          endDate: '2025-12-12',
+          outcome: 'WITHDRAWN',
+          coordinators: [contact({ name: 'Dora Coordinator', email: 'dora@example.com' })],
+        }),
+      ],
+    });
+
+    const element = await open();
+
+    await vi.waitFor(() => expect(element.textContent).toContain('Withdrawn'));
+    expect(element.textContent).toContain('Active');
+    expect(element.textContent).not.toContain('You have no active enrollment');
+    expect(element.textContent).toContain('Clara Coordinator');
+    expect(element.textContent).not.toContain('Dora Coordinator');
+  });
 });

@@ -72,7 +72,7 @@ Requirements approved: 2026-12-08 "требования подтверждаю"
 | 3. Backend: the center's zone and `Clock` (0008), `InvitationEmailResubmission` on it | PLT-4.1, PLT-5.2, existing invitation tests | backend-dev | done |
 | 4. Backend: end and return, their effects on lists, counts, mentors, cohorts, history and audit | ENR-1.6, ENR-4, 5.5, 6.4, 7.1, 9.6, 11.4, 13.10, 15.5, 16.x, 17.x, COH-3.4, COH-4, COH-5, AUD-7 | backend-dev | done |
 | 5. Sample data of the changed screens (checkpoint: backend green) | — | backend-dev | done |
-| 6. Frontend: track page (table D, End and Return dialogs, rail counts, mentors card), My enrollment (A), "today" from `ClientConfig.timeZone` in both dialogs | ENR-7, ENR-8, ENR-7.1 | frontend-dev | pending |
+| 6. Frontend: track page (table D, End and Return dialogs, rail counts, mentors card), My enrollment (A), "today" from `ClientConfig.timeZone` in both dialogs | ENR-7, ENR-8, ENR-7.1 | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -107,6 +107,10 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 5: where the sample data shows the new states: Software Engineering (Intake A: Lily Barnes EXPELLED beside active ones; Evening Intake: only Owen Fisher WITHDRAWN), Quality Assurance (Henry Ellis GRADUATED, mentor Daniel Kim, no longer on the track), Frontend Development, archived (the Student persona WITHDRAWN with Mark Mentor), Mark Mentor's card (ended enrollments he led), My enrollment as the Student persona (active QA block and ended Frontend block); Noah Bennett's enrollment 3 was ended and returned (history only).
 - Task 5: the state "only ended enrollments" of My enrollment has no account to sign in with (Henry Ellis has none); task 6 covers its line with an ordinary test in `my-enrollment-page.spec.ts` (owner: "вариант а").
 - Task 5: `SampleCenterDataTests.everyCohortCountMatchesItsEnrollments` (no scenario id) now compares a cohort's list with active plus ended counts.
+- Task 6: `OUTCOME_LABELS` is in `shared/enrollment-outcome/outcome-labels.ts`, the badge `shared/enrollment-outcome/outcome-badge.ts`; "today" in the center's zone is `shared/date/today.ts` with `ClientConfigService.timeZone`; `app-track-enrollments` gained an optional `trackName` input, `date-field` a `calendarLabel` input.
+- Task 6: My enrollment keeps today's page for a single active enrollment; ended blocks are collapsed, except the first when there is no active one. Screens seen by the developer: `.screens/enrollment-end/run1/` (not seen: track page at 390 px, dark theme, Mentors card expanded, archived track, another track's coordinator, loading and error states, comparison with the mockup).
+- Task 6: an active row has an "Assign mentor" icon button plus an "Actions for <name>" menu (End enrollment, Take out of <cohort>), against the mockup's single menu, because the specs in `track-enrollments.spec.ts` around lines 432–512 click "Assign mentor" in the row; owner to decide.
+- Task 6: `track-cohorts-details.spec.ts:430` (has an id) expects the rail "5 students"; the approved mockup says "N enrollments"; the only red frontend test (634 of 635).
 
 ## Red tests
 
@@ -137,15 +141,20 @@ Commit: 5c8ed10 (requirements, contract, schema, stubs, red tests, decision 0008
 - 2026-12-08: the designer drew the track page without reading it (shell `ls` refused, the refusal read as a ban on looking at code): fixed in this change, "нет, прямо здесь исправляем": the refusal of `guard-designer-bash.mjs` names `Glob`, `Grep` and `Read`; `ui-designer` reads the screen it changes or reports `BLOCKED`; `/feature` names those screens in the brief and sends back a mockup report that did not read them.
 - 2026-12-08, implementation: `mentorhub.center.time-zone` accepts any `ZoneId`, fixed offsets included ("вариант а"); no check against region ids.
 - 2026-12-08, checkpoint: the backend of tasks 3–5 approved ("бэкенд одобряю, коммить"); the state "only ended enrollments" of My enrollment gets no second student account, its line is covered by a frontend test ("вариант а").
+- 2026-12-08, task 6 ("1 да, 2 по макету"): the rail's "All enrollments" reads "N enrollments", `track-cohorts-details.spec.ts:430` changes to "5 enrollments"; an active row has the mockup's single "Actions for <name>" menu (Assign mentor, End enrollment, Take out of <cohort>), the id specs of `track-enrollments.spec.ts` change only their interaction.
+- 2026-12-08, screen runs ("по рекомендации"): to `frontend-dev`: the Mentors card footer counting ended enrollments as students (A); the tooltip left visible on the narrow Mentors card (D); the Return dialog text as in the mockup, its role as other confirmations; the outcome badge right after the name in the Mentors card; the collapsed My enrollment card's spacing and the "Contacts" weight; "M ended" bold in the rail. Pre-existing: the cut mentor line of the rail (B) and the aria-label mismatches of the rail's mentor buttons and the account menu (C) go to GitHub issues. Accepted: the other differences from the mockup, the developers' details, the target-size hit, no further interaction runs.
+- 2026-12-08, owner's look: ended rows get no background tint, the outcome badge marks them ("эта подсветка лишняя, т.к. у законченных энроллментов уже есть бейджи их статуса"); a change from mockup D.
+- 2026-12-08: the tooltip left visible on the narrow Mentors card is pre-existing and goes to an issue ("да, заводи issue"): #74; #72 and #73 hold B and C.
+- 2026-12-08, owner's look at the screens: no further remarks, task 6 accepted ("экраны посмотрел, коммить").
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. -->
 
-- Waiting for: nothing; next is task 6.
-- Stage: implementation (stage 5). Tasks 3–5 committed (see `git log -1`); backend `verify` green per `backend-dev` (935 tests). Open: the handover at the red commit counted 963 backend tests, 935 run now and before task 4: settle with `verifier` before the review.
-- Next: brief a fresh `frontend-dev` for task 6 with the Notes for later tasks (where the sample data is), including an ordinary test of the "only ended enrollments" line in `my-enrollment-page.spec.ts`; then the screen runs of stage 5.
-- To read: this plan; `git log -2`.
+- Waiting for: `/clear`, then `/feature enrollment-end` for the tests of details and the review loop.
+- Stage: implementation (stage 5) done: task 6 accepted by the owner and committed with this plan and the usage record. Open: the red-commit handover counted 963 backend tests, 935 run: settle with `verifier` before the review.
+- Next: tests of details (fresh `test-engineer`, second pass); then the review loop (`reviewer` with base `main` and this plan); then `verifier` with scope `all`.
+- To read: this plan; `git log main..HEAD`.
 - Documents changed: none since 5c8ed10 except this plan.
 
 ## Agents
@@ -163,3 +172,9 @@ Commit: 5c8ed10 (requirements, contract, schema, stubs, red tests, decision 0008
 | frontend-dev | (definition) | a1ea7b3736db1ebce | plan: history texts before the red commit | 53k |
 | backend-dev | (definition) | a73c6f8237ed91b35 | implementation: tasks 3–4 | 172k |
 | backend-dev | (definition) | a040cead4f7e5b5ea | implementation: task 5, sample data | 131k |
+| frontend-dev | (definition) | aacd63f8aaf7dd1a3 | implementation: task 6 | 209k |
+| test-engineer | (definition) | aa3d3cda9acd0eb88 | implementation: task 6 spec fixes | 39k |
+| frontend-dev | (definition) | a2011cd05be75f8c7 | implementation: task 6 single menu, fix round | 89k |
+| manual-tester | (definition) | abc2372d5517d2b6f | implementation: screen run | 116k |
+| manual-tester | (definition) | a6cb786650c87d94f | implementation: interaction run | 37k |
+| manual-tester | haiku | a5f8d37108606a60a | implementation: re-check of fixes | 75k |

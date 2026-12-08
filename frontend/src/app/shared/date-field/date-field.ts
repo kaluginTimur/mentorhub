@@ -60,7 +60,7 @@ export function parseIsoDate(text: string): Date | undefined {
         size="icon-sm"
         type="button"
         class="absolute top-1/2 right-0.5 -translate-y-1/2"
-        aria-label="Choose the start date in a calendar"
+        [attr.aria-label]="calendarLabel()"
       >
         <ng-icon name="lucideCalendar" aria-hidden="true" />
       </button>
@@ -84,6 +84,7 @@ export class DateField {
   readonly inputId = input.required<string>();
   readonly inputTestId = input<string>();
   readonly invalid = input(false);
+  readonly calendarLabel = input('Choose the start date in a calendar');
   readonly describedBy = input<string>();
   /** The typed text, `yyyy-mm-dd` when it is a date. */
   readonly value = model('');
