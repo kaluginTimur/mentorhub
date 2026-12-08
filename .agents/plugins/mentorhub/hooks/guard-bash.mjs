@@ -122,6 +122,7 @@ const ALLOW_PATTERNS = [
 ].map(compileAllowPattern);
 
 const ALLOW_REDIRECT_PATTERNS = [
+  './mvnw -B verify -Dmaven.test.redirectTestOutputToFile=true > verify.log',
   "setsid sh -c 'echo $$ > *.screens/*/backend.pgid; exec ./mvnw spring-boot:run' *",
   "setsid sh -c 'echo $$ > *.screens/*/frontend.pgid; exec ~/.nvm/nvm-exec npm start' *",
 ].map(compileAllowPattern);
