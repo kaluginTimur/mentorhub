@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronDown, lucideChevronUp } from '@ng-icons/lucide';
@@ -19,6 +19,7 @@ import { Email } from '../../shared/email/email';
 @Component({
   selector: 'app-my-enrollment-page',
   imports: [
+    NgTemplateOutlet,
     Email,
     DatePipe,
     HlmCardImports,
@@ -62,58 +63,7 @@ import { Email } from '../../shared/email/email';
                 <h2 hlmCardTitle>Contacts</h2>
               </div>
               <div hlmCardContent class="grid gap-6 md:grid-cols-2 md:gap-8">
-                <section aria-labelledby="my-coordinators">
-                  <h3 id="my-coordinators" class="text-sm font-semibold">Coordinators</h3>
-                  @if (e.coordinators.length > 0) {
-                    <ul class="divide-y divide-border">
-                      @for (c of e.coordinators; track c.email) {
-                        <li class="flex flex-col gap-1 py-2.5">
-                          <span class="font-medium break-words">{{ c.name }}</span>
-                          <a
-                            class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
-                            [href]="'mailto:' + c.email"
-                            ><app-email [value]="c.email"
-                          /></a>
-                          @if (c.phone) {
-                            <span class="font-mono text-xs text-muted-foreground">{{
-                              c.phone
-                            }}</span>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="pt-2 text-sm text-muted-foreground">
-                      This track has no coordinator to contact
-                    </p>
-                  }
-                </section>
-                <section aria-labelledby="my-mentors">
-                  <h3 id="my-mentors" class="text-sm font-semibold">Mentors</h3>
-                  @if (e.mentors.length > 0) {
-                    <ul class="divide-y divide-border">
-                      @for (c of e.mentors; track c.email) {
-                        <li class="flex flex-col gap-1 py-2.5">
-                          <span class="font-medium break-words">{{ c.name }}</span>
-                          <a
-                            class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
-                            [href]="'mailto:' + c.email"
-                            ><app-email [value]="c.email"
-                          /></a>
-                          @if (c.phone) {
-                            <span class="font-mono text-xs text-muted-foreground">{{
-                              c.phone
-                            }}</span>
-                          }
-                        </li>
-                      }
-                    </ul>
-                  } @else {
-                    <p class="pt-2 text-sm text-muted-foreground">
-                      You have no mentor to contact yet
-                    </p>
-                  }
-                </section>
+                <ng-container *ngTemplateOutlet="contacts; context: { $implicit: e }" />
               </div>
             </div>
           </div>
@@ -170,58 +120,7 @@ import { Email } from '../../shared/email/email';
                   <div [id]="'contacts-' + e.id" [hidden]="e.status === 'ENDED' && !isOpen(e, i)">
                     @if (e.status !== 'ENDED' || isOpen(e, i)) {
                       <div hlmCardContent class="grid gap-6 md:grid-cols-2 md:gap-8">
-                        <section aria-labelledby="my-coordinators">
-                          <h3 id="my-coordinators" class="text-sm font-semibold">Coordinators</h3>
-                          @if (e.coordinators.length > 0) {
-                            <ul class="divide-y divide-border">
-                              @for (c of e.coordinators; track c.email) {
-                                <li class="flex flex-col gap-1 py-2.5">
-                                  <span class="font-medium break-words">{{ c.name }}</span>
-                                  <a
-                                    class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
-                                    [href]="'mailto:' + c.email"
-                                    ><app-email [value]="c.email"
-                                  /></a>
-                                  @if (c.phone) {
-                                    <span class="font-mono text-xs text-muted-foreground">{{
-                                      c.phone
-                                    }}</span>
-                                  }
-                                </li>
-                              }
-                            </ul>
-                          } @else {
-                            <p class="pt-2 text-sm text-muted-foreground">
-                              This track has no coordinator to contact
-                            </p>
-                          }
-                        </section>
-                        <section aria-labelledby="my-mentors">
-                          <h3 id="my-mentors" class="text-sm font-semibold">Mentors</h3>
-                          @if (e.mentors.length > 0) {
-                            <ul class="divide-y divide-border">
-                              @for (c of e.mentors; track c.email) {
-                                <li class="flex flex-col gap-1 py-2.5">
-                                  <span class="font-medium break-words">{{ c.name }}</span>
-                                  <a
-                                    class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
-                                    [href]="'mailto:' + c.email"
-                                    ><app-email [value]="c.email"
-                                  /></a>
-                                  @if (c.phone) {
-                                    <span class="font-mono text-xs text-muted-foreground">{{
-                                      c.phone
-                                    }}</span>
-                                  }
-                                </li>
-                              }
-                            </ul>
-                          } @else {
-                            <p class="pt-2 text-sm text-muted-foreground">
-                              You have no mentor to contact yet
-                            </p>
-                          }
-                        </section>
+                        <ng-container *ngTemplateOutlet="contacts; context: { $implicit: e }" />
                       </div>
                     }
                   </div>
@@ -238,6 +137,52 @@ import { Email } from '../../shared/email/email';
         }
       </main>
     }
+    <ng-template #contacts let-e>
+      <section [attr.aria-labelledby]="'my-coordinators-' + e.id">
+        <h3 [id]="'my-coordinators-' + e.id" class="text-sm font-semibold">Coordinators</h3>
+        @if (e.coordinators.length > 0) {
+          <ul class="divide-y divide-border">
+            @for (c of e.coordinators; track c.email) {
+              <li class="flex flex-col gap-1 py-2.5">
+                <span class="font-medium break-words">{{ c.name }}</span>
+                <a
+                  class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
+                  [href]="'mailto:' + c.email"
+                  ><app-email [value]="c.email"
+                /></a>
+                @if (c.phone) {
+                  <span class="font-mono text-xs text-muted-foreground">{{ c.phone }}</span>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="pt-2 text-sm text-muted-foreground">This track has no coordinator to contact</p>
+        }
+      </section>
+      <section [attr.aria-labelledby]="'my-mentors-' + e.id">
+        <h3 [id]="'my-mentors-' + e.id" class="text-sm font-semibold">Mentors</h3>
+        @if (e.mentors.length > 0) {
+          <ul class="divide-y divide-border">
+            @for (c of e.mentors; track c.email) {
+              <li class="flex flex-col gap-1 py-2.5">
+                <span class="font-medium break-words">{{ c.name }}</span>
+                <a
+                  class="w-fit font-mono text-xs text-mh-link hover:text-mh-link-hover hover:underline"
+                  [href]="'mailto:' + c.email"
+                  ><app-email [value]="c.email"
+                /></a>
+                @if (c.phone) {
+                  <span class="font-mono text-xs text-muted-foreground">{{ c.phone }}</span>
+                }
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="pt-2 text-sm text-muted-foreground">You have no mentor to contact yet</p>
+        }
+      </section>
+    </ng-template>
   `,
 })
 export class MyEnrollmentPage {

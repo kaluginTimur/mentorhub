@@ -6,7 +6,7 @@ MentorHub keeps calendar dates of the center: the start and the end date of an e
 
 ## Decision
 
-- **One time zone for the center**, an IANA id in the server's configuration: `mentorhub.center.time-zone`. The application does not start without a valid one; the dev and Compose configurations set `Asia/Yekaterinburg`.
+- **One time zone for the center**, an IANA id in the server's configuration: `mentorhub.center.time-zone`. The application does not start without a valid one; the `dev` profile and the tests set `Asia/Yekaterinburg`.
 - **The server takes the current date and time only from a `Clock` bean in that zone**, never from `LocalDate.now()`, `Instant.now()` or the like without it. Tests replace the `Clock` with a fixed one where a rule depends on the date.
 - **The client gets the zone in `ClientConfig` (`timeZone`)** and computes "today" in it for every default date, not from the browser's date.
 - **A calendar date is stored as a `date` and sent as a date** (`format: date`), never as an instant cut to a day.

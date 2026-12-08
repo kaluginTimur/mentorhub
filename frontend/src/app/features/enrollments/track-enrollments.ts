@@ -745,7 +745,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
             </div>
           }
         </div>
-        @if (canEnroll() && !m.throughCohort) {
+        @if (canChange() && e.status === 'ACTIVE' && !m.throughCohort) {
           <button
             hlmBtn
             variant="outline"

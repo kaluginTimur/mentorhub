@@ -111,6 +111,9 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 6: My enrollment keeps today's page for a single active enrollment; ended blocks are collapsed, except the first when there is no active one. Screens seen by the developer: `.screens/enrollment-end/run1/` (not seen: track page at 390 px, dark theme, Mentors card expanded, archived track, another track's coordinator, loading and error states, comparison with the mockup).
 - Task 6: an active row has an "Assign mentor" icon button plus an "Actions for <name>" menu (End enrollment, Take out of <cohort>), against the mockup's single menu, because the specs in `track-enrollments.spec.ts` around lines 432–512 click "Assign mentor" in the row; owner to decide.
 - Task 6: `track-cohorts-details.spec.ts:430` (has an id) expects the rail "5 students"; the approved mockup says "N enrollments"; the only red frontend test (634 of 635).
+- Tests of details (second pass, 2026-12-08): 10 tests added, no real bug found.
+- 2026-12-08, review round 1 ("да, по рекомендации"): fixed 1 (mentor removal only on an active enrollment of an active track), 2 (unique contact ids, one template on My enrollment), 4 (contract: order of one student's enrollments), 5 (decision 0008: where the zone is set), 6 (backend guide: "one clock" narrowed to instants SQL writes, "today" from the `Clock`, decision 0008; owner agreed to the passage), 7 (frontend guide: `timeZone`), 8 (`EnrollmentService` comments), 9 (anonymous test dropped, malformed bodies moved to the new `EnrollmentsControllerTest` slice); not fixed: 3 (badge classes, not confirmed by `api-lookup`), 10 (N+1 in `mine()`, small). Re-review (`sonnet`): clean.
+- 2026-12-08, test counts ("да прямо сейчас давай поправим"): the counts 963/935/661/946 disagreed because the backend verification ran with `-q`, which hides Maven's `Tests run:` summary, while the report templates asked for counts, so agents summed `surefire-reports` with their own scripts. Fixed in this change: `docs/development/backend.md` Verification writes the log to `backend/verify.log` (ignored) and reads its tail in a second call; counts come only from Maven's summary line (`verifier.md`, `test-engineer.md` templates). The allow rule of `.agents/plugins/mentorhub/hooks/guard-bash.mjs` for the redirect was refused to the coordinator by the permission classifier: left to the owner.
 
 ## Red tests
 
@@ -151,11 +154,11 @@ Commit: 5c8ed10 (requirements, contract, schema, stubs, red tests, decision 0008
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. -->
 
-- Waiting for: `/clear`, then `/feature enrollment-end` for the tests of details and the review loop.
-- Stage: implementation (stage 5) done: task 6 accepted by the owner and committed with this plan and the usage record. Open: the red-commit handover counted 963 backend tests, 935 run: settle with `verifier` before the review.
-- Next: tests of details (fresh `test-engineer`, second pass); then the review loop (`reviewer` with base `main` and this plan); then `verifier` with scope `all`.
-- To read: this plan; `git log main..HEAD`.
-- Documents changed: none since 5c8ed10 except this plan.
+- Waiting for: the owner: (a) the allow rule for the new verification command in `.agents/plugins/mentorhub/hooks/guard-bash.mjs` (`ALLOW_REDIRECT_PATTERNS`), which the coordinator may not edit; (b) acceptance of the verified change and the commit of the review round, the test-count fix, this plan and the usage record; then stage 8.
+- Stage: review loop done; `verifier` scope `all` green before the test-count fix: backend 974 of 974 (Maven summary), frontend 641 of 641, format, lint, build, check-docs, requirements tests 64 of 64, trace 334 of 334 (4 manual). The test-count fix changed only documents, an agent template wording and `.gitignore`; the new verification form is not yet run by an agent.
+- Next: after (a), a `verifier` run with scope `backend` checks the new form end to end (no prompt, Maven's summary in its report); on acceptance, commit; then stage 8 of `docs/process.md`: delete the roadmap item, this plan and `.screens/enrollment-end/`; show the owner; commit on their word; then `/pr`, `/usage-review`.
+- To read: this plan; `git status`.
+- Documents changed: since 5c8ed10: `api/openapi.yaml` (listTrackEnrollments order), `docs/architecture/decisions/0008-center-time-zone.md`, `docs/development/backend.md` (Database clock line; Verification form), `docs/development/frontend.md`, `.claude/agents/verifier.md`, `.claude/agents/test-engineer.md`, `.gitignore`, this plan.
 
 ## Agents
 
@@ -178,3 +181,10 @@ Commit: 5c8ed10 (requirements, contract, schema, stubs, red tests, decision 0008
 | manual-tester | (definition) | abc2372d5517d2b6f | implementation: screen run | 116k |
 | manual-tester | (definition) | a6cb786650c87d94f | implementation: interaction run | 37k |
 | manual-tester | haiku | a5f8d37108606a60a | implementation: re-check of fixes | 75k |
+| test-engineer | (definition) | aff0873ab9a15c562 | review: tests of details | 78k |
+| reviewer | (definition) | a5e5c00d927f6de08 | review: round 1 | 207k |
+| api-lookup | (definition) | a0a438c77b1da5d39 | review: helm classes() | — |
+| frontend-dev | (definition) | af7e58d507fb68f5b | review: round 1 fixes | 58k |
+| backend-dev | (definition) | a2670daa6e0630056 | review: round 1 fixes | 69k |
+| reviewer | sonnet | a57460f3ff293948f | review: re-review | 29k |
+| verifier | (definition) | a0399b5c1a88b48e0 | review: scope all | 19k |

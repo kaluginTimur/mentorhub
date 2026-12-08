@@ -46,8 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Enrollments (ENR). The controller checks the permission; this service checks, in order, the request, the track or the
  * enrollment (404), the relation for a caller who may enroll only on the tracks they coordinate (403), then the
  * conflicts (409). The mentors of an enrollment are managed under the same relation to the enrollment's track. The
- * mentors who lead an enrollment are its own and, while it is active, those of its cohort (COH-9), derived at each
- * read.
+ * mentors who lead an enrollment are its own and those of its cohort (COH-9), derived at each read; for an ended
+ * enrollment they are those who led it (ENR-16).
  *
  * <p>Enrolling, ending and returning an enrollment and changing its mentors lock the track's row first
  * ({@link TrackDirectory#lockForEnrollment}), the lock that archiving, the changes of the track's mentors and of its
@@ -90,7 +90,8 @@ public class EnrollmentService {
     }
 
     /**
-     * The enrollments of an active or an archived track, sorted by the student's name, then email, then id.
+     * The enrollments of an active or an archived track, sorted by the student's name, then email, then id; one
+     * student's enrollments active first, then by the latest end date, then the latest start date, then by id.
      *
      * @param mentorId narrows to the enrollments the user leads (ENR-15); {@code null} for all
      * @param cohortId narrows to the enrollments in the cohort (ENR-4); a cohort of another track, or an id no cohort
@@ -211,6 +212,8 @@ public class EnrollmentService {
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, in this order
      */
     @Transactional(readOnly = true)
     public EnrollmentPage<MentorCandidateItem> mentorCandidates(
@@ -237,7 +240,8 @@ public class EnrollmentService {
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
-     * @throws ConflictException {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}, then
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}
      */
     @Transactional
     public TrackEnrollmentItem assignMentor(UUID enrollmentId, UUID userId) {
@@ -346,6 +350,9 @@ public class EnrollmentService {
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, in this order, also when the user is not a mentor of the
+     *     enrollment
      */
     @Transactional
     public TrackEnrollmentItem removeMentor(UUID enrollmentId, UUID userId) {

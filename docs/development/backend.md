@@ -74,7 +74,7 @@ When a feature adds or changes what a screen shows, it adds its data to the samp
 - Primary keys are `uuid` (`gen_random_uuid()`), timestamps are `timestamptz`.
 - Advisory locks (`pg_advisory_xact_lock`) use a fixed `long` key per purpose; a new lock picks a key no other lock uses (the administrator lock of the lockout rules is `ADMINISTRATORS_LOCK` in `UserRepository`). Lock order is the advisory lock first, then row locks. The class that takes a lock says in its comment which lock and in which order.
 - Parallel creates are decided by a unique index: insert with `on conflict do nothing`, then read again.
-- The database is the one clock: `now()` for expiry and status; an audit entry takes `clock_timestamp()` at insert, so that changes serialized by a lock keep their order in the histories. A status derived from timestamps (an invitation's) is not stored, and its list filters on the same expression.
+- For instants that SQL writes or compares, the database is the one clock: `now()` for expiry and status; an audit entry takes `clock_timestamp()` at insert, so that changes serialized by a lock keep their order in the histories. A status derived from timestamps (an invitation's) is not stored, and its list filters on the same expression. "Today" and the current time that Java reads come from the `Clock` bean (decision 0008).
 - Row locks on a table that foreign keys reference use `for no key update`, unless a key column changes: `for update` conflicts with the `for key share` that every referencing insert takes, so two transactions that each lock a row the other's insert references deadlock (`UserRepository.lockUser` and the `audit_log` actor).
 
 ## Audit (decision 0005)
@@ -142,13 +142,19 @@ When unsure whether a class, annotation or method exists in our versions, or wha
 The definition of done for backend work. Run exactly this form:
 
 ```bash
-cd backend && ./mvnw -B -q verify -Dmaven.test.redirectTestOutputToFile=true
+cd backend && ./mvnw -B verify -Dmaven.test.redirectTestOutputToFile=true > verify.log 2>&1
 ```
 
-On success it prints only the OpenAPI Generator banner and a JVM warning. On failure:
+then, in its own call, read the end of the log:
+
+```bash
+tail -n 20 backend/verify.log
+```
+
+It ends with Maven's `Tests run: N, Failures: …` summary and `BUILD SUCCESS` or `BUILD FAILURE`. A number of tests is taken from that line only, never summed from the reports. On failure:
 
 - test failures: `backend/target/surefire-reports/*.txt`; the console output of each test class is in `backend/target/surefire-reports/*-output.txt`;
-- compilation errors: the `[ERROR] /path/File.java:[line,col]` lines;
+- compilation errors: the `[ERROR] /path/File.java:[line,col]` lines of `backend/verify.log`;
 - formatting: Spotless lists the unformatted files; fix with `./mvnw spotless:apply`;
 - module boundaries: `ModularityTests` names the violating dependency;
 - Docker unavailable: an environment problem, not a code failure.

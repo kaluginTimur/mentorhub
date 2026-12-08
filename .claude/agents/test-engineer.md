@@ -83,7 +83,7 @@ End with this report and nothing after it:
 <each test and the line of its assertion failure; a test that passed, called out>
 
 ### Result (second pass)
-- <n> passed, <n> failed
+- <n> passed, <n> failed, from the build's own summary line (for the backend, Maven's `Tests run:`), never summed from the reports
 - Real bugs: none | <what, and the failing test>
 
 ### Doubtful behavior

@@ -1008,8 +1008,9 @@ paths:
       summary: Page of the enrollments of a track
       description: |
         Requires `ENROLLMENTS_READ`. For an active and an archived track alike. The active and the ended enrollments
-        alike, sorted by the student's name (case-insensitive), then by the student's email, then by id. Checked in
-        this order: the permission (403), the request (400), the track (404).
+        alike, sorted by the student's name (case-insensitive), then by the student's email; the enrollments of one
+        student active first, then by the end date, latest first, then by the start date, latest first, then by id.
+        Checked in this order: the permission (403), the request (400), the track (404).
       parameters:
         - $ref: '#/components/parameters/TrackId'
         - name: mentor
