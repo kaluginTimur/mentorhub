@@ -23,6 +23,8 @@ springdoc:
 
 # The local Keycloak from infra/compose.yaml. Its hostname is fixed, so tokens always carry this issuer.
 mentorhub:
+  center:
+    time-zone: Asia/Yekaterinburg
   # The frontend dev server; invitation links point to it.
   app-url: http://localhost:4200
   mail:

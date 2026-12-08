@@ -1,5 +1,6 @@
 import { HistoryEntry } from '../../core/api/models/history-entry';
 import { ProfileField } from '../../core/api/models/profile-field';
+import { OUTCOME_LABELS } from '../../shared/enrollment-outcome/outcome-labels';
 import { formatCalendarDate } from '../../shared/date/date-format';
 import { trackLabel } from '../../shared/track-label/track-label';
 import { REASON_LABELS, ROLE_LABELS } from './labels';
@@ -76,6 +77,10 @@ export function describeEntry(entry: HistoryEntry): string {
       return `Removed as a mentor of ${trackName(entry)}`;
     case 'USER_ENROLLED':
       return `Enrolled on ${trackName(entry)}${entry.startDate ? ` from ${formatCalendarDate(entry.startDate)}` : ''}${entry.cohort ? `, into the cohort ${entry.cohort.name}` : ''}`;
+    case 'USER_ENROLLMENT_ENDED':
+      return `Ended the enrollment on ${trackName(entry)}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+    case 'USER_ENROLLMENT_RETURNED':
+      return `Enrollment on ${trackName(entry)} returned to active`;
     case 'USER_MENTOR_ASSIGNED':
       return `${entry.mentor?.name ?? 'A mentor'} assigned directly as a mentor on ${trackName(entry)}`;
     case 'USER_MENTOR_REMOVED':

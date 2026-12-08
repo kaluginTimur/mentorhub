@@ -19,7 +19,9 @@ const ONLY =
   '`node <repo>/scripts/mockup-contrast.mjs <repo>/.screens/<change>/mockups/<screen>.html`, ' +
   'and `cd <repo>/frontend && ` followed by the open command of the browser skill or a command of the mockup session, ' +
   'with its options as written there and screenshots and snapshots into `../.screens/<change>/mockups/shots/`. ' +
-  'A refusal means the command is not allowed: do not rephrase it; say in your report what you could not check.';
+  'Find and read files with the Glob, Grep and Read tools, never the shell: the existing screens in ' +
+  '`frontend/src/app/` included. A refusal means the command is not allowed: do not rephrase it in the shell; ' +
+  'say in your report what you could not check.';
 
 if (input.tool_input?.run_in_background === true || /[;|<>$`\\\n&]/.test(command.replace(/&&/g, ''))) {
   deny(`Blocked: \`${command}\`. ${ONLY}`);

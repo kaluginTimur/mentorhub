@@ -20,6 +20,7 @@ import { TrackEnrollment } from '../../core/api/models/track-enrollment';
 import { Avatar } from '../../shared/avatar/avatar';
 import { DATE_FORMAT } from '../../shared/date/date-format';
 import { Email } from '../../shared/email/email';
+import { OutcomeBadge } from '../../shared/enrollment-outcome/outcome-badge';
 import { AssignmentMark } from './assignment-mark';
 
 const PAGE_SIZE = 100;
@@ -32,7 +33,17 @@ const LONG_LIST = 8;
  */
 @Component({
   selector: 'app-mentor-students',
-  imports: [ProgressBar, DatePipe, NgIcon, HlmButton, HlmBadge, Avatar, Email, AssignmentMark],
+  imports: [
+    ProgressBar,
+    DatePipe,
+    NgIcon,
+    HlmButton,
+    HlmBadge,
+    Avatar,
+    Email,
+    AssignmentMark,
+    OutcomeBadge,
+  ],
   providers: [provideIcons({ lucideChevronUp, lucideUsers })],
   host: { class: 'block' },
   template: `
@@ -77,6 +88,7 @@ const LONG_LIST = 8;
               <col class="sm:w-[36%]" />
               <col />
               <col class="sm:w-[120px]" />
+              <col class="sm:w-[120px]" />
             </colgroup>
             <thead class="max-sm:hidden">
               <tr>
@@ -98,6 +110,12 @@ const LONG_LIST = 8;
                 >
                   Started
                 </th>
+                <th
+                  scope="col"
+                  class="sticky top-0 z-[1] bg-muted px-3 py-1.5 text-left font-semibold"
+                >
+                  Ended
+                </th>
               </tr>
             </thead>
             <tbody class="max-sm:block">
@@ -118,6 +136,9 @@ const LONG_LIST = 8;
                       />
                       <span class="min-w-0">
                         <span class="font-medium break-words">{{ e.student.name }}</span>
+                        @if (e.outcome) {
+                          <app-outcome-badge class="ml-1.5 align-middle" [outcome]="e.outcome" />
+                        }
                         @let through = throughCohort(e);
                         @if (e.student.disabled || !e.student.studentRole || through) {
                           <span
@@ -150,6 +171,18 @@ const LONG_LIST = 8;
                   >
                     <time [attr.datetime]="e.startDate">{{ e.startDate | date: dateFormat }}</time>
                   </td>
+                  <td
+                    class="px-3 py-1.5 align-middle whitespace-nowrap text-muted-foreground max-sm:block max-sm:px-0 max-sm:py-0 max-sm:pl-9 max-sm:text-xs"
+                    [class.max-sm:hidden]="!e.endDate"
+                  >
+                    @if (e.endDate) {
+                      <span class="sm:hidden">Ended </span>
+                      <time [attr.datetime]="e.endDate">{{ e.endDate | date: dateFormat }}</time>
+                    } @else {
+                      <span aria-hidden="true">—</span>
+                      <span class="sr-only">Not ended</span>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>
@@ -167,7 +200,8 @@ const LONG_LIST = 8;
           <p
             class="col-start-2 row-start-3 flex min-h-[52px] items-center border-t border-border px-3 py-1.5 text-sm text-muted-foreground"
           >
-            End of the list: all {{ items().length }} students shown
+            End of the list: all {{ items().length }}
+            {{ hasEnded() ? 'enrollments' : 'students' }} shown
           </p>
         }
       }
@@ -190,6 +224,7 @@ export class MentorStudents {
   protected readonly failed = signal(false);
   private request = 0;
   protected readonly items = computed(() => this.loaded() ?? []);
+  protected readonly hasEnded = computed(() => this.items().some((e) => e.status === 'ENDED'));
 
   constructor() {
     effect(() => {

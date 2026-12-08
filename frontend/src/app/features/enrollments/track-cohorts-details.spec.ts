@@ -63,6 +63,7 @@ const cohort = (overrides: Partial<Cohort> = {}): Cohort => ({
   name: 'Spring 2026',
   startDate: '2026-03-01',
   enrollmentCount: 1,
+  endedEnrollmentCount: 0,
   mentors: [],
   ...overrides,
 });
@@ -426,7 +427,7 @@ describe('details of the cohorts on the track page', () => {
       return trackEnrollment();
     });
     const { settle } = await open(`/tracks/${TRACK_ID}?cohort=${SPRING}`);
-    await vi.waitFor(() => expect(byId('cohort-all')?.textContent).toContain('5 students'));
+    await vi.waitFor(() => expect(byId('cohort-all')?.textContent).toContain('5 enrollments'));
 
     byId('enroll-student')?.click();
     await settle();
@@ -447,7 +448,7 @@ describe('details of the cohorts on the track page', () => {
     await settle();
 
     await vi.waitFor(() => expect(api.callsFor(enrollStudent)).toHaveLength(1));
-    await vi.waitFor(() => expect(byId('cohort-all')?.textContent).toContain('6 students'));
+    await vi.waitFor(() => expect(byId('cohort-all')?.textContent).toContain('6 enrollments'));
   });
 
   describe('a server message under a field of the create cohort dialog', () => {

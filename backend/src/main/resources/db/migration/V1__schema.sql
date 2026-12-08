@@ -174,18 +174,30 @@ create table cohorts (
 
 create index cohorts_track_idx on cohorts (track_id);
 
+-- status must equal the EnrollmentStatus enum in code, outcome the EnrollmentOutcome enum. An ended enrollment has
+-- its end date, outcome, who ended it and when; an active one has none of them, so a return clears all four. The end
+-- date is a calendar date of the center, which may be before the start date when the start date was still ahead.
 create table enrollments (
     id          uuid        primary key default gen_random_uuid(),
     student_id  uuid        not null references users (id) on delete restrict,
     track_id    uuid        not null references tracks (id) on delete restrict,
     cohort_id   uuid,
     start_date  date        not null,
-    status      text        not null default 'ACTIVE' check (status in ('ACTIVE')),
+    status      text        not null default 'ACTIVE' check (status in ('ACTIVE', 'ENDED')),
     enrolled_by uuid        not null references users (id) on delete restrict,
     created_at  timestamptz not null default now(),
-    foreign key (cohort_id, track_id) references cohorts (id, track_id) on delete restrict
+    end_date    date,
+    outcome     text        check (outcome in ('GRADUATED', 'EXPELLED', 'WITHDRAWN')),
+    ended_by    uuid        references users (id) on delete restrict,
+    ended_at    timestamptz,
+    foreign key (cohort_id, track_id) references cohorts (id, track_id) on delete restrict,
+    constraint enrollments_end_ck check (
+        (status = 'ACTIVE' and end_date is null and outcome is null and ended_by is null and ended_at is null)
+        or (status = 'ENDED' and end_date is not null and outcome is not null and ended_by is not null
+            and ended_at is not null))
 );
 
+-- One active enrollment per student; ended ones do not count. Decides races between an enrollment and a return.
 create unique index enrollments_active_student_uq on enrollments (student_id) where status = 'ACTIVE';
 
 create index enrollments_track_idx on enrollments (track_id);

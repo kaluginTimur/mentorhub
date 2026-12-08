@@ -359,8 +359,14 @@ describe('the students of the mentors on the track page', () => {
     expect(text(element)).toContain('3 students');
     const loads = byMentor(MENTOR_ID).length;
 
-    await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
-    buttonByText(element, 'Assign mentor')?.click();
+    await vi.waitFor(() =>
+      expect(element.querySelector('[aria-label="Actions for Sam Student"]')).not.toBeNull(),
+    );
+    element.querySelector<HTMLElement>('[aria-label="Actions for Sam Student"]')?.click();
+    await settle();
+    [...overlay().querySelectorAll<HTMLElement>('[role=menuitem]')]
+      .find((i) => i.textContent?.trim() === 'Assign mentor')
+      ?.click();
     await settle();
     await pickAndConfirm(settle, 'Omar Candidate', 'Assign');
 

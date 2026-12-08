@@ -49,6 +49,10 @@ const GIT_CHANGES_BRANCH = gitRuns('checkout|switch');
 const MIGRATION_PATH = /[\w./-]*db\/migration\/[\w.-]+\.sql/g;
 const MUTATES_FILE =
   /\bsed\s+(-[a-zA-Z]*i|--in-place)|\bperl\s+-[a-zA-Z]*i|\brm\b|\bmv\b|\bgit\s+(rm|mv)\b|\btruncate\b|\btee\b|>\s*\S*db\/migration\/|\bcp\b[^;&|]*db\/migration\/\S+\.sql\s*($|[;&|])/;
+// An interpreter that can write a file mutates the migration it names, whatever its script does: the script is
+// opaque (a heredoc, `-e`), so a read through one is refused too. Read with cat, grep, sed -n, head or git.
+const INTERPRETER =
+  /(^|[;&|(\n])\s*(\w+=\S+\s+)*(\S*\/)?(python[\d.]*|node|nodejs|ruby|perl|deno|bun|ed|ex|vim?|nvim|dd)(\s|$)|\bg?awk\b[^\n]*(-i\s*inplace|\bprint[^|;\n]*>|\bsystem\()/;
 
 const input = readInput();
 const command = input.tool_input?.command ?? '';
@@ -121,12 +125,12 @@ if (segments.some((s) => GIT_COMMIT.test(s)) && !segments.some((s) => GIT_CHANGE
 }
 
 const migrations = command.match(MIGRATION_PATH) ?? [];
-if (migrations.length && MUTATES_FILE.test(command)) {
+if (migrations.length && (MUTATES_FILE.test(command) || INTERPRETER.test(command))) {
   const root = repoRoot(cwd);
   for (const token of migrations) {
     // Resolve by file name: the command may run after a `cd` the hook cannot see.
     if (root && isMigrationInMain(root, MIGRATION_DIR + path.posix.basename(toPosix(token)))) {
-      deny(`${token}: ${MIGRATION_IN_MAIN_REASON}`);
+      deny(`${token}: ${MIGRATION_IN_MAIN_REASON} Edit a migration only with the Edit or Write tool, never by a script in the shell.`);
     }
   }
 }

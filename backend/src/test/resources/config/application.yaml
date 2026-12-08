@@ -11,3 +11,5 @@ mentorhub:
     client:
       issuer-uri: https://issuer.test/realms/mentorhub
       client-id: mentorhub-web
+  center:
+    time-zone: Asia/Yekaterinburg

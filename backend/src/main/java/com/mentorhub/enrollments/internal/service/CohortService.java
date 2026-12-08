@@ -107,6 +107,7 @@ public class CohortService {
                             cohort.name(),
                             cohort.startDate(),
                             c.enrollmentCount(),
+                            c.endedEnrollmentCount(),
                             mentors.stream()
                                     .filter(mentor -> ids.contains(mentor.id()))
                                     .toList());
@@ -207,12 +208,13 @@ public class CohortService {
     }
 
     /**
-     * Takes the enrollment out of the cohort, leaving it in no cohort. An enrollment that is not in the cohort, or an id
-     * no enrollment has, changes nothing.
+     * Takes the active enrollment out of the cohort, leaving it in no cohort. An enrollment that is not in the cohort,
+     * or an id no enrollment has, changes nothing; an ended one stays in its cohort.
      *
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ELIGIBLE}, in this order
      */
     @Transactional
     public void remove(UUID trackId, UUID cohortId, UUID enrollmentId) {
@@ -226,6 +228,10 @@ public class CohortService {
         StoredEnrollment enrollment = enrollments.find(enrollmentId).orElse(null);
         if (enrollment == null || !cohortId.equals(enrollment.cohortId())) {
             return;
+        }
+        if (enrollment.status() != EnrollmentStatus.ACTIVE) {
+            throw new ConflictException(
+                    EnrollmentProblems.ENROLLMENT_NOT_ELIGIBLE, "An ended enrollment stays in its cohort.");
         }
         enrollments.setCohort(enrollmentId, null);
         recordChange(caller, track, enrollment.studentId(), historyCohort(cohort), null);
@@ -441,11 +447,13 @@ public class CohortService {
     }
 
     private CohortItem item(StoredCohort cohort) {
+        CountedCohort counted = cohorts.count(cohort);
         return new CohortItem(
                 cohort.id(),
                 cohort.name(),
                 cohort.startDate(),
-                cohorts.countActive(cohort.id()),
+                counted.enrollmentCount(),
+                counted.endedEnrollmentCount(),
                 users.findUsers(cohorts.mentorIds(List.of(cohort.id())).getOrDefault(cohort.id(), Set.of())));
     }
 

@@ -4,6 +4,7 @@ import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
 import com.mentorhub.api.model.CoordinatorCandidate;
 import com.mentorhub.api.model.CoordinatorCandidateList;
+import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryActor;
 import com.mentorhub.api.model.MentorCandidate;
 import com.mentorhub.api.model.MentorCandidatePage;
@@ -128,6 +129,13 @@ final class TracksMapper {
                 dto.setStartDate(startDate);
                 dto.setCohort(cohortReference(cohort));
             }
+            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentEnded(var _, var endDate, var outcome) -> {
+                dto.setUser(historyActor(item.user()));
+                dto.setEndDate(endDate);
+                dto.setOutcome(EnrollmentOutcome.valueOf(outcome));
+            }
+            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentReturned _ ->
+                dto.setUser(historyActor(item.user()));
             case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentMentorAssigned _,
                     com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentMentorRemoved _ -> {
                 dto.setUser(historyActor(item.user()));

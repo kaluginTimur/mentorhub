@@ -11,21 +11,26 @@
 --                                              the number of the cohort; 9c00 and 9d00 a change of an enrollment's
 --                                              cohort, about the track and the student, with the number of the change;
 --                                              9e00 and 9f00 a mentor of a cohort assigned, 9e01 and 9f01 removed,
---                                              about the track and the mentor, with the number of the assignment
+--                                              about the track and the mentor, with the number of the assignment;
+--                                              9101 and 9201 an enrollment ended, 9102 and 9202 returned, about the
+--                                              track and the student, with the number of the enrollment
 --   cohorts      00000000-0000-4000-9900-...   1 to 99
 --
 -- Every enrollment is one the application could have recorded: the student was active with the student role, the
 -- track active and the one who enrolled an administrator or then a coordinator of the track; a student has one
--- enrollment, and no track with one was archived afterwards, so DevOps (archived and restored before), Frontend
--- Development and the enrollments all agree. Software Engineering has more than one page; Quality Assurance holds the
--- Student persona, Ruby Hughes since disabled and Helen Park, who lost the student role when she came back as a
--- mentor; QA Automation has one student and no coordinator to contact; DevOps has none. James Porter, Mason Ward and
--- the students who joined in the last two weeks are the candidates.
+-- active enrollment at a time, and no track with an active one was archived afterwards, so DevOps (archived and
+-- restored before), Frontend Development and the enrollments all agree. Software Engineering has more than one page;
+-- Quality Assurance holds the Student persona, Ruby Hughes since disabled and Helen Park, who lost the student role
+-- when she came back as a mentor; QA Automation has one student and no coordinator to contact; DevOps has none. James
+-- Porter, Mason Ward and the students who joined in the last two weeks are the candidates. Ended enrollments of each
+-- outcome are among them: the Student persona has an ended one on Frontend Development besides her
+-- active one, and Henry Ellis has only an ended one.
 --
--- The cohorts (COH). Software Engineering has three: Intake A and Intake B with students, and Intake C starting in
--- about seven weeks, still empty; a misspelled Intake B was deleted at once; Marcus Lane, Nadia Rahman and Sienna Holt
--- are in no cohort. Frontend Development keeps the empty cohort it had planned before it was closed.
--- Quality Assurance and the other tracks have none. A cohort was created by a coordinator of its track at that moment.
+-- The cohorts (COH). Software Engineering has four: Intake A and Intake B with students, the Evening Intake whose only
+-- enrollment has ended, and Intake C starting in about seven weeks, still empty; a misspelled Intake B was deleted at
+-- once; Marcus Lane, Nadia Rahman and Sienna Holt are in no cohort. Frontend Development keeps the empty cohort it
+-- had planned before it was closed. Quality Assurance and the other tracks have none. A cohort was created by a
+-- coordinator of its track at that moment.
 with sample (n, track, name, start_ago, created_ago, created_by, deleted_ago, deleted_by) as (
     values (1, 1, 'Intake A', interval '140 days', interval '139 days', 'coordinator@mentorhub.local',
             null::interval, null),
@@ -35,6 +40,8 @@ with sample (n, track, name, start_ago, created_ago, created_by, deleted_ago, de
             'sarah.lopez@mentorhub.local', null, null),
            (4, 1, 'Intake C', interval '-48 days', interval '5 days', 'coordinator@mentorhub.local', null, null),
            (5, 4, 'Intake A', interval '60 days', interval '120 days', 'sarah.lopez@mentorhub.local', null,
+            null),
+           (6, 1, 'Evening Intake', interval '140 days', interval '145 days', 'sarah.lopez@mentorhub.local', null,
             null)),
      cohort as (
          select s.n,
@@ -107,7 +114,7 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
             'coordinator@mentorhub.local', interval '37 days', interval '35 days'),
            -- Quality Assurance. Helen Park was enrolled before the track had a coordinator.
            (28, 2, 'helen.park@example.com', 'admin@mentorhub.local', interval '260 days', interval '255 days'),
-           (29, 2, 'student@mentorhub.local', 'laura.chen@mentorhub.local', interval '148 days', interval '140 days'),
+           (29, 2, 'student@mentorhub.local', 'laura.chen@mentorhub.local', interval '141 days', interval '140 days'),
            (30, 2, 'olivia.hayes@example.com',
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '147 days',
             interval '140 days'),
@@ -117,20 +124,46 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
            (32, 2, 'mia.charlotte.foster@students.northbridge-training-academy.example.com',
             'laura.chen@mentorhub.local', interval '146 days', interval '140 days'),
            -- QA Automation, from a start date a week ahead.
-           (33, 5, 'grace.morgan@example.com', 'admin.mentor@mentorhub.local', interval '2 days', interval '-7 days')),
+           (33, 5, 'grace.morgan@example.com', 'admin.mentor@mentorhub.local', interval '2 days', interval '-7 days'),
+           -- Ended below: Henry Ellis with the first students of Quality Assurance, the Student persona on Frontend
+           -- Development before she moved to Quality Assurance, Owen Fisher in the Evening Intake of Software
+           -- Engineering.
+           (35, 2, 'henry.ellis@example.com', 'admin@mentorhub.local', interval '260 days', interval '255 days'),
+           (36, 4, 'student@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '149 days', interval '147 days'),
+           (37, 1, 'owen.fisher@example.com', 'sarah.lopez@mentorhub.local', interval '144 days', interval '140 days')),
      enrolled_into (n, cohort) as (
-         values (20, 3), (21, 3), (22, 3), (23, 3), (24, 3), (25, 3), (26, 3), (27, 3), (34, 3))
+         values (20, 3), (21, 3), (22, 3), (23, 3), (24, 3), (25, 3), (26, 3), (27, 3), (34, 3), (37, 6)),
+     -- The enrollments that have ended (ENR-16), each after every other change of it below, by a coordinator of its
+     -- track while the track was active, with an end date not before the start date nor after the day it was
+     -- recorded. Lily Barnes was expelled from Intake A and Owen Fisher withdrew from the Evening Intake, whose
+     -- enrollments have thus all ended, each a day before being disabled (users.sql); Henry Ellis graduated from
+     -- Quality Assurance, recorded two days later; the Student persona withdrew from Frontend Development, before it
+     -- was archived, and moved to Quality Assurance.
+     ended (n, outcome, end_ago, ended_by, ended_ago) as (
+         values (6, 'EXPELLED', interval '51 days', 'coordinator@mentorhub.local', interval '51 days'),
+                (35, 'GRADUATED', interval '103 days',
+                 'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '101 days'),
+                (36, 'WITHDRAWN', interval '142 days', 'sarah.lopez@mentorhub.local', interval '142 days'),
+                (37, 'WITHDRAWN', interval '71 days', 'sarah.lopez@mentorhub.local', interval '71 days'))
 insert
-into enrollments (id, student_id, track_id, start_date, cohort_id, enrolled_by, created_at)
+into enrollments (id, student_id, track_id, start_date, cohort_id, enrolled_by, created_at, status, end_date, outcome,
+                  ended_by, ended_at)
 select ('00000000-0000-4000-9000-' || lpad(s.n::text, 12, '0'))::uuid,
        student.id,
        ('00000000-0000-4000-f000-' || lpad(s.track::text, 12, '0'))::uuid,
        (now() - s.start_ago)::date,
        ('00000000-0000-4000-9900-' || lpad(i.cohort::text, 12, '0'))::uuid,
        enrolled_by.id,
-       now() - s.enrolled_ago
+       now() - s.enrolled_ago,
+       case when e.n is null then 'ACTIVE' else 'ENDED' end,
+       (now() - e.end_ago)::date,
+       e.outcome,
+       ended_by.id,
+       now() - e.ended_ago
 from sample s
          left join enrolled_into i on i.n = s.n
+         left join ended e on e.n = s.n
+         left join users ended_by on ended_by.email = e.ended_by
          join users student on student.email = s.student
          join users enrolled_by on enrolled_by.email = s.enrolled_by;
 
@@ -183,9 +216,11 @@ from enrollments e
 -- The mentors of the enrollments (ENR-9 to ENR-12). An assignment is one period in which a user was a mentor of an
 -- enrollment: assigned, then removed unless still a mentor. It is numbered in the order of the enrollment, then the
 -- mentor's email. Every mentor was assigned while active with the mentor role, after the enrollment, by an
--- administrator or a coordinator of the track at that moment. Mark Mentor leads every Software Engineering student but
--- Alexandra Konstantinopoulou, and three of Quality Assurance, more than one page, among them Lily Barnes, Zoe Palmer
--- and Ruby Hughes since disabled and Helen Park without the student role; he was removed from Mia Foster. Alma
+-- administrator or a coordinator of the track at that moment, before the enrollment ended. Mark Mentor leads every
+-- active Software Engineering student but Alexandra Konstantinopoulou, and three of Quality Assurance, more than one
+-- page, among them Zoe Palmer and Ruby Hughes since disabled and Helen Park without the student role; he led Lily
+-- Barnes, Owen Fisher and the Student persona on Frontend Development, all ended, and was removed from Mia Foster.
+-- Daniel Kim led Henry Ellis, ended. Alma
 -- Admin-Mentor leads four, Milo Mentor-Coordinator none. The Student persona has four mentors and is shown two: Dan
 -- Disabled was disabled and Thomas Grant lost the mentor role afterwards, so they are marked on the track page. Paul
 -- Becker was disabled afterwards too. On Software Engineering every count of students shows, with the students of the
@@ -231,6 +266,11 @@ with assignment (enrollment, mentor, assigned_by, assigned_ago, removed_by, remo
            (30, 'daniel.kim@mentorhub.local',
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '140 days',
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '15 days'),
+           (35, 'daniel.kim@mentorhub.local',
+            'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '140 days', null,
+            null),
+           (36, 'mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '147 days', null, null),
+           (37, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '135 days', null, null),
            (31, 'mentor@mentorhub.local',
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '135 days', null,
             null),
@@ -453,6 +493,75 @@ select ('00000000-0000-4000-9' || case when subject.k = 0 then 'e' else 'f' end 
                                           'mentorId', c.mentor_id)
            else jsonb_build_object('cohort', jsonb_build_object('id', c.cohort_id, 'name', c.cohort_name),
                                    'track', track.reference) end
+from event c
+         cross join (values (0), (1)) as subject (k)
+         join audit_log created
+              on created.subject_type = 'TRACK' and created.subject_id = c.track_id
+                  and created.action = 'TRACK_CREATED'
+         cross join lateral (
+    select jsonb_build_object(
+                   'id', c.track_id,
+                   'code', coalesce((select ch ->> 'newValue'
+                                     from audit_log u
+                                              cross join jsonb_array_elements(u.details -> 'changes') ch
+                                     where u.subject_type = 'TRACK' and u.subject_id = c.track_id
+                                       and u.action = 'TRACK_UPDATED' and ch ->> 'field' = 'code'
+                                       and u.occurred_at < c.occurred_at
+                                     order by u.occurred_at desc
+                                     limit 1), created.details ->> 'code'),
+                   'name', coalesce((select ch ->> 'newValue'
+                                     from audit_log u
+                                              cross join jsonb_array_elements(u.details -> 'changes') ch
+                                     where u.subject_type = 'TRACK' and u.subject_id = c.track_id
+                                       and u.action = 'TRACK_UPDATED' and ch ->> 'field' = 'name'
+                                       and u.occurred_at < c.occurred_at
+                                     order by u.occurred_at desc
+                                     limit 1), created.details ->> 'name')) as reference) track;
+
+-- The ends of the enrollments (ENR-16) and the returns (ENR-17). The ended enrollments are ended above; Noah
+-- Bennett's enrollment was ended when he left and returned when he came back (users.sql), by a coordinator of the
+-- track, its mentors still mentors of the track, so that the return removed none.
+with returned (enrollment, outcome, end_ago, ended_by, ended_ago, returned_by, returned_ago) as (
+    values (3, 'WITHDRAWN', interval '121 days', 'coordinator@mentorhub.local', interval '121 days',
+            'coordinator@mentorhub.local', interval '89 days')),
+     event as (
+         select right(e.id::text, 12) as n, false as returned, e.ended_at as occurred_at, e.ended_by as actor,
+                e.track_id, e.student_id, e.end_date, e.outcome
+         from enrollments e
+         where e.status = 'ENDED'
+         union all
+         select right(e.id::text, 12),
+                k.returned,
+                now() - case when k.returned then r.returned_ago else r.ended_ago end,
+                case when k.returned then returned_by.id else ended_by.id end,
+                e.track_id,
+                e.student_id,
+                (now() - r.end_ago)::date,
+                r.outcome
+         from returned r
+                  join enrollments e on e.id = ('00000000-0000-4000-9000-' || lpad(r.enrollment::text, 12, '0'))::uuid
+                  join users ended_by on ended_by.email = r.ended_by
+                  join users returned_by on returned_by.email = r.returned_by
+                  cross join (values (false), (true)) as k (returned))
+-- Each end and return in the histories of the track and the student, with the track as it was at that moment.
+insert
+into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
+select ('00000000-0000-4000-9' || (subject.k + 1)::text || '0' || case when c.returned then '2' else '1' end || '-'
+            || c.n)::uuid,
+       c.occurred_at,
+       c.actor,
+       case subject.k when 0 then 'TRACK_' else 'USER_' end
+           || case when c.returned then 'ENROLLMENT_RETURNED' else 'ENROLLMENT_ENDED' end,
+       case subject.k when 0 then 'TRACK' else 'USER' end,
+       case subject.k when 0 then c.track_id else c.student_id end,
+       case
+           when subject.k = 0 and c.returned then jsonb_build_object('userId', c.student_id)
+           when subject.k = 0 then jsonb_build_object('userId', c.student_id,
+                                                      'endDate', to_char(c.end_date, 'YYYY-MM-DD'),
+                                                      'outcome', c.outcome)
+           when c.returned then jsonb_build_object('track', track.reference)
+           else jsonb_build_object('track', track.reference, 'endDate', to_char(c.end_date, 'YYYY-MM-DD'),
+                                   'outcome', c.outcome) end
 from event c
          cross join (values (0), (1)) as subject (k)
          join audit_log created

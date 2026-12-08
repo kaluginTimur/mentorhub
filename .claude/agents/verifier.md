@@ -26,7 +26,7 @@ Return only this, with no logs:
 
 | Area | Check | Result |
 |---|---|---|
-| <area> | <check, as named in the Verification section> | PASS / FAIL (<details such as passed/total tests>) |
+| <area> | <check, as named in the Verification section> | PASS / FAIL (<details: test counts only as the tool's own summary prints them, never summed or recounted>) |
 
 ### Failures
 - <area> <check>: `<file:line>` or `<test>`: <the error in 1-3 lines>. Likely cause: <one sentence, only if evident>.

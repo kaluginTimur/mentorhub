@@ -23,6 +23,25 @@ public interface UserEnrollmentHistory {
             UUID actorUserId, UUID userId, HistoryTrack track, LocalDate startDate, @Nullable HistoryCohort cohort);
 
     /**
+     * Records that the user's enrollment on the track was ended, in the caller's transaction.
+     *
+     * @param actorUserId {@code users.id} of who ended the enrollment
+     * @param track as it is at the moment of the end
+     * @param outcome the name of the outcome
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    void recordEnrollmentEnded(UUID actorUserId, UUID userId, HistoryTrack track, LocalDate endDate, String outcome);
+
+    /**
+     * Records that the user's ended enrollment on the track was returned to active, in the caller's transaction.
+     *
+     * @param actorUserId {@code users.id} of who returned the enrollment
+     * @param track as it is at the moment of the return
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    void recordEnrollmentReturned(UUID actorUserId, UUID userId, HistoryTrack track);
+
+    /**
      * Records that the user's enrollment on the track was put into a cohort, moved to another or taken out, in the
      * caller's transaction.
      *

@@ -1,4 +1,5 @@
 backend/target/
+backend/verify.log
 backend/.mvn/wrapper/maven-wrapper.jar
 
 .idea/

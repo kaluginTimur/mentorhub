@@ -67,6 +67,22 @@ const snack = () => document.querySelector('app-toast-host')?.textContent?.trim(
 const rowOf = (root: ParentNode, text: string) =>
   [...root.querySelectorAll('li, tr')].find((r) => r.textContent?.includes(text));
 
+// An active row has one "Actions for <name>" menu; "Assign mentor" is an item of it.
+async function openAssignMentor(
+  root: ParentNode,
+  settle: () => Promise<void>,
+  student = 'Sam Student',
+) {
+  const trigger = root.querySelector<HTMLElement>(`[aria-label="Actions for ${student}"]`);
+  trigger?.click();
+  await settle();
+  return [...overlay().querySelectorAll<HTMLElement>('[role=menuitem]')].find(
+    (i) => i.textContent?.trim() === 'Assign mentor',
+  );
+}
+const actionsMenu = (root: ParentNode, student = 'Sam Student') =>
+  root.querySelector<HTMLElement>(`[aria-label="Actions for ${student}"]`);
+
 // A field is found by its label, as a user finds it.
 const fieldLabelled = (root: ParentNode, text: string) => {
   const label = [...root.querySelectorAll('label')].find((l) => l.textContent?.trim() === text);
@@ -432,7 +448,7 @@ describe('TrackEnrollments', () => {
     it('offers "Assign mentor" and a removal per mentor only to a user who may enroll', async () => {
       api.resolve(listTrackEnrollments, onePage(trackEnrollment({ mentors: [mia()] })));
       const { host, element, settle } = await open();
-      await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
+      await vi.waitFor(() => expect(actionsMenu(element)).not.toBeNull());
       await openMentorPopover(element, 'Mia Mentor', settle);
       await vi.waitFor(() => expect(removalButton(overlay()), 'the removal').toBeDefined());
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -441,7 +457,9 @@ describe('TrackEnrollments', () => {
       host.canEnroll.set(false);
       await settle();
 
-      await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeUndefined());
+      expect(await openAssignMentor(element, settle)).toBeUndefined();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await settle();
       await openMentorPopover(element, 'Mia Mentor', settle);
       expect(removalButton(overlay())).toBeUndefined();
       expect(element.textContent).toContain('Mia Mentor');
@@ -464,7 +482,7 @@ describe('TrackEnrollments', () => {
 
       const second = rowOf(element, 'Dina Second');
       expect(second, 'the row').toBeDefined();
-      (second && buttonByText(second, 'Assign mentor'))?.click();
+      (await openAssignMentor(second as Element, settle, 'Dina Second'))?.click();
       await settle();
 
       await vi.waitFor(() =>
@@ -487,9 +505,9 @@ describe('TrackEnrollments', () => {
         return trackEnrollment({ mentors: [assigned] });
       });
       const { element, settle } = await open();
-      await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
+      await vi.waitFor(() => expect(actionsMenu(element)).not.toBeNull());
 
-      buttonByText(element, 'Assign mentor')?.click();
+      (await openAssignMentor(element, settle))?.click();
       await settle();
       await chooseMentor(null, 'Omar Candidate', settle);
       buttonByText(overlay(), 'Assign')?.click();
@@ -507,9 +525,9 @@ describe('TrackEnrollments', () => {
       api.resolve(listTrackEnrollments, onePage(trackEnrollment()));
       mentorCandidates();
       const { element, settle } = await open();
-      await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
+      await vi.waitFor(() => expect(actionsMenu(element)).not.toBeNull());
 
-      buttonByText(element, 'Assign mentor')?.click();
+      (await openAssignMentor(element, settle))?.click();
       await settle();
       await chooseMentor('omar', 'Omar Candidate', settle);
 
@@ -523,9 +541,9 @@ describe('TrackEnrollments', () => {
       mentorCandidates();
       api.resolve(assignEnrollmentMentor, trackEnrollment());
       const { element, settle } = await open();
-      await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
+      await vi.waitFor(() => expect(actionsMenu(element)).not.toBeNull());
 
-      buttonByText(element, 'Assign mentor')?.click();
+      (await openAssignMentor(element, settle))?.click();
       await settle();
       buttonByText(overlay(), 'Assign')?.click();
       await settle();
@@ -674,7 +692,7 @@ describe('TrackEnrollments', () => {
         host.canEnroll.set(false);
         await settle();
 
-        expect(buttonByText(element, 'Assign mentor')).toBeUndefined();
+        expect(await openAssignMentor(element, settle)).toBeUndefined();
         expect(plusButton(element)).toBeUndefined();
         expect(element.textContent).toContain('—');
       });
@@ -829,10 +847,10 @@ describe('a refused mentor assignment', () => {
       harness.detectChanges();
       await harness.fixture.whenStable();
     };
-    await vi.waitFor(() => expect(buttonByText(element, 'Assign mentor')).toBeDefined());
+    await vi.waitFor(() => expect(actionsMenu(element)).not.toBeNull());
     const enrollmentLoads = api.callsFor(listTrackEnrollments).length;
 
-    buttonByText(element, 'Assign mentor')?.click();
+    (await openAssignMentor(element, settle))?.click();
     await settle();
     const field =
       fieldLabelled(overlay(), 'Mentor') ?? overlay().querySelector<HTMLInputElement>('input');

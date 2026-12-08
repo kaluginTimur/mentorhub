@@ -16,6 +16,8 @@ public enum UserAuditAction {
     USER_TRACK_MENTOR_ADDED(UserChange.TrackMentorAdded.class),
     USER_TRACK_MENTOR_REMOVED(UserChange.TrackMentorRemoved.class),
     USER_ENROLLED(UserChange.Enrolled.class),
+    USER_ENROLLMENT_ENDED(UserChange.EnrollmentEnded.class),
+    USER_ENROLLMENT_RETURNED(UserChange.EnrollmentReturned.class),
     USER_MENTOR_ASSIGNED(UserChange.MentorAssigned.class),
     USER_MENTOR_REMOVED(UserChange.MentorRemoved.class),
     USER_STUDENT_ASSIGNED(UserChange.StudentAssigned.class),

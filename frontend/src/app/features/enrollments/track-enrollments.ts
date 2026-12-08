@@ -17,10 +17,10 @@ import {
   lucideEllipsisVertical,
   lucideLoaderCircle,
   lucidePlus,
+  lucideRotateCcw,
   lucideTriangleAlert,
   lucideUserMinus,
   lucideUserPlus,
-  lucideUserRoundPlus,
   lucideUsers,
 } from '@ng-icons/lucide';
 import type { BrnOverlayState } from '@spartan-ng/brain/overlay';
@@ -41,6 +41,8 @@ import { listCohortCandidates } from '../../core/api/fn/cohorts/list-cohort-cand
 import { listNewCohortCandidates } from '../../core/api/fn/cohorts/list-new-cohort-candidates';
 import { listTrackCohorts } from '../../core/api/fn/cohorts/list-track-cohorts';
 import { removeCohortEnrollment } from '../../core/api/fn/cohorts/remove-cohort-enrollment';
+import { endEnrollment } from '../../core/api/fn/enrollments/end-enrollment';
+import { returnEnrollment } from '../../core/api/fn/enrollments/return-enrollment';
 import { removeEnrollmentMentor } from '../../core/api/fn/enrollments/remove-enrollment-mentor';
 import { enrollStudent } from '../../core/api/fn/enrollments/enroll-student';
 import { listEnrollmentCandidates } from '../../core/api/fn/enrollments/list-enrollment-candidates';
@@ -52,7 +54,8 @@ import { TrackEnrollment } from '../../core/api/models/track-enrollment';
 import { TrackEnrollmentPage } from '../../core/api/models/track-enrollment-page';
 import { TrackStatus } from '../../core/api/models/track-status';
 import { PROBLEM, problemOf } from '../../core/problem';
-import { DATE_FORMAT } from '../../shared/date/date-format';
+import { DATE_FORMAT, formatCalendarDate } from '../../shared/date/date-format';
+import { OUTCOME_LABELS } from '../../shared/enrollment-outcome/outcome-labels';
 import { ConfirmDialog, ConfirmDialogData } from '../../shared/confirm-dialog/confirm-dialog';
 import { Paginator } from '../../shared/paginator/paginator';
 import { ScrollIntoViewOnChange } from '../../shared/scroll/scroll-into-view-on-change';
@@ -77,6 +80,8 @@ import {
   CohortStudentsDialog,
   CohortStudentsDialogData,
 } from './cohort-dialogs';
+import { EndEnrollmentDialog, EndEnrollmentDialogData } from './end-enrollment-dialog';
+import { OutcomeBadge } from '../../shared/enrollment-outcome/outcome-badge';
 import { EnrollStudentDialog, EnrollStudentDialogData } from './enroll-student-dialog';
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { Email } from '../../shared/email/email';
@@ -108,6 +113,11 @@ const DELETE_ITEM: ActionMenuItem = {
   testId: 'cohort-menu-delete',
   destructive: true,
 };
+const END_ITEM: ActionMenuItem = {
+  key: 'end',
+  label: 'End enrollment',
+  testId: 'enrollment-menu-end',
+};
 const ASSIGN_ITEM: ActionMenuItem = {
   key: 'assign',
   label: 'Assign mentor',
@@ -115,6 +125,7 @@ const ASSIGN_ITEM: ActionMenuItem = {
 };
 
 const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
+const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollments'}`;
 
 /** The enrollments of a track and its cohorts, for a user with ENROLLMENTS_READ (ENR-7, COH-8). */
 @Component({
@@ -132,6 +143,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
     CohortMentorsButton,
     CohortMentorsLine,
     HlmBadge,
+    OutcomeBadge,
     HlmPopoverImports,
     Paginator,
     HlmDropdownMenuImports,
@@ -142,10 +154,10 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
       lucideEllipsisVertical,
       lucideLoaderCircle,
       lucidePlus,
+      lucideRotateCcw,
       lucideTriangleAlert,
       lucideUserMinus,
       lucideUserPlus,
-      lucideUserRoundPlus,
       lucideUsers,
     }),
   ],
@@ -255,7 +267,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                         All enrollments
                       </span>
                       <span class="text-xs" [class]="subtle(selectedCohort() === null)">{{
-                        studentsText(totalEnrollments())
+                        enrollmentsText(totalEnrollments())
                       }}</span>
                     </button>
                   </div>
@@ -280,8 +292,14 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                         </span>
                         <span class="text-xs" [class]="subtle(on)"
                           >Starts {{ c.startDate | date: dateFormat }} ·
-                          {{ studentsText(c.enrollmentCount) }}</span
-                        >
+                          {{ studentsText(c.enrollmentCount) }}
+                          @if (c.endedEnrollmentCount > 0) {
+                            ,
+                            <b class="font-semibold text-foreground"
+                              >{{ c.endedEnrollmentCount }} ended</b
+                            >
+                          }
+                        </span>
                       </button>
                       @if (on && canChange()) {
                         <ng-container
@@ -340,7 +358,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                       </option>
                       @for (c of cohortItems(); track c.id) {
                         <option [value]="c.id" [selected]="selectedCohort()?.id === c.id">
-                          {{ c.name }} - {{ studentsText(c.enrollmentCount) }}
+                          {{ c.name }} - {{ countsText(c) }}
                         </option>
                       }
                     </select>
@@ -354,7 +372,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                 @if (selectedCohort(); as c) {
                   <p data-testid="cohort-info" class="text-sm text-muted-foreground">
                     Starts {{ c.startDate | date: dateFormat }} ·
-                    {{ studentsText(c.enrollmentCount) }}
+                    {{ countsText(c) }}
                   </p>
                 }
               </div>
@@ -371,9 +389,10 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                 <table class="w-full text-sm md:table-fixed max-md:block">
                   <colgroup class="max-md:hidden">
                     <col class="w-[30%]" />
-                    <col class="w-28" />
+                    <col class="w-26" />
+                    <col class="w-26" />
                     @if (hasCohorts()) {
-                      <col class="w-[18%]" />
+                      <col class="w-[16%]" />
                     }
                     <col />
                     @if (canChange()) {
@@ -386,6 +405,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                     >
                       <th scope="col" class="pb-1.5 text-start font-normal">Student</th>
                       <th scope="col" class="pb-1.5 text-start font-normal">Start date</th>
+                      <th scope="col" class="pb-1.5 text-start font-normal">End date</th>
                       @if (hasCohorts()) {
                         <th scope="col" class="pb-1.5 text-start font-normal">Cohort</th>
                       }
@@ -415,6 +435,9 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                               } @else {
                                 <span class="font-medium wrap-anywhere">{{ e.student.name }}</span>
                               }
+                              @if (e.outcome) {
+                                <app-outcome-badge [outcome]="e.outcome" />
+                              }
                               @if (e.student.disabled) {
                                 <app-assignment-mark label="Disabled" />
                               }
@@ -434,6 +457,20 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                           <time [attr.datetime]="e.startDate">{{
                             e.startDate | date: dateFormat
                           }}</time>
+                        </td>
+                        <td
+                          class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0"
+                          [class.max-md:hidden]="!e.endDate"
+                        >
+                          @if (e.endDate) {
+                            <span class="md:hidden">Ended </span>
+                            <time [attr.datetime]="e.endDate">{{
+                              e.endDate | date: dateFormat
+                            }}</time>
+                          } @else {
+                            <span aria-hidden="true">—</span>
+                            <span class="sr-only">Not ended</span>
+                          }
                         </td>
                         @if (hasCohorts()) {
                           <td class="py-2.5 pe-3 align-middle max-md:py-0">
@@ -569,34 +606,35 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
                           <td
                             class="py-1 text-end align-middle max-md:absolute max-md:inset-e-0 max-md:top-1/2 max-md:-translate-y-1/2 max-md:py-0"
                           >
-                            @let items = rowItems().get(e.id) ?? [assignItem];
-                            @if (items.length === 1) {
+                            @if (e.status === 'ENDED') {
                               <button
                                 type="button"
-                                data-testid="enrollment-assign-mentor"
+                                data-testid="enrollment-return"
                                 class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:size-8"
-                                hlmTooltip="Assign mentor"
-                                [attr.aria-label]="'Assign mentor for ' + e.student.name"
-                                (click)="onRowAction(e, 'assign')"
+                                hlmTooltip="Return"
+                                [attr.aria-label]="'Return enrollment of ' + e.student.name"
+                                (click)="returnDialog(e)"
                               >
-                                <ng-icon name="lucideUserRoundPlus" size="18" aria-hidden="true" />
-                                <span class="sr-only">Assign mentor</span>
+                                <ng-icon name="lucideRotateCcw" size="18" aria-hidden="true" />
                               </button>
                             } @else {
-                              <button
-                                type="button"
-                                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
-                                [hlmDropdownMenuTrigger]="rowMenu"
-                                align="end"
-                                [attr.aria-label]="'Actions for ' + e.student.name"
-                                data-testid="enrollment-actions-menu"
-                              >
-                                <ng-icon
-                                  name="lucideEllipsisVertical"
-                                  size="18"
-                                  aria-hidden="true"
-                                />
-                              </button>
+                              @let items = rowItems().get(e.id) ?? [];
+                              <div class="flex items-center justify-end gap-0.5 max-md:flex-col">
+                                <button
+                                  type="button"
+                                  class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
+                                  [hlmDropdownMenuTrigger]="rowMenu"
+                                  align="end"
+                                  [attr.aria-label]="'Actions for ' + e.student.name"
+                                  data-testid="enrollment-actions-menu"
+                                >
+                                  <ng-icon
+                                    name="lucideEllipsisVertical"
+                                    size="18"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </div>
                               <ng-template #rowMenu>
                                 <hlm-dropdown-menu class="w-48">
                                   @for (item of items; track item.key) {
@@ -707,7 +745,7 @@ const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
             </div>
           }
         </div>
-        @if (canEnroll() && !m.throughCohort) {
+        @if (canChange() && e.status === 'ACTIVE' && !m.throughCohort) {
           <button
             hlmBtn
             variant="outline"
@@ -731,6 +769,7 @@ export class TrackEnrollments {
   readonly trackId = input.required<string>();
   readonly canEnroll = input.required<boolean>();
   readonly trackStatus = input.required<TrackStatus>();
+  readonly trackName = input<string>();
   /** A student was enrolled or a cohort changed: the track's history has a new entry. */
   readonly enrolled = output<void>();
   /** The server refused a change and the message was shown: reload the track. */
@@ -749,8 +788,14 @@ export class TrackEnrollments {
   protected readonly PAGE_SIZE = PAGE_SIZE;
   protected readonly headerItems = HEADER_ITEMS;
   protected readonly removeClass = REMOVE_MENTOR_BUTTON_CLASS;
-  protected readonly assignItem = ASSIGN_ITEM;
   protected readonly studentsText = studentsText;
+  protected readonly enrollmentsText = enrollmentsText;
+
+  protected countsText(c: Cohort): string {
+    return c.endedEnrollmentCount > 0
+      ? `${studentsText(c.enrollmentCount)}, ${c.endedEnrollmentCount} ended`
+      : studentsText(c.enrollmentCount);
+  }
 
   /** Shows the cohorts and the enrollments as they are now. */
   reload(): void {
@@ -821,6 +866,7 @@ export class TrackEnrollments {
           e.cohort
             ? [
                 ASSIGN_ITEM,
+                END_ITEM,
                 {
                   key: 'take-out',
                   label: `Take out of ${e.cohort.name}`,
@@ -828,7 +874,7 @@ export class TrackEnrollments {
                   destructive: true,
                 },
               ]
-            : [ASSIGN_ITEM],
+            : [ASSIGN_ITEM, END_ITEM],
         ]),
       ),
   );
@@ -943,7 +989,9 @@ export class TrackEnrollments {
   }
 
   protected cohortMenuItems(cohort: Cohort): ActionMenuItem[] {
-    return cohort.enrollmentCount === 0 ? [...COHORT_ITEMS, DELETE_ITEM] : COHORT_ITEMS;
+    return cohort.enrollmentCount === 0 && cohort.endedEnrollmentCount === 0
+      ? [...COHORT_ITEMS, DELETE_ITEM]
+      : COHORT_ITEMS;
   }
 
   protected onCohortAction(cohort: Cohort, key: string): void {
@@ -959,6 +1007,8 @@ export class TrackEnrollments {
   protected onRowAction(e: TrackEnrollment, key: string): void {
     if (key === 'assign') {
       void this.assignMentor(e.id, e.student.name);
+    } else if (key === 'end') {
+      this.endDialog(e);
     } else if (e.cohort) {
       void this.takeOut(e, e.cohort);
     }
@@ -1293,6 +1343,83 @@ export class TrackEnrollments {
     }
   }
 
+  protected endDialog(e: TrackEnrollment): void {
+    const data: EndEnrollmentDialogData = {
+      studentName: e.student.name,
+      trackName: this.trackName(),
+      startDate: e.startDate,
+      end: async (endDate, outcome) => {
+        try {
+          await this.api.invoke(endEnrollment, { id: e.id, body: { endDate, outcome } });
+        } catch (error) {
+          if (this.explainRefusal(error)) {
+            return true;
+          }
+          const problem = problemOf(error);
+          if (problem?.type === PROBLEM.validationFailed) {
+            const field = (name: string) => problem.errors.find((x) => x.field === name)?.message;
+            if (field('endDate') || field('outcome')) {
+              return { endDate: field('endDate'), outcome: field('outcome') };
+            }
+          }
+          if (problem?.status !== 403) {
+            this.say('Could not end the enrollment. Try again.');
+          }
+          return false;
+        }
+        this.say(`Enrollment of ${e.student.name} ended`, {
+          duration: 5000,
+          politeness: 'polite',
+        });
+        this.reload();
+        this.enrolled.emit();
+        return true;
+      },
+    };
+    this.dialog.open(EndEnrollmentDialog, { contentClass: 'sm:max-w-[520px]', context: data });
+  }
+
+  protected async returnDialog(e: TrackEnrollment): Promise<void> {
+    const name = e.student.name;
+    const cleared = [
+      e.endDate ? `its end date, ${formatCalendarDate(e.endDate)},` : '',
+      e.outcome ? `its outcome, ${OUTCOME_LABELS[e.outcome]},` : '',
+    ].filter(Boolean);
+    const leads = e.cohort
+      ? `Its cohort, ${e.cohort.name}, and its mentors lead it again`
+      : 'Its mentors lead it again';
+    const ref = this.dialog.open<boolean, ConfirmDialogData>(ConfirmDialog, {
+      contentClass: 'sm:max-w-[520px]',
+      context: {
+        title: `Return the enrollment of ${name}?`,
+        text: `The enrollment${this.trackName() ? ` on ${this.trackName()}` : ''} becomes active again; ${cleared.join(' and ')} ${cleared.length > 1 ? 'are' : 'is'} cleared. ${leads}; a mentor who is no longer a mentor of the track is removed from it.`,
+        confirmLabel: 'Return enrollment',
+      },
+    });
+    if (!(await firstValueFrom(ref.closed$))) {
+      return;
+    }
+    try {
+      await this.api.invoke(returnEnrollment, { id: e.id });
+    } catch (error) {
+      const problem = problemOf(error);
+      if (problem?.type === PROBLEM.studentAlreadyEnrolled) {
+        this.say(
+          `${name} already has an active enrollment, so this one cannot be returned. The enrollments are shown as they are now.`,
+          { politeness: 'assertive' },
+        );
+        this.reload();
+        this.refused.emit();
+      } else if (!this.explainRefusal(error) && problem?.status !== 403) {
+        this.say('Could not return the enrollment. Try again.');
+      }
+      return;
+    }
+    this.say(`Enrollment of ${name} returned`, { duration: 5000, politeness: 'polite' });
+    this.reload();
+    this.enrolled.emit();
+  }
+
   protected async removeMentor(e: TrackEnrollment, mentor: EnrollmentMentor): Promise<void> {
     const enrollmentId = e.id;
     const studentName = e.student.name;
@@ -1353,6 +1480,10 @@ export class TrackEnrollments {
         "This track is archived, so its students and cohorts can't be changed. It is shown as it is now.",
         { politeness: 'assertive' },
       );
+    } else if (type === PROBLEM.enrollmentNotActive) {
+      this.say('This enrollment has already ended. The enrollments are shown as they are now.', {
+        politeness: 'assertive',
+      });
     } else if (type === PROBLEM.studentNotEligible) {
       this.say(
         'That student can no longer be enrolled: they must be active, hold the student role and have no active enrollment.',

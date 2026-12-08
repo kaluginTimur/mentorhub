@@ -471,6 +471,10 @@ class CohortsEndpointTests {
         cohorts.put(active, oldest);
         cohorts.put(disabled, oldest);
         cohorts.put(inB, b);
+        UUID ended = enrollments.enroll(
+                person("e@x.test", "Emil", "Ended", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        cohorts.put(ended, oldest);
+        enrollments.end(ended, LocalDate.of(2026, 10, 1), "GRADUATED", admin);
 
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "eva");
 
@@ -478,6 +482,7 @@ class CohortsEndpointTests {
         assertThat(ids(list, "$.items[*].name")).containsExactly("A", "B", "Oldest");
         assertThat(ids(list, "$.items[*].id")).containsExactly(a.toString(), b.toString(), oldest.toString());
         assertThat(ids(list, "$.items[*].enrollmentCount")).containsExactly(0, 1, 2);
+        assertThat(ids(list, "$.items[*].endedEnrollmentCount")).containsExactly(0, 0, 1);
     }
 
     @Test
@@ -499,6 +504,9 @@ class CohortsEndpointTests {
         enrollments.enroll(person("d@x.test", "Dan", "Delta", UserStatus.ACTIVE, Role.STUDENT), other, admin, START);
         cohorts.put(e1, firstCohort);
         cohorts.put(e2, secondCohort);
+        UUID ended = enrollments.enroll(
+                person("f@x.test", "Fay", "Foxtrot", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        enrollments.end(ended, LocalDate.of(2026, 10, 1), "EXPELLED", admin);
         String base = "/api/v1/tracks/" + track;
 
         MvcTestResult forFirst = send(HttpMethod.GET, base + "/cohorts/" + firstCohort + "/candidates", "", "clara");

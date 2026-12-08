@@ -21,5 +21,10 @@ import org.springframework.context.annotation.Import;
 @Documented
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import({TestcontainersConfiguration.class, TestIssuerConfiguration.class, OpenApiValidationConfiguration.class})
+@Import({
+    TestcontainersConfiguration.class,
+    TestIssuerConfiguration.class,
+    OpenApiValidationConfiguration.class,
+    TestClockConfiguration.class
+})
 public @interface EndpointTest {}

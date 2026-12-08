@@ -11,6 +11,7 @@ describe('oidcConfigLoader', () => {
     clientId: 'web',
     scope: 'openid',
     invitationEmails: false,
+    timeZone: 'Asia/Yekaterinburg',
   };
 
   function setup() {

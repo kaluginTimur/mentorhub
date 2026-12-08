@@ -10,6 +10,7 @@ import com.mentorhub.api.model.EnrollmentCandidate;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentContact;
 import com.mentorhub.api.model.EnrollmentMentor;
+import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.EnrollmentStatus;
 import com.mentorhub.api.model.MentorAssignmentCandidate;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
@@ -49,7 +50,7 @@ final class EnrollmentsMapper {
     }
 
     static TrackEnrollment trackEnrollment(TrackEnrollmentItem item) {
-        return new TrackEnrollment(
+        TrackEnrollment enrollment = new TrackEnrollment(
                 item.id(),
                 enrolledStudent(item.student()),
                 item.startDate(),
@@ -64,6 +65,9 @@ final class EnrollmentsMapper {
                                 mentor.user().roles().contains(Role.MENTOR),
                                 mentor.throughCohort()))
                         .toList());
+        enrollment.setEndDate(item.endDate());
+        enrollment.setOutcome(outcome(item.outcome()));
+        return enrollment;
     }
 
     static MentorAssignmentCandidatePage mentorCandidatePage(EnrollmentPage<MentorCandidateItem> page) {
@@ -93,13 +97,18 @@ final class EnrollmentsMapper {
 
     static MyEnrollmentList myEnrollments(List<OwnEnrollment> enrollments) {
         return new MyEnrollmentList(enrollments.stream()
-                .map(enrollment -> new MyEnrollment(
-                        enrollment.id(),
-                        trackReference(enrollment.track()),
-                        enrollment.startDate(),
-                        EnrollmentStatus.valueOf(enrollment.status().name()),
-                        contacts(enrollment.coordinators()),
-                        contacts(enrollment.mentors())))
+                .map(enrollment -> {
+                    MyEnrollment mine = new MyEnrollment(
+                            enrollment.id(),
+                            trackReference(enrollment.track()),
+                            enrollment.startDate(),
+                            EnrollmentStatus.valueOf(enrollment.status().name()),
+                            contacts(enrollment.coordinators()),
+                            contacts(enrollment.mentors()));
+                    mine.setEndDate(enrollment.endDate());
+                    mine.setOutcome(outcome(enrollment.outcome()));
+                    return mine;
+                })
                 .toList());
     }
 
@@ -126,6 +135,7 @@ final class EnrollmentsMapper {
                 item.name(),
                 item.startDate(),
                 item.enrollmentCount(),
+                item.endedEnrollmentCount(),
                 item.mentors().stream()
                         .map(mentor -> new CohortMentor(
                                 mentor.id(),
@@ -145,6 +155,11 @@ final class EnrollmentsMapper {
                 page.page(),
                 page.size(),
                 page.totalItems());
+    }
+
+    private static @Nullable EnrollmentOutcome outcome(
+            com.mentorhub.enrollments.internal.domain.@Nullable EnrollmentOutcome outcome) {
+        return outcome == null ? null : EnrollmentOutcome.valueOf(outcome.name());
     }
 
     private static @Nullable CohortReference cohortReference(@Nullable NamedCohort cohort) {

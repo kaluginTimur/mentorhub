@@ -89,7 +89,7 @@ class SampleCenterDataTests {
         }
     }
 
-    // The counts of the cohorts must agree with the enrollments each cohort narrows to.
+    // The counts of the cohorts must agree with the enrollments each cohort narrows to, active and ended.
     @Test
     void everyCohortCountMatchesItsEnrollments() {
         for (UUID track : ids("tracks")) {
@@ -106,7 +106,8 @@ class SampleCenterDataTests {
                 assertThat(readAll("/api/v1/tracks/" + track + "/enrollments?cohortId="
                                 + cohort.path("id").asString()))
                         .as("cohort %s", cohort.path("name").asString())
-                        .hasSize(cohort.path("enrollmentCount").asInt());
+                        .hasSize(cohort.path("enrollmentCount").asInt()
+                                + cohort.path("endedEnrollmentCount").asInt());
             }
         }
     }

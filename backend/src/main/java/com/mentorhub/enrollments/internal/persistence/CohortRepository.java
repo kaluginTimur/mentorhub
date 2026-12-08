@@ -70,21 +70,28 @@ public class CohortRepository {
         return jdbc.sql("""
                         select %s,
                                (select count(*) from enrollments e where e.cohort_id = c.id and e.status = 'ACTIVE')
-                                   as enrollment_count
+                                   as enrollment_count,
+                               (select count(*) from enrollments e where e.cohort_id = c.id and e.status = 'ENDED')
+                                   as ended_count
                         from cohorts c
                         where c.track_id = :trackId
                         order by c.start_date desc, lower(c.name), c.id
                         """.formatted(COLUMNS))
                 .param("trackId", trackId)
-                .query((rs, rowNum) -> new CountedCohort(storedCohort(rs, rowNum), rs.getInt("enrollment_count")))
+                .query((rs, rowNum) -> new CountedCohort(
+                        storedCohort(rs, rowNum), rs.getInt("enrollment_count"), rs.getInt("ended_count")))
                 .list();
     }
 
-    /** The number of active enrollments in the cohort. */
-    public int countActive(UUID cohortId) {
-        return jdbc.sql("select count(*) from enrollments where cohort_id = :id and status = 'ACTIVE'")
-                .param("id", cohortId)
-                .query(Integer.class)
+    /** The number of active and of ended enrollments in the cohort. */
+    public CountedCohort count(StoredCohort cohort) {
+        return jdbc.sql("""
+                        select count(*) filter (where status = 'ACTIVE') as enrollment_count,
+                               count(*) filter (where status = 'ENDED') as ended_count
+                        from enrollments where cohort_id = :id""")
+                .param("id", cohort.id())
+                .query((rs, rowNum) ->
+                        new CountedCohort(cohort, rs.getInt("enrollment_count"), rs.getInt("ended_count")))
                 .single();
     }
 

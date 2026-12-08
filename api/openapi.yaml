@@ -43,10 +43,10 @@ paths:
     get:
       tags: [System]
       operationId: getClientConfig
-      summary: OIDC settings and enabled features for the frontend
+      summary: OIDC settings, enabled features and the center's time zone for the frontend
       description: |
-        Issuer, client id and scope the frontend needs to start sign-in, and whether optional features are enabled.
-        Only values that are public by nature; never a secret.
+        Issuer, client id and scope the frontend needs to start sign-in, whether optional features are enabled, and
+        the center's time zone. Only values that are public by nature; never a secret.
       security: []
       responses:
         '200':
@@ -78,9 +78,10 @@ paths:
       operationId: listMyEnrollments
       summary: The caller's own enrollments
       description: |
-        Every active user, whatever roles they hold; no permission is needed. Only the caller's own enrollments, none
-        of anyone else's; empty for a caller without an enrollment. Not paged: a user has at most one active enrollment
-        at a time.
+        Every active user, whatever roles they hold; no permission is needed. Only the caller's own enrollments, active
+        and ended, none of anyone else's; empty for a caller without an enrollment. The active enrollment first, then
+        the ended ones by end date, latest first, then by the moment the end was recorded, latest first. Not paged: a
+        user has at most one active enrollment at a time.
       responses:
         '200':
           description: OK
@@ -98,8 +99,8 @@ paths:
       operationId: listMyStudents
       summary: Page of the enrollments the caller leads
       description: |
-        Requires `ENROLLMENTS_READ_MENTORED`. Only the enrollments the caller leads at the time of the request: those
-        the caller is a mentor of, and the active enrollments in a cohort the caller is a mentor of; each once, none of
+        Requires `ENROLLMENTS_READ_MENTORED`. Only the active enrollments the caller leads at the time of the request:
+        those the caller is a mentor of, and those in a cohort the caller is a mentor of; each once, none of
         anyone else's; empty for a caller who leads no enrollment. Sorted by the student's name (case-insensitive),
         then by the student's email, then by id.
       parameters:
@@ -1006,17 +1007,19 @@ paths:
       operationId: listTrackEnrollments
       summary: Page of the enrollments of a track
       description: |
-        Requires `ENROLLMENTS_READ`. For an active and an archived track alike. Sorted by the student's name
-        (case-insensitive), then by the student's email, then by id. Checked in this order: the permission (403),
-        the request (400), the track (404).
+        Requires `ENROLLMENTS_READ`. For an active and an archived track alike. The active and the ended enrollments
+        alike, sorted by the student's name (case-insensitive), then by the student's email; the enrollments of one
+        student active first, then by the end date, latest first, then by the start date, latest first, then by id.
+        Checked in this order: the permission (403), the request (400), the track (404).
       parameters:
         - $ref: '#/components/parameters/TrackId'
         - name: mentor
           in: query
           description: |
-            Narrows the page to the enrollments the user leads, as a mentor of the enrollment or of its cohort, each
-            still with all its mentors; the order and the paging are unchanged. An id no user has, or of a user who
-            leads no enrollment on the track, gives an empty page, not an error.
+            Narrows the page to the active enrollments the user leads and the ended ones they led, as a mentor of the
+            enrollment or of its cohort, each still with all its mentors; the order and the paging are unchanged. An
+            id no user has, or of a user who leads or led no enrollment on the track, gives an empty page, not an
+            error.
           schema:
             type: string
             format: uuid
@@ -1191,7 +1194,8 @@ paths:
       summary: Delete a cohort without enrollments of an active track
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
-        time of the request. Only a cohort without enrollments is deleted, whether or not it has mentors; its mentors
+        time of the request. Only a cohort without enrollments, active or ended, is deleted, whether or not it has
+        mentors; its mentors
         are removed with it, each recorded as a removal. Its entries in the histories stay. A cohort of another track
         is not found. Checked in this order: the permission (403), the parameters (400), the track
         and the cohort (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists
@@ -1257,10 +1261,12 @@ paths:
       summary: Take an enrollment out of a cohort of an active track
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
-        time of the request. The enrollment is left in no cohort. Taking out an enrollment that is not in the cohort,
-        or an id no enrollment has, changes nothing and responds 204; on an archived track it is 409 `track-archived`
-        like any change. A cohort of another track is not found. Checked in this order: the permission (403), the
-        parameters (400), the track and the cohort (404), the relation (403 `forbidden`), its status (409).
+        time of the request. The active enrollment is left in no cohort; an ended enrollment stays in its cohort: 409
+        `enrollment-not-eligible`. Taking out an enrollment that is not in the cohort, or an id no enrollment has,
+        changes nothing and responds 204; on an archived track it is 409 `track-archived` like any change. A cohort of
+        another track is not found. Checked in this order: the permission (403), the parameters (400), the track and
+        the cohort (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists
+        them.
       parameters:
         - $ref: '#/components/parameters/TrackId'
         - $ref: '#/components/parameters/CohortId'
@@ -1277,7 +1283,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/TrackArchived'
+          $ref: '#/components/responses/CohortEnrollmentRemovalConflict'
   /api/v1/tracks/{id}/cohorts/{cohortId}/mentors:
     post:
       tags: [Cohorts]
@@ -1497,9 +1503,10 @@ paths:
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
         track at the time of the request; `USERS_READ` is not needed. The active users with the `MENTOR` role who are
         mentors of the enrollment's track and not mentors of the enrollment, a mentor of its cohort included, each with
-        what they lead on the track, sorted by name (case-insensitive), then by email, then by id. Checked in this
-        order: the permission (403), the request (400), the enrollment (404), the
-        relation (403 `forbidden`).
+        what they lead on the track, sorted by name (case-insensitive), then by email, then by id. An ended enrollment
+        has no candidates to offer: 409 `enrollment-not-active`. Checked in this order: the permission (403), the
+        request (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order the
+        response lists them.
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
         - name: q
@@ -1526,11 +1533,13 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentNotActive'
   /api/v1/enrollments/{id}/mentors/{userId}:
     put:
       tags: [Enrollments]
       operationId: assignEnrollmentMentor
-      summary: Assign a user as a mentor of an enrollment
+      summary: Assign a user as a mentor of an active enrollment
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
         track at the time of the request. Only an active user with the `MENTOR` role who is a mentor of the
@@ -1538,9 +1547,11 @@ paths:
         student's status or roles; a disabled user, a user without the role, a user who is not a mentor of the track
         and an id no user has are refused alike with 409 `mentor-not-eligible`. Assigning a mentor of
         the enrollment again changes nothing and responds 200, even when they are no longer eligible (disabled or
-        without the role). A mentor of the enrollment's cohort is assigned directly, as any other user. The operation
-        has no request body. Checked in this order: the permission (403), the
-        parameters (400), the enrollment (404), the relation (403 `forbidden`), the eligibility (409).
+        without the role). A mentor of the enrollment's cohort is assigned directly, as any other user. The mentors of
+        an ended enrollment are not changed: every assignment, even one that would change nothing, is 409
+        `enrollment-not-active`. The operation has no request body. Checked in this order: the permission (403), the
+        parameters (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order
+        the response lists them.
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
         - $ref: '#/components/parameters/MentorUserId'
@@ -1560,18 +1571,20 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/MentorNotEligible'
+          $ref: '#/components/responses/EnrollmentMentorConflict'
     delete:
       tags: [Enrollments]
       operationId: removeEnrollmentMentor
-      summary: Remove a mentor of an enrollment
+      summary: Remove a mentor of an active enrollment
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
         track at the time of the request. Any mentor can be removed, also one who is disabled or no longer has the
         `MENTOR` role. Removing a user who is not a mentor of the enrollment, or an id no user has, changes nothing and
         responds 200; so does removing a mentor of the enrollment's cohort who is not a mentor of the enrollment
-        itself, who still leads it through the cohort. Checked in this order: the permission (403), the parameters (400), the enrollment (404), the
-        relation (403 `forbidden`).
+        itself, who still leads it through the cohort. The mentors of an ended enrollment are not changed: every
+        removal, even one that would change nothing, is 409 `enrollment-not-active`. Checked in this order: the
+        permission (403), the parameters (400), the enrollment (404), the relation (403 `forbidden`), then the
+        conflicts (409) in the order the response lists them.
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
         - $ref: '#/components/parameters/MentorUserId'
@@ -1590,6 +1603,80 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentNotActive'
+  /api/v1/enrollments/{id}/end:
+    post:
+      tags: [Enrollments]
+      operationId: endEnrollment
+      summary: End an active enrollment with an end date and an outcome
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
+        track at the time of the request. The end date is not after the center's current date (`ClientConfig.timeZone`)
+        and not before the start date, or, for an enrollment whose start date is still ahead, not before the current
+        date; otherwise 400 `validation-failed` naming `endDate`. The enrollment is `ENDED` from the moment it is
+        recorded, and keeps its cohort and its mentors, who no longer lead it. Ending an ended enrollment is 409
+        `enrollment-not-active`. An invalid body is answered 400 whoever sends it, before the permission is checked.
+        Otherwise checked in this order: the permission (403), the parameters (400), the enrollment (404), the
+        relation (403 `forbidden`), the conflicts (409) in the order the response lists them, then the end date
+        against the start date and the current date (400).
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentEnd'
+      responses:
+        '200':
+          description: The enrollment after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackEnrollment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentNotActive'
+  /api/v1/enrollments/{id}/return:
+    post:
+      tags: [Enrollments]
+      operationId: returnEnrollment
+      summary: Return an ended enrollment to active
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
+        track at the time of the request. Whatever the student's status or roles, the enrollment becomes `ACTIVE`
+        without an end date or an outcome, in its cohort, with those of its mentors who are still mentors of the
+        track; the others are removed from it, each recorded as a removal. Returning an active enrollment changes
+        nothing and responds 200. The operation has no request body. Checked in this order: the permission (403), the
+        parameters (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order
+        the response lists them.
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      responses:
+        '200':
+          description: The enrollment after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackEnrollment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentReturnConflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -1875,8 +1962,19 @@ components:
       description: |
         The cohort was not deleted; nothing was changed. Problem type is one of, checked in this order:
         - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
-        - `urn:mentorhub:problem:cohort-not-empty`: an enrollment is in the cohort; taken out first, the cohort can be
-          deleted.
+        - `urn:mentorhub:problem:cohort-not-empty`: an enrollment, active or ended, is in the cohort; a cohort whose
+          enrollments are all active can be deleted once they are taken out, a cohort with an ended enrollment never.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CohortEnrollmentRemovalConflict:
+      description: |
+        The enrollment was not taken out of the cohort; nothing was changed. Problem type is one of, checked in this
+        order:
+        - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
+        - `urn:mentorhub:problem:enrollment-not-eligible`: the enrollment is in the cohort and ended; an ended
+          enrollment stays in its cohort.
       content:
         application/problem+json:
           schema:
@@ -1891,11 +1989,33 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    MentorNotEligible:
+    EnrollmentNotActive:
       description: |
-        The user was not assigned; nothing was changed. Problem type `urn:mentorhub:problem:mentor-not-eligible`: the id
-        is not a mentor of the enrollment and no active user with the `MENTOR` role who is a mentor of the enrollment's
-        track has it.
+        The enrollment is ended, or its track archived; nothing was changed. Problem type is one of, checked in this
+        order:
+        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EnrollmentMentorConflict:
+      description: |
+        The user was not assigned; nothing was changed. Problem type is one of, checked in this order:
+        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:mentor-not-eligible`: the id is not a mentor of the enrollment and no active user with
+          the `MENTOR` role who is a mentor of the enrollment's track has it.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EnrollmentReturnConflict:
+      description: |
+        The enrollment was not returned; nothing was changed. Problem type is one of, checked in this order:
+        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
+        - `urn:mentorhub:problem:student-already-enrolled`: the student has another active enrollment, on this or
+          another track.
       content:
         application/problem+json:
           schema:
@@ -1915,7 +2035,7 @@ components:
     ClientConfig:
       type: object
       additionalProperties: false
-      required: [issuer, clientId, scope, invitationEmails]
+      required: [issuer, clientId, scope, invitationEmails, timeZone]
       properties:
         issuer:
           type: string
@@ -1933,6 +2053,12 @@ components:
           description: |
             Whether a mail server is configured, so invitation emails can be requested. When `false`, every request
             to send an email responds 409 `email-unavailable`.
+        timeZone:
+          type: string
+          description: |
+            The center's time zone, an IANA id. The center's current date is the date in this zone; the client takes
+            it for every default date, not the browser's date.
+          examples: [Asia/Yekaterinburg]
     AccessStatus:
       type: string
       description: |
@@ -2016,7 +2142,7 @@ components:
         `urn:mentorhub:problem:mentor-not-eligible`, `urn:mentorhub:problem:mentor-leads-enrollments`,
         `urn:mentorhub:problem:mentor-leads-cohorts`,
         `urn:mentorhub:problem:enrollment-not-eligible`, `urn:mentorhub:problem:cohort-not-empty`,
-        `urn:mentorhub:problem:cohort-not-eligible`.
+        `urn:mentorhub:problem:cohort-not-eligible`, `urn:mentorhub:problem:enrollment-not-active`.
         Other errors use `about:blank`.
         Other RFC 9457 members (such as `instance`) may be present.
       additionalProperties: true
@@ -2238,14 +2364,18 @@ components:
         - `USER_TRACK_MENTOR_REMOVED`: details `track`; the user was removed as a mentor of the track;
         - `USER_ENROLLED`: details `track`, `startDate`, and `cohort` when the user was enrolled into one; the user
           was enrolled on the track;
+        - `USER_ENROLLMENT_ENDED`: details `track`, `endDate`, `outcome`; the user's enrollment on the track was ended;
+        - `USER_ENROLLMENT_RETURNED`: details `track`; the user's ended enrollment on the track was returned to
+          active;
         - `USER_MENTOR_ASSIGNED`: details `mentor`, `track`; the mentor was assigned to the user's enrollment on the
           track;
         - `USER_MENTOR_REMOVED`: details `mentor`, `track`; the mentor was removed from the user's enrollment on the
-          track;
+          track, or the enrollment was returned when the mentor was no longer a mentor of the track;
         - `USER_STUDENT_ASSIGNED`: details `user`, `track`; the user was assigned as a mentor of the enrollment of the
           student `user` on the track;
         - `USER_STUDENT_REMOVED`: details `user`, `track`; the user was removed as a mentor of the enrollment of the
-          student `user` on the track;
+          student `user` on the track, or the enrollment was returned when the user was no longer a mentor of the
+          track;
         - `USER_COHORT_CHANGED`: details `track`, `cohortChange`; the user's enrollment on the track was put into a
           cohort, moved to another or taken out;
         - `USER_COHORT_MENTOR_ASSIGNED`: details `cohort`, `track`; the user was assigned as a mentor of the cohort of
@@ -2264,6 +2394,8 @@ components:
         - USER_TRACK_MENTOR_ADDED
         - USER_TRACK_MENTOR_REMOVED
         - USER_ENROLLED
+        - USER_ENROLLMENT_ENDED
+        - USER_ENROLLMENT_RETURNED
         - USER_MENTOR_ASSIGNED
         - USER_MENTOR_REMOVED
         - USER_STUDENT_ASSIGNED
@@ -2329,6 +2461,13 @@ components:
           type: string
           format: date
           description: The start date of the enrollment.
+        endDate:
+          type: string
+          format: date
+          description: The end date the enrollment was ended with.
+        outcome:
+          $ref: '#/components/schemas/EnrollmentOutcome'
+          description: The outcome the enrollment was ended with.
         user:
           $ref: '#/components/schemas/HistoryActor'
           description: The student of the enrollment, with their name as it is now.
@@ -2772,10 +2911,15 @@ components:
         - `TRACK_MENTOR_REMOVED`: details `user`; the user was removed as a mentor of the track;
         - `TRACK_STUDENT_ENROLLED`: details `user`, `startDate`, and `cohort` when the user was enrolled into one; the
           user was enrolled on the track;
+        - `TRACK_ENROLLMENT_ENDED`: details `user`, `endDate`, `outcome`; the enrollment of the student `user` on the
+          track was ended;
+        - `TRACK_ENROLLMENT_RETURNED`: details `user`; the ended enrollment of the student `user` on the track was
+          returned to active;
         - `TRACK_ENROLLMENT_MENTOR_ASSIGNED`: details `user`, `mentor`; the mentor was assigned to the enrollment of
           the student `user` on the track;
         - `TRACK_ENROLLMENT_MENTOR_REMOVED`: details `user`, `mentor`; the mentor was removed from the enrollment of
-          the student `user` on the track;
+          the student `user` on the track, or the enrollment was returned when the mentor was no longer a mentor of
+          the track;
         - `TRACK_COHORT_CREATED`: details `cohort`, `startDate`; the cohort was created on the track;
         - `TRACK_COHORT_DELETED`: details `cohort`, `startDate`; the cohort was deleted;
         - `TRACK_ENROLLMENT_COHORT_CHANGED`: details `user`, `cohortChange`; the enrollment of the student `user` on
@@ -2793,6 +2937,8 @@ components:
         - TRACK_MENTOR_ADDED
         - TRACK_MENTOR_REMOVED
         - TRACK_STUDENT_ENROLLED
+        - TRACK_ENROLLMENT_ENDED
+        - TRACK_ENROLLMENT_RETURNED
         - TRACK_ENROLLMENT_MENTOR_ASSIGNED
         - TRACK_ENROLLMENT_MENTOR_REMOVED
         - TRACK_COHORT_CREATED
@@ -2841,6 +2987,13 @@ components:
           type: string
           format: date
           description: The start date of the enrollment, or of the cohort created or deleted.
+        endDate:
+          type: string
+          format: date
+          description: The end date the enrollment was ended with.
+        outcome:
+          $ref: '#/components/schemas/EnrollmentOutcome'
+          description: The outcome the enrollment was ended with.
         mentor:
           $ref: '#/components/schemas/HistoryActor'
           description: The mentor assigned or removed, with their name as it is now.
@@ -2906,8 +3059,33 @@ components:
     EnrollmentStatus:
       type: string
       description: |
-        - `ACTIVE`: the student studies on the track.
-      enum: [ACTIVE]
+        - `ACTIVE`: the student studies on the track; its mentors and the mentors of its cohort lead it.
+        - `ENDED`: the study has ended, with an end date and an outcome; its mentors and the mentors of its cohort led
+          it and no longer lead it.
+      enum: [ACTIVE, ENDED]
+    EnrollmentOutcome:
+      type: string
+      description: |
+        How an ended enrollment ended.
+        - `GRADUATED`: the student completed the track;
+        - `EXPELLED`: the center ended the study;
+        - `WITHDRAWN`: the student left.
+      enum: [GRADUATED, EXPELLED, WITHDRAWN]
+    EnrollmentEnd:
+      type: object
+      description: The end date and the outcome of an enrollment to end, both of which must be sent.
+      additionalProperties: false
+      required: [endDate, outcome]
+      properties:
+        endDate:
+          type: string
+          format: date
+          description: |
+            Not after the center's current date and not before the start date, or, for an enrollment whose start
+            date is still ahead, not before the current date.
+          examples: ['2026-12-08']
+        outcome:
+          $ref: '#/components/schemas/EnrollmentOutcome'
     EnrollmentCreate:
       type: object
       description: The student to enroll and the start date, both of which must be sent, and optionally a cohort.
@@ -2954,7 +3132,9 @@ components:
           description: The user holds the `STUDENT` role.
     TrackEnrollment:
       type: object
-      description: An enrollment as the enrollments of its track show it.
+      description: |
+        An enrollment as the enrollments of its track show it. `endDate` and `outcome` are present only on an ended
+        enrollment, absent (not `null`) on an active one.
       additionalProperties: false
       required: [id, student, startDate, status, cohort, mentors]
       properties:
@@ -2969,6 +3149,14 @@ components:
           examples: ['2026-09-01']
         status:
           $ref: '#/components/schemas/EnrollmentStatus'
+        endDate:
+          type: string
+          format: date
+          description: The end date of an ended enrollment.
+          examples: ['2026-12-08']
+        outcome:
+          $ref: '#/components/schemas/EnrollmentOutcome'
+          description: The outcome of an ended enrollment.
         cohort:
           description: The cohort the enrollment is in, with its name as it is now; `null` for none.
           oneOf:
@@ -2977,15 +3165,16 @@ components:
         mentors:
           type: array
           description: |
-            Every mentor who leads the enrollment, of the enrollment and of its cohort, each once, sorted by name
-            (case-insensitive), then by email; may be empty.
+            Every mentor who leads the enrollment or, for an ended one, led it, of the enrollment and of its cohort,
+            each once, sorted by name (case-insensitive), then by email; may be empty.
           items:
             $ref: '#/components/schemas/EnrollmentMentor'
     EnrollmentMentor:
       type: object
       description: |
-        A mentor who leads an enrollment, as a mentor of the enrollment or of its cohort. The assignment grants nothing
-        while the user is disabled or does not hold the `MENTOR` role; it stays until it is removed.
+        A mentor who leads an enrollment or, for an ended one, led it, as a mentor of the enrollment or of its cohort.
+        The assignment grants nothing while the user is disabled or does not hold the `MENTOR` role, nor once the
+        enrollment has ended; it stays until it is removed.
       additionalProperties: false
       required: [id, name, email, disabled, mentorRole, throughCohort]
       properties:
@@ -3009,8 +3198,8 @@ components:
         throughCohort:
           type: boolean
           description: |
-            The user leads the enrollment only as a mentor of its cohort, not as a mentor of the enrollment itself; so
-            they are not removed from it with `removeEnrollmentMentor`.
+            The user leads or led the enrollment only as a mentor of its cohort, not as a mentor of the enrollment
+            itself; so they are not removed from it with `removeEnrollmentMentor`.
     TrackEnrollmentPage:
       type: object
       additionalProperties: false
@@ -3179,7 +3368,9 @@ components:
           examples: ['+77011234567']
     MyEnrollment:
       type: object
-      description: One of the caller's own enrollments.
+      description: |
+        One of the caller's own enrollments, active or ended. `endDate` and `outcome` are present only on an ended
+        enrollment, absent (not `null`) on an active one.
       additionalProperties: false
       required: [id, track, startDate, status, coordinators, mentors]
       properties:
@@ -3195,6 +3386,14 @@ components:
           examples: ['2026-09-01']
         status:
           $ref: '#/components/schemas/EnrollmentStatus'
+        endDate:
+          type: string
+          format: date
+          description: The end date of an ended enrollment.
+          examples: ['2026-12-08']
+        outcome:
+          $ref: '#/components/schemas/EnrollmentOutcome'
+          description: The outcome of an ended enrollment.
         coordinators:
           type: array
           description: Sorted by name (case-insensitive), then by email; may be empty.
@@ -3203,8 +3402,9 @@ components:
         mentors:
           type: array
           description: |
-            The mentors who lead the enrollment, of the enrollment and of its cohort, each once, who are active and
-            hold the `MENTOR` role, sorted by name (case-insensitive), then by email; may be empty.
+            The mentors who lead the enrollment or, for an ended one, led it, of the enrollment and of its cohort, each
+            once, who are active and hold the `MENTOR` role, sorted by name (case-insensitive), then by email; may be
+            empty.
           items:
             $ref: '#/components/schemas/EnrollmentContact'
     MyEnrollmentList:
@@ -3218,7 +3418,9 @@ components:
             $ref: '#/components/schemas/MyEnrollment'
     MentoredEnrollment:
       type: object
-      description: An enrollment the caller leads, as a mentor of the enrollment or of its cohort.
+      description: |
+        An active enrollment the caller leads, as a mentor of the enrollment or of its cohort; its status is always
+        `ACTIVE`.
       additionalProperties: false
       required: [id, student, track, startDate, status, cohort, throughCohort]
       properties:
@@ -3299,7 +3501,7 @@ components:
       type: object
       description: A cohort of a track, an intake.
       additionalProperties: false
-      required: [id, name, startDate, enrollmentCount, mentors]
+      required: [id, name, startDate, enrollmentCount, endedEnrollmentCount, mentors]
       properties:
         id:
           type: string
@@ -3317,11 +3519,16 @@ components:
           format: int32
           minimum: 0
           description: The number of active enrollments in the cohort, whatever the marks of their students.
+        endedEnrollmentCount:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The number of ended enrollments in the cohort, whatever the marks of their students.
         mentors:
           type: array
           description: |
-            The mentors of the cohort, who lead each of its active enrollments, sorted by name (case-insensitive), then
-            by email; may be empty.
+            The mentors of the cohort, who lead each of its active enrollments and led its ended ones, sorted by name
+            (case-insensitive), then by email; may be empty.
           items:
             $ref: '#/components/schemas/CohortMentor'
     CohortMentor:

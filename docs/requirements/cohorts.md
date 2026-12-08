@@ -64,7 +64,7 @@ The system SHALL let a caller who may (COH-1) create a cohort on an active track
 
 ### COH-3 The enrollments of a cohort
 
-The system SHALL let a caller who may (COH-1) add to a cohort of an active track one or more enrollments at once, and take one enrollment out of it. Adding no enrollment is 400 `validation-failed`. An enrollment is in at most one cohort, of its own track. Adding is all or nothing: each enrollment given must be an active enrollment of the track, or the whole request is 409 `enrollment-not-eligible` and nothing is stored. An enrollment in another cohort of the track is moved into this one; one already in this cohort, or given twice, changes and records nothing. Taking out leaves the enrollment in no cohort; taking out an enrollment that is not in the cohort, or an id no enrollment has, changes and records nothing. On an archived track every change, even one that would change nothing, and listing the candidates are 409 `track-archived` (COH-2.4). Changes of the cohorts of one enrollment take effect one after another, and parallel requests never end in a server error. Each change of an enrollment's cohort is audited (COH-7).
+The system SHALL let a caller who may (COH-1) add to a cohort of an active track one or more enrollments at once, and take one enrollment out of it. Adding no enrollment is 400 `validation-failed`. An enrollment is in at most one cohort, of its own track. Adding is all or nothing: each enrollment given must be an active enrollment of the track, or the whole request is 409 `enrollment-not-eligible` and nothing is stored. An enrollment in another cohort of the track is moved into this one; one already in this cohort, or given twice, changes and records nothing. Taking out leaves the enrollment in no cohort; taking out an enrollment that is not in the cohort, or an id no enrollment has, changes and records nothing. An ended enrollment stays in its cohort (ENR-16): taking it out is 409 `enrollment-not-eligible`, as adding it is. On an archived track every change, even one that would change nothing, and listing the candidates are 409 `track-archived` (COH-2.4). Changes of the cohorts of one enrollment take effect one after another, and parallel requests never end in a server error. Each change of an enrollment's cohort is audited (COH-7).
 
 #### COH-3.1 Adding moves an enrollment from another cohort and skips one already in the cohort
 
@@ -87,9 +87,16 @@ The system SHALL let a caller who may (COH-1) add to a cohort of an active track
 - THEN no response is 500
 - AND the enrollment is in exactly one of the cohorts, and the histories tell the changes in the order they were stored, ending in that cohort
 
+#### COH-3.4 An ended enrollment stays in its cohort
+
+- GIVEN an active track with two cohorts, the first with one enrollment, since ended
+- WHEN an administrator adds the ended enrollment to the second cohort, takes it out of the first, and deletes the first cohort
+- THEN the first two responses are 409 `enrollment-not-eligible` and the third 409 `cohort-not-empty`
+- AND the enrollment is still in the first cohort and nothing is recorded
+
 ### COH-4 Deleting a cohort
 
-The system SHALL let a caller who may (COH-1) delete a cohort of an active track that has no enrollment, whether or not it has mentors; a cohort with an enrollment is 409 `cohort-not-empty`. A deleted cohort is gone with its mentors, and its entries in the histories stay. A deletion and a change of the cohort's mentors take effect one after another too: an assignment to a deleted cohort is 404 `not-found`. A deletion and a change of the cohort's enrollments, enrolling into it (ENR-2) included, take effect one after another, so no enrollment is ever left in a deleted cohort: an addition to a deleted cohort is 404 `not-found`, and an enrollment into it 409 `cohort-not-eligible`. The deletion, and the removal of each of its mentors with it, are audited (COH-7).
+The system SHALL let a caller who may (COH-1) delete a cohort of an active track that has no enrollment, whether or not it has mentors; a cohort with an enrollment, active or ended, is 409 `cohort-not-empty`. A deleted cohort is gone with its mentors, and its entries in the histories stay. A deletion and a change of the cohort's mentors take effect one after another too: an assignment to a deleted cohort is 404 `not-found`. A deletion and a change of the cohort's enrollments, enrolling into it (ENR-2) included, take effect one after another, so no enrollment is ever left in a deleted cohort: an addition to a deleted cohort is 404 `not-found`, and an enrollment into it 409 `cohort-not-eligible`. The deletion, and the removal of each of its mentors with it, are audited (COH-7).
 
 #### COH-4.1 Only an empty cohort is deleted
 
@@ -121,13 +128,14 @@ The system SHALL let a caller who may (COH-1) delete a cohort of an active track
 
 ### COH-5 The cohorts of a track
 
-The system SHALL return, for a caller with `ENROLLMENTS_READ`, the cohorts of an active or an archived track, newest start date first and then by name, each with its name, its start date, the number of active enrollments in it and its mentors with their names and emails, a mentor marked when disabled or no longer holding the mentor role. The list is not paged. The enrollments of a track have each its cohort, and may be narrowed to one cohort (ENR-4).
+The system SHALL return, for a caller with `ENROLLMENTS_READ`, the cohorts of an active or an archived track, newest start date first and then by name, each with its name, its start date, the number of active enrollments in it, the number of ended ones (ENR-16) and its mentors with their names and emails, a mentor marked when disabled or no longer holding the mentor role. The list is not paged. The enrollments of a track have each its cohort, and may be narrowed to one cohort (ENR-4).
 
 #### COH-5.1 The cohorts are listed newest first with their numbers of students
 
-- GIVEN a track with three cohorts: the oldest with two enrollments, one of them of a student since disabled, and two of a later start date, `B` with one enrollment and `A` with none
+- GIVEN a track with three cohorts: the oldest with three enrollments, one of them of a student since disabled and one since ended, and two of a later start date, `B` with one enrollment and `A` with none
 - WHEN a coordinator of another track lists the cohorts of the track
-- THEN the three are listed `A`, `B` and the oldest, with 0, 1 and 2 enrollments
+- THEN the three are listed `A`, `B` and the oldest, with 0, 1 and 2 active enrollments
+- AND only the oldest has an ended enrollment, 1
 
 #### COH-5.2 The mentors of a cohort are listed with their marks
 
@@ -142,7 +150,7 @@ The system SHALL let a caller who may change the cohorts of a track (COH-1) list
 
 #### COH-6.1 The candidates are the enrollments of the track outside the cohort
 
-- GIVEN an active track with two cohorts, an enrollment in the first, an enrollment in the second, an enrollment in no cohort, and an enrollment on another track
+- GIVEN an active track with two cohorts, an enrollment in the first, an enrollment in the second, an enrollment in no cohort, an ended enrollment in no cohort, and an enrollment on another track
 - WHEN a coordinator of the track lists the candidates for the first cohort, then the same narrowed to the enrollments in no cohort, then the candidates for a new cohort
 - THEN the first answer is the enrollment in the second cohort, with that cohort, and the one in no cohort, and not the enrollment already in the first cohort
 - AND the second answer is the enrollment in no cohort only
@@ -175,7 +183,7 @@ The system SHALL record the creation and the deletion of a cohort in the history
 
 ### COH-8 Cohorts on the track page
 
-The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_READ`, the cohorts of the track with their names, start dates, numbers of students and mentors with their marks (COH-5), and SHALL say when the track has no cohort yet and when a cohort has no mentor; choosing a cohort narrows the enrollments of the track to it (ENR-7). To a user who may change the cohorts of the track (COH-1) it SHALL offer, only on an active track, "Create cohort" in a dialog with the name, the start date and a choice of enrollments among the candidates with their search, their current cohorts and the narrowing to those in no cohort, on by default (COH-6); on each cohort the addition of enrollments in the same choice; on each enrollment in a cohort its taking out after a confirmation; on each cohort the assignment of mentors, in a dialog that offers a choice of several among the candidates with their search and the number of students and of cohorts each leads on the track (COH-10) and assigns them at once, and the removal of a mentor after a confirmation; and on a cohort with no enrollment its deletion after a confirmation that says when its mentors are removed with it.
+The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_READ`, the cohorts of the track with their names, start dates, numbers of students and mentors with their marks (COH-5), and SHALL say when the track has no cohort yet and when a cohort has no mentor; choosing a cohort narrows the enrollments of the track to it (ENR-7). To a user who may change the cohorts of the track (COH-1) it SHALL offer, only on an active track, "Create cohort" in a dialog with the name, the start date and a choice of enrollments among the candidates with their search, their current cohorts and the narrowing to those in no cohort, on by default (COH-6); on each cohort the addition of enrollments in the same choice; on each active enrollment in a cohort its taking out after a confirmation; on each cohort the assignment of mentors, in a dialog that offers a choice of several among the candidates with their search and the number of students and of cohorts each leads on the track (COH-10) and assigns them at once, and the removal of a mentor after a confirmation; and on a cohort with no enrollment, active or ended, its deletion after a confirmation that says when its mentors are removed with it.
 
 #### COH-8.1 Moving an enrollment from another cohort is confirmed
 
@@ -193,7 +201,7 @@ The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_RE
 
 ### COH-9 Mentors of a cohort
 
-The system SHALL let a caller who may (COH-1) assign as mentors of a cohort of an active track one or more users at once, each an active user who holds the mentor role and is a mentor of the track (ENR-13), and remove any one mentor of it. Assigning no user is 400 `validation-failed`. Assigning is all or nothing: when any user given is not eligible, the whole request is 409 `mentor-not-eligible` and nothing is stored. A mentor of a cohort leads every active enrollment in the cohort at the time of the request, as a mentor of that enrollment does (ENR-9): an enrollment added to the cohort is led by its mentors at once, and one taken out or moved to another cohort no longer is. A cohort may have any number of mentors, and a user may be a mentor of any number of cohorts, on any track they are a mentor of; a user who is also a mentor of an enrollment in the cohort leads it once. Any eligible user is assigned, a student of the cohort and the caller included. When a mentor is later disabled or loses the mentor role, the assignment stays and grants nothing. Assigning a mentor already assigned, even one no longer eligible, or a user given twice, assigns and records them once at most; removing a user who is not a mentor of the cohort or an id no user has changes and records nothing. On an archived track every assignment and removal, even one that would change nothing, and listing the candidates are 409 `track-archived` (COH-2.4). Parallel requests never end in a server error. Each change is audited (COH-7).
+The system SHALL let a caller who may (COH-1) assign as mentors of a cohort of an active track one or more users at once, each an active user who holds the mentor role and is a mentor of the track (ENR-13), and remove any one mentor of it. Assigning no user is 400 `validation-failed`. Assigning is all or nothing: when any user given is not eligible, the whole request is 409 `mentor-not-eligible` and nothing is stored. A mentor of a cohort leads every active enrollment in the cohort at the time of the request, as a mentor of that enrollment does (ENR-9): an enrollment added to the cohort is led by its mentors at once, and one taken out or moved to another cohort no longer is. The mentors of a cohort are those who led its ended enrollments (ENR-16). A cohort may have any number of mentors, and a user may be a mentor of any number of cohorts, on any track they are a mentor of; a user who is also a mentor of an enrollment in the cohort leads it once. Any eligible user is assigned, a student of the cohort and the caller included. When a mentor is later disabled or loses the mentor role, the assignment stays and grants nothing. Assigning a mentor already assigned, even one no longer eligible, or a user given twice, assigns and records them once at most; removing a user who is not a mentor of the cohort or an id no user has changes and records nothing. On an archived track every assignment and removal, even one that would change nothing, and listing the candidates are 409 `track-archived` (COH-2.4). Parallel requests never end in a server error. Each change is audited (COH-7).
 
 #### COH-9.1 A coordinator assigns and removes the mentors of a cohort on their track
 
@@ -257,8 +265,7 @@ The system SHALL let a caller who may assign the mentors of a cohort (COH-1) lis
 
 - Renaming a cohort and changing its start date, the enrollments of a track narrowed to those in no cohort, and the cohort in a student's own enrollment (ENR-5): a change that follows this one.
 - Groups inside a cohort.
-- What happens to the mentors of a cohort when its enrollments end: decided with the end of an enrollment.
-- How many students of a cohort have finished, and a cohort that ends; they come with the end of an enrollment.
+- How many students of a cohort have finished, and ending all the enrollments of a cohort at once: a change that follows the end of an enrollment.
 - Taking several enrollments out of a cohort at once.
 - A page of one cohort and a history of its own.
 - A cohort on more than one track, and moving a cohort to another track.

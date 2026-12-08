@@ -185,6 +185,36 @@ public sealed interface UserChange {
     }
 
     /**
+     * The user's enrollment on the track, given with its code and name at that moment, was ended.
+     *
+     * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     */
+    record EnrollmentEnded(HistoryTrack track, LocalDate endDate, String outcome) implements UserChange {
+        public EnrollmentEnded {
+            Objects.requireNonNull(track, "track");
+            Objects.requireNonNull(endDate, "endDate");
+            Objects.requireNonNull(outcome, "outcome");
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_ENROLLMENT_ENDED;
+        }
+    }
+
+    /** The user's ended enrollment on the track, given with its code and name at that moment, was returned. */
+    record EnrollmentReturned(HistoryTrack track) implements UserChange {
+        public EnrollmentReturned {
+            Objects.requireNonNull(track, "track");
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_ENROLLMENT_RETURNED;
+        }
+    }
+
+    /**
      * A mentor was assigned to the user's enrollment on the track, given with its code and name at that moment.
      *
      * @param mentorId {@code users.id} of the mentor

@@ -3,11 +3,13 @@ package com.mentorhub.enrollments.internal.web;
 import com.mentorhub.api.EnrollmentsApi;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentCreate;
+import com.mentorhub.api.model.EnrollmentEnd;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
 import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollmentList;
 import com.mentorhub.api.model.TrackEnrollment;
 import com.mentorhub.api.model.TrackEnrollmentPage;
+import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.service.EnrollmentService;
 import com.mentorhub.users.NoPermissionRequired;
 import com.mentorhub.users.Permission;
@@ -19,7 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * The {@code Enrollments} tag. Parameter names equal the request parameter names, because method validation reports
  * violations by Java parameter name. Enrolling and the candidates admit both permissions; the service checks the
- * relation that {@code ENROLLMENTS_MANAGE_COORDINATED} needs; so do the mentors of an enrollment.
+ * relation that {@code ENROLLMENTS_MANAGE_COORDINATED} needs; so do the mentors, the end and the return of an
+ * enrollment.
  */
 @RestController
 class EnrollmentsController implements EnrollmentsApi {
@@ -72,6 +75,21 @@ class EnrollmentsController implements EnrollmentsApi {
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public TrackEnrollment removeEnrollmentMentor(UUID id, UUID userId) {
         return EnrollmentsMapper.trackEnrollment(enrollments.removeMentor(id, userId));
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public TrackEnrollment endEnrollment(UUID id, EnrollmentEnd enrollmentEnd) {
+        return EnrollmentsMapper.trackEnrollment(enrollments.end(
+                id,
+                enrollmentEnd.getEndDate(),
+                EnrollmentOutcome.valueOf(enrollmentEnd.getOutcome().name())));
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public TrackEnrollment returnEnrollment(UUID id) {
+        return EnrollmentsMapper.trackEnrollment(enrollments.returnToActive(id));
     }
 
     @Override

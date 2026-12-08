@@ -18,7 +18,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
         value = SystemController.class,
         properties = {
             "mentorhub.security.client.issuer-uri=http://localhost:8180/realms/mentorhub",
-            "mentorhub.security.client.client-id=mentorhub-web"
+            "mentorhub.security.client.client-id=mentorhub-web",
+            "mentorhub.center.time-zone=Asia/Yekaterinburg"
         })
 @Import(SystemWebConfiguration.class)
 class SystemControllerTest {
@@ -45,7 +46,8 @@ class SystemControllerTest {
                           "issuer": "http://localhost:8180/realms/mentorhub",
                           "clientId": "mentorhub-web",
                           "scope": "openid profile email",
-                          "invitationEmails": false
+                          "invitationEmails": false,
+                          "timeZone": "Asia/Yekaterinburg"
                         }
                         """);
     }

@@ -25,8 +25,10 @@ import { HlmLabel } from '@spartan-ng/helm/label';
 import { Cohort } from '../../core/api/models/cohort';
 import { EnrollmentCandidate } from '../../core/api/models/enrollment-candidate';
 import { EnrollmentCandidatePage } from '../../core/api/models/enrollment-candidate-page';
-import { DateField, parseIsoDate, toIsoDate } from '../../shared/date-field/date-field';
+import { DateField, parseIsoDate } from '../../shared/date-field/date-field';
+import { ClientConfigService } from '../../core/client-config.service';
 import { DATE_FORMAT } from '../../shared/date/date-format';
+import { todayIn } from '../../shared/date/today';
 import { Email } from '../../shared/email/email';
 import { DatePipe } from '@angular/common';
 
@@ -47,11 +49,6 @@ export interface EnrollStudentDialogData {
   ) => Promise<boolean | string>;
   /** The cohorts of the track, newest start first (ENR-7); none when the track has none. */
   cohorts?: Cohort[];
-}
-
-/** Today in the user's time zone, as `yyyy-mm-dd`. */
-export function localToday(): string {
-  return toIsoDate(new Date());
 }
 
 /** The dialog that enrolls a candidate on a track (ENR-7). */
@@ -248,7 +245,7 @@ export class EnrollStudentDialog {
   protected readonly cohorts = this.data.cohorts ?? [];
   protected readonly dateFormat = DATE_FORMAT;
   protected readonly cohortId = signal('');
-  protected readonly startDate = signal(localToday());
+  protected readonly startDate = signal(todayIn(inject(ClientConfigService).timeZone()));
   /** The typed text as a date for the calendar, or undefined while it is not a valid date. */
   protected readonly pickedDate = computed(() => parseIsoDate(this.startDate()));
   protected readonly saving = signal(false);

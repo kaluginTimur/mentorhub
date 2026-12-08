@@ -215,4 +215,20 @@ describe('describeEntry', () => {
       expect(viaCohort).not.toContain('directly');
     });
   });
+
+  it('tells the end of an enrollment with its date and outcome, and its return', () => {
+    const track = { id: 't1', code: 'QA', name: 'Quality Assurance' };
+    expect(
+      describeEntry({
+        ...base,
+        action: 'USER_ENROLLMENT_ENDED',
+        track,
+        endDate: '2026-06-29',
+        outcome: 'EXPELLED',
+      }),
+    ).toBe('Ended the enrollment on QA · Quality Assurance on 29 Jun 2026: Expelled');
+    expect(describeEntry({ ...base, action: 'USER_ENROLLMENT_RETURNED', track })).toBe(
+      'Enrollment on QA · Quality Assurance returned to active',
+    );
+  });
 });
