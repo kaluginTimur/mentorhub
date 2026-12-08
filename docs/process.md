@@ -12,7 +12,7 @@ The Authority column of `docs/README.md` says which document decides when two di
 |---|---|---|
 | Project owner | Decides the product and the requirements, and passes the gates | |
 | Designer | Works out the requirements and the plan with the owner | Decide what the product does |
-| Test engineer | Writes the tests that carry scenario ids and the tests of details, and owns shared test infrastructure | Read the implementation for the tests with ids; fix doubtful behavior in a test |
+| Test engineer | Writes the tests that carry scenario ids, and owns shared test infrastructure | Read the implementation for the tests with ids; fix doubtful behavior in a test |
 | Developer | Writes the code to pass the tests, and unit tests for non-obvious algorithms | Change a test engineer's test |
 | Manual tester | Tests the running application through its UI: looks at the changed screens in each state as the personas who see them, runs manual checks and the interaction run, reports what is implausible | Edit code, tests or documents; fix what it finds |
 | Reviewer | Checks requirements or a diff independently | Edit anything |
@@ -32,8 +32,8 @@ What separates the paths is whether the requirements describe what changes, or s
 - **Explore** (`explore/`), for an idea too vague to name its path, or a choice the step above cannot settle: stage 1 below.
 - **A bug** (`fix/`), where the code departs from a requirement: a test with the scenario's id, and the fix. No document changes. When no scenario describes the broken case, the case either merits one, and the change is a small change of behavior, or gets an ordinary test without an id. A bug found during other work becomes a GitHub issue, not a roadmap item, and is not fixed in that change.
 - **A small change of behavior** (`change/`): the requirement, changed or added, its test and the code, in one commit, with a brief instead of a plan. The owner approves the requirement first. When the requirement is added for what the code already does, its test passes at once, so the test engineer shows that it fails when the rule is broken.
-- **A change outside the requirements** (`chore/`): the build, tooling, documents, and details of the code, the schema and the UI that the requirements do not hold, however much work it is. A migration belongs here only when it changes no requirement and no contract, such as an index or a dropped check that repeats the code; a constraint that enforces a rule of the requirements is behavior. No requirements and no plan: a brief `docs/plans/<change>.md` holds the goal, the approach, the owner's decisions and the handover. A visible detail gets an ordinary test when something can break it, and the owner looks at the screen, after the manual tester when the owner asks for it, and after the interaction run of stage 5 when the change reaches screens. The owner decides on each detail a developer chose on its own, as the list of details of stage 5 says. It still keeps the verification and stage 8: a rule for later changes goes to its guide, and the roadmap item is deleted. The brief is deleted last, once the owner's decisions and the answers for each guide passage are in the pull request description.
-- **Everything else** (`feature/`), including anything touching more than one or two requirements, the contract, or a migration that serves a change of behavior: stages 2 to 8 below.
+- **A change outside the requirements** (`chore/`): the build, tooling, documents, and details of the code, the schema and the UI that the requirements do not hold, however much work it is. A migration belongs here only when it changes no requirement and no contract, such as an index or a dropped check that repeats the code; a constraint that enforces a rule of the requirements is behavior. No requirements and no plan: a brief `docs/plans/<change>.md` holds the goal, the approach, the owner's decisions and the handover. A visible detail gets an ordinary test when something can break it, and the owner looks at the screen, after the manual tester when the owner asks for it, and after the interaction run of stage 5 when the change reaches screens. The owner decides on each detail a developer chose on its own, as the list of details of stage 5 says. It still keeps the verification and stage 7: a rule for later changes goes to its guide, and the roadmap item is deleted. The brief is deleted last, once the owner's decisions and the answers for each guide passage are in the pull request description.
+- **Everything else** (`feature/`), including anything touching more than one or two requirements, the contract, or a migration that serves a change of behavior: stages 2 to 7 below.
 
 **Path gate.** The owner confirms the goal, the approach and the path in one answer. Then the change gets its branch, whose prefix names the path, and what the owner confirmed goes into the first document of the path: the plan, the brief or the exploration notes. For a small change of behavior that is a brief too, since it has a gate. A bug starts without a document, and gets a brief at the first decision of the owner or stop for the owner after the gate; the brief then records what the owner confirmed at the gate as well. In every case what the owner confirmed goes into the pull request description.
 
@@ -75,7 +75,7 @@ The designer completes the plan: the requirement ids it touches, the design, the
 
 ### 4. Tests first
 
-The test engineer, from the requirements, the contract and the plan, writes a test for each new or changed scenario. The name starts with the scenario id. Backend tests go through the API against the stubs and frontend tests against empty components with the planned inputs, so each runs and fails on an assertion, not on compilation. The output of the failing run is the proof, and goes into the report.
+The test engineer, from the requirements, the contract and the plan, writes a test for each new or changed scenario, and updates the tests with ids whose texts or interaction the approved mockup changes. The name starts with the scenario id. Backend tests go through the API against the stubs and frontend tests against empty components with the planned inputs, so each runs and fails on an assertion, not on compilation. The output of the failing run is the proof, and goes into the report.
 
 The requirements, the contract, the plan and these tests are then committed together, because the traceability check refuses a scenario without a test. The red tests pass that check, and no check on a branch runs them before the pull request.
 
@@ -91,15 +91,11 @@ Developers work through the tasks of the plan, in the order it gives. The owner 
 - A choice the owner disagrees with is redone and, most likely, fixed in the requirements: first the requirement, then a test with its id, then the code.
 - A one-off matter of taste that no later change is likely to break may be fixed in the code with an ordinary test.
 
-### 6. Tests of details
-
-The test engineer, in a fresh context, tests details from outside, through the API or a component, avoiding the implementation as far as possible. It reports doubtful behavior instead of fixing it in a test. It looks for risks, not an enumeration of cases, keeps one level per rule, and is skipped for small changes. If this stage finds no real bugs on Tracking core and the next feature, it is removed.
-
-### 7. Review and verify
+### 6. Review and verify
 
 The reviewer checks the whole diff, the owner decides what to fix, and there is one round of fixes. The verification in `docs/development/` then runs for every area touched.
 
-### 8. Finish
+### 7. Finish
 
 Delete the plan. A brief stays until the pull request description holds the owner's decisions and the answers for each guide passage, and is deleted then, before the pull request is opened. An architectural choice with real alternatives goes to the decisions. A rule that later changes in an area must follow goes to that area's guide, in a few lines, as the **Guides** section of `docs/README.md` says; each passage added to a guide or widened comes to the owner with the answers that section asks for, and stays only if the owner agrees. Everything else about how the change is built stays in the code, with a comment where it is not obvious; when in doubt, it is a comment. The roadmap item is deleted, and its product decisions move to the requirements or the decisions. All of it goes into the same pull request as the code.
 

@@ -40,5 +40,5 @@ Do not record token usage: `agent-usage.mjs --record` and `/usage-review` measur
 1. Run `reviewer` with the base ref and the brief's path. Ask `api-lookup` the questions the review leaves for it, then show the user every finding at once with your recommendation; the user decides what to fix. One fix round; after substantial fixes, a re-review with the `model` parameter set to `sonnet`, the previous findings and the ref the fixes start from.
 2. Run `verifier` for the areas the change touches.
 3. Report what was done, the verification table, open items and a proposed commit message. **Stop** for the user to accept.
-4. On acceptance, finish as stage 8 of `docs/process.md` says: a rule for later changes to its guide, an architectural choice through `/decision`. Delete the roadmap item, if the change has one. Keep the brief: `/pr` takes the user's decisions and the answers for each guide passage from it, and deletes it before the pull request is opened.
+4. On acceptance, finish as stage 7 of `docs/process.md` says: a rule for later changes to its guide, an architectural choice through `/decision`. Delete the roadmap item, if the change has one. Keep the brief: `/pr` takes the user's decisions and the answers for each guide passage from it, and deletes it before the pull request is opened.
 5. Commit only if the user asks. Then suggest `/pr`.

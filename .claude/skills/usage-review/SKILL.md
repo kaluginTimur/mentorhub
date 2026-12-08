@@ -57,7 +57,7 @@ From each change's plan, against the baseline log:
 - review findings by severity at the final review, and the number of fix rounds;
 - deviations from the plan and the reasons;
 - how many items of the list of details the user rejected, and whether they became requirements (often means requirements are too thin);
-- real bugs found by the second test pass (`docs/process.md` removes the pass if it finds none on Tracking core and the next feature);
+- real bugs found by the review, which the tests and the screen runs missed;
 - wrong tests the developers reported, and tests with ids changed after the red commit;
 - scenarios that got in the way of a change and caught nothing;
 - what the user said about control with fewer checkpoints, if anything.

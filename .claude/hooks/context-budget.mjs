@@ -1,4 +1,5 @@
-// PostToolUse hook declared in the frontmatter of the implementation agents (backend-dev, frontend-dev, test-engineer).
+// PostToolUse hook declared in the frontmatter of the implementation agents (backend-dev, frontend-dev, test-engineer)
+// and of ui-designer, whose handover goes into its mockup's Rounds block, since it writes nothing outside .screens/.
 // Past about 150k it tells the agent, once, to say in its report that the next task goes to a fresh agent, since the
 // coordinator otherwise continues it between tasks (track-mentor-students: frontend-dev took another task at 160k).
 // Once the context passes the budget, it tells the agent, once, to finish its step and stop with a PARTIAL report and a
@@ -41,7 +42,7 @@ for (const line of readFileSync(file, 'utf8').split('\n')) {
 const k = (n) => `${Math.round(n / 1000)}k`;
 let message;
 if (context >= BUDGET && !toldBudget) {
-  message = `${MARK} Your context is at ${k(context)} tokens, past the budget of ${k(BUDGET)}. The budget is the cost of going on, not a lack of room: there is plenty of room left. Finish the step you are on, so that nothing is half-edited, then stop the work itself. Write the handover into the plan as your Context budget section says, checking it against the working tree, as fully as a fresh agent needs. Then end with your report, status PARTIAL.`;
+  message = `${MARK} Your context is at ${k(context)} tokens, past the budget of ${k(BUDGET)}. The budget is the cost of going on, not a lack of room: there is plenty of room left. Finish the step you are on, so that nothing is half-edited, then stop the work itself. Write the handover where your Context budget section says, checking it against the working tree, as fully as a fresh agent needs. Then end with your report, status PARTIAL.`;
 } else if (context >= FRESH && context < BUDGET && !toldFresh) {
   message = `${FRESH_MARK} Your context is at ${k(context)} tokens, past ${k(FRESH)}. Go on with your task as before; nothing changes in your work. Add one line at the top of your report: "Context ${k(context)}: the next task goes to a fresh agent."`;
 }
