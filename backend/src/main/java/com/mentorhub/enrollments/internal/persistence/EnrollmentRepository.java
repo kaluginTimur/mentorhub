@@ -1,5 +1,6 @@
 package com.mentorhub.enrollments.internal.persistence;
 
+import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -14,22 +15,22 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class EnrollmentRepository {
 
-    private static final String COLUMNS = "id, student_id, track_id, start_date, status, cohort_id";
+    private static final String COLUMNS = "id, student_id, track_id, start_date, status, cohort_id, end_date, outcome";
 
     /**
-     * The enrollments {@code :mentorId} leads: those they are a mentor of, and the active ones in a cohort they are a
-     * mentor of (COH-9). For a query over {@code enrollments} without an alias.
+     * The enrollments {@code :mentorId} leads or, ended, led: those they are a mentor of, and those in a cohort they are
+     * a mentor of (COH-9, ENR-16). For a query over {@code enrollments} without an alias.
      */
     private static final String LED_BY = """
             (id in (select enrollment_id from enrollment_mentors where mentor_id = :mentorId)
-             or (status = 'ACTIVE'
-                 and cohort_id in (select cohort_id from cohort_mentors where mentor_id = :mentorId)))""";
+             or cohort_id in (select cohort_id from cohort_mentors where mentor_id = :mentorId))""";
 
     private final JdbcClient jdbc;
 
@@ -68,10 +69,62 @@ public class EnrollmentRepository {
     }
 
     /**
+     * Locks the enrollment's row until the end of the caller's transaction and reads it.
+     *
+     * @return empty for an id no enrollment has
+     */
+    public Optional<StoredEnrollment> lock(UUID enrollmentId) {
+        return jdbc.sql("select " + COLUMNS + " from enrollments where id = :id for no key update")
+                .param("id", enrollmentId)
+                .query(EnrollmentRepository::storedEnrollment)
+                .optional();
+    }
+
+    /** Ends the active enrollment; the moment recorded is the database's. */
+    public void end(UUID enrollmentId, LocalDate endDate, EnrollmentOutcome outcome, UUID endedBy) {
+        jdbc.sql("""
+                        update enrollments
+                        set status = 'ENDED', end_date = :endDate, outcome = :outcome, ended_by = :endedBy,
+                            ended_at = clock_timestamp()
+                        where id = :id and status = 'ACTIVE'""")
+                .param("endDate", endDate)
+                .param("outcome", outcome.name())
+                .param("endedBy", endedBy)
+                .param("id", enrollmentId)
+                .update();
+    }
+
+    /**
+     * Returns the ended enrollment to active, unless the student has an active enrollment: the unique index of one
+     * active enrollment per student decides, a parallel enrollment included (ENR-17.4).
+     *
+     * @return whether it was returned
+     */
+    public boolean returnToActive(UUID enrollmentId) {
+        try {
+            return jdbc.sql("""
+                                    update enrollments
+                                    set status = 'ACTIVE', end_date = null, outcome = null, ended_by = null,
+                                        ended_at = null
+                                    where id = :id and status = 'ENDED'""").param("id", enrollmentId).update() > 0;
+        } catch (DuplicateKeyException e) {
+            return false;
+        }
+    }
+
+    /** Whether the student has an active enrollment, on any track. */
+    public boolean existActiveOfStudent(UUID studentId) {
+        return jdbc.sql("select exists (select 1 from enrollments where student_id = :studentId and status = 'ACTIVE')")
+                .param("studentId", studentId)
+                .query(Boolean.class)
+                .single();
+    }
+
+    /**
      * Every enrollment of the track, in any status.
      *
-     * @param mentorId narrows to the enrollments the user leads now, as a mentor of the enrollment or, for an active
-     *     one, of its cohort; {@code null} for all
+     * @param mentorId narrows to the enrollments the user leads or, ended, led, as a mentor of the enrollment or of its
+     *     cohort; {@code null} for all
      * @param cohortId narrows to the enrollments in the cohort; {@code null} for all
      */
     public List<StoredEnrollment> findByTrack(UUID trackId, @Nullable UUID mentorId, @Nullable UUID cohortId) {
@@ -165,23 +218,25 @@ public class EnrollmentRepository {
                 .collect(Collectors.groupingBy(Row::trackId, Collectors.toMap(Row::mentorId, Row::count)));
     }
 
-    /** Every enrollment of the student, in any status, newest first. */
+    /**
+     * Every enrollment of the student, in any status: the active one first, then the ended ones by the end date and the
+     * moment recorded, latest first (ENR-5).
+     */
     public List<StoredEnrollment> findByStudent(UUID studentId) {
         return jdbc.sql("select " + COLUMNS + " from enrollments where student_id = :studentId"
-                        + " order by created_at desc, id")
+                        + " order by status = 'ACTIVE' desc, end_date desc, ended_at desc, created_at desc, id")
                 .param("studentId", studentId)
                 .query(EnrollmentRepository::storedEnrollment)
                 .list();
     }
 
     /**
-     * Every enrollment the user leads now: those they are a mentor of, in any status, and the active ones in a cohort
-     * they are a mentor of, each once.
+     * Every active enrollment the user leads now, as a mentor of it or of its cohort, each once (ENR-11).
      */
     public List<LedEnrollment> findLedBy(UUID mentorId) {
         return jdbc.sql("select " + COLUMNS + ", exists (select 1 from enrollment_mentors m"
                         + " where m.enrollment_id = enrollments.id and m.mentor_id = :mentorId) as direct"
-                        + " from enrollments where " + LED_BY)
+                        + " from enrollments where status = 'ACTIVE' and " + LED_BY)
                 .param("mentorId", mentorId)
                 .query((rs, rowNum) -> new LedEnrollment(storedEnrollment(rs, rowNum), rs.getBoolean("direct")))
                 .list();
@@ -275,6 +330,12 @@ public class EnrollmentRepository {
                 rs.getObject("track_id", UUID.class),
                 rs.getObject("start_date", LocalDate.class),
                 EnrollmentStatus.valueOf(rs.getString("status")),
-                rs.getObject("cohort_id", UUID.class));
+                rs.getObject("cohort_id", UUID.class),
+                rs.getObject("end_date", LocalDate.class),
+                outcome(rs.getString("outcome")));
+    }
+
+    private static @Nullable EnrollmentOutcome outcome(@Nullable String outcome) {
+        return outcome == null ? null : EnrollmentOutcome.valueOf(outcome);
     }
 }

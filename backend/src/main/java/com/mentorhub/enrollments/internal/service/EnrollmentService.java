@@ -21,10 +21,13 @@ import com.mentorhub.users.Role;
 import com.mentorhub.users.UserDirectory;
 import com.mentorhub.users.UserEnrollmentHistory;
 import com.mentorhub.web.ConflictException;
+import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;
 import com.mentorhub.web.ValidationException;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,11 +38,9 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Enrollments (ENR). The controller checks the permission; this service checks, in order, the request, the track or the
@@ -48,10 +49,11 @@ import org.springframework.web.server.ResponseStatusException;
  * mentors who lead an enrollment are its own and, while it is active, those of its cohort (COH-9), derived at each
  * read.
  *
- * <p>Enrolling and assigning a mentor of an enrollment lock the track's row first
- * ({@link TrackDirectory#lockForEnrollment}), so enrolling on a track and archiving it, or assigning a mentor and
- * removing them from the track, run one after another (TRK-5.6, ENR-13.7); no other lock is taken. One active enrollment per student is decided by
- * the unique index the insert relies on (ENR-2.6).
+ * <p>Enrolling, ending and returning an enrollment and changing its mentors lock the track's row first
+ * ({@link TrackDirectory#lockForEnrollment}), the lock that archiving, the changes of the track's mentors and of its
+ * cohorts take too, and only then read the enrollment. So these changes of one track run one after another (TRK-5.6,
+ * ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.5, ENR-17.6); no other lock is taken. One active enrollment per student is
+ * decided by the unique index that the insert and the return rely on (ENR-2.6, ENR-17.4).
  */
 @Service
 public class EnrollmentService {
@@ -64,6 +66,7 @@ public class EnrollmentService {
     private final UserDirectory users;
     private final UserEnrollmentHistory userHistory;
     private final MentorLoads loads;
+    private final Clock clock;
 
     EnrollmentService(
             CurrentUserProvider currentUser,
@@ -73,8 +76,10 @@ public class EnrollmentService {
             TrackEnrollmentHistory trackHistory,
             UserDirectory users,
             UserEnrollmentHistory userHistory,
-            MentorLoads loads) {
+            MentorLoads loads,
+            Clock clock) {
         this.loads = loads;
+        this.clock = clock;
         this.currentUser = currentUser;
         this.enrollments = enrollments;
         this.cohorts = cohorts;
@@ -97,15 +102,23 @@ public class EnrollmentService {
         if (tracks.find(trackId).isEmpty()) {
             throw new NotFoundException();
         }
-        List<StoredEnrollment> ofTrack = enrollments.findByTrack(trackId, mentorId, cohortId);
-        // Keyed by student over every status: holds only while a student has at most one enrollment on a
-        // track. Once an enrollment can end and the student return, toMap throws on the duplicate key.
-        Map<UUID, StoredEnrollment> byStudent =
-                ofTrack.stream().collect(Collectors.toMap(StoredEnrollment::studentId, Function.identity()));
-        DirectoryPage students = users.findUsers(byStudent.keySet(), page, size);
-        List<StoredEnrollment> onPage = students.items().stream()
-                .map(student -> stored(byStudent.get(student.id()), student))
-                .toList();
+        // A student may have several enrollments on a track, so the page is cut from all of them, in the order of the
+        // directory and, for one student, active first, then latest end date first.
+        Map<UUID, List<StoredEnrollment>> byStudent = enrollments.findByTrack(trackId, mentorId, cohortId).stream()
+                .sorted(OF_ONE_STUDENT)
+                .collect(Collectors.groupingBy(StoredEnrollment::studentId));
+        List<DirectoryUser> students = byStudent.isEmpty() ? List.of() : users.findUsers(byStudent.keySet());
+        List<DirectoryUser> studentOf = new ArrayList<>();
+        List<StoredEnrollment> all = new ArrayList<>();
+        for (DirectoryUser student : students) {
+            for (StoredEnrollment enrollment : byStudent.getOrDefault(student.id(), List.of())) {
+                studentOf.add(student);
+                all.add(enrollment);
+            }
+        }
+        int from = (int) Math.min((long) page * size, all.size());
+        int to = (int) Math.min((long) from + size, all.size());
+        List<StoredEnrollment> onPage = all.subList(from, to);
         Map<UUID, List<LeadingMentor>> mentors = leadingMentors(onPage);
         Map<UUID, StoredCohort> cohortById = cohorts.findAll(onPage.stream()
                 .map(StoredEnrollment::cohortId)
@@ -116,11 +129,11 @@ public class EnrollmentService {
             StoredEnrollment enrollment = onPage.get(i);
             items.add(item(
                     enrollment,
-                    students.items().get(i),
+                    studentOf.get(from + i),
                     namedCohort(cohortById, enrollment.cohortId()),
                     mentors.getOrDefault(enrollment.id(), List.of())));
         }
-        return new EnrollmentPage<>(items, page, size, students.totalItems());
+        return new EnrollmentPage<>(items, page, size, all.size());
     }
 
     /**
@@ -205,6 +218,7 @@ public class EnrollmentService {
         String text = EnrollmentRules.searchText(q);
         StoredEnrollment enrollment = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
         EnrollmentRules.checkRelation(tracks, currentUser.currentUser(), enrollment.trackId());
+        checkActive(trackOf(enrollment), enrollment);
         DirectoryPage candidates = users.findActiveUsersWithRoleAmong(
                 tracks.mentorIds(enrollment.trackId()),
                 Role.MENTOR,
@@ -228,10 +242,9 @@ public class EnrollmentService {
     @Transactional
     public TrackEnrollmentItem assignMentor(UUID enrollmentId, UUID userId) {
         CurrentUser caller = currentUser.currentUser();
-        StoredEnrollment enrollment = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
-        // An enrollment never changes its track, which is never deleted.
-        tracks.lockForEnrollment(enrollment.trackId());
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
         EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        checkActive(trackOf(enrollment), enrollment);
         if (!enrollments.isMentor(enrollmentId, userId)) {
             if (!users.isActiveWithRole(userId, Role.MENTOR) || !tracks.isMentor(enrollment.trackId(), userId)) {
                 throw new ConflictException(
@@ -248,23 +261,82 @@ public class EnrollmentService {
     }
 
     /**
-     * Ends the active enrollment with the end date and the outcome (ENR-16).
+     * Ends the active enrollment with the end date and the outcome, recorded in the track's and the student's history
+     * (ENR-16). It keeps its cohort and its mentors.
      *
+     * @param endDate not after the center's current date, and not before the start date or, when the start date is
+     *     still ahead, the current date
      * @return the enrollment after the change
+     * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
+     *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, in this order
+     * @throws ValidationException for {@code endDate}, after the conflicts
      */
     @Transactional
     public TrackEnrollmentItem end(UUID enrollmentId, LocalDate endDate, EnrollmentOutcome outcome) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        CurrentUser caller = currentUser.currentUser();
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
+        EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        TrackSummary track = trackOf(enrollment);
+        checkActive(track, enrollment);
+        LocalDate today = LocalDate.now(clock);
+        LocalDate earliest = enrollment.startDate().isAfter(today) ? today : enrollment.startDate();
+        if (endDate.isAfter(today)) {
+            throw new ValidationException(List.of(new FieldViolation("endDate", "must not be after the current date")));
+        }
+        if (endDate.isBefore(earliest)) {
+            throw new ValidationException(List.of(new FieldViolation(
+                    "endDate",
+                    earliest.equals(today)
+                            ? "must not be before the current date"
+                            : "must not be before the start date")));
+        }
+        enrollments.end(enrollmentId, endDate, outcome, caller.id());
+        trackHistory.recordEnrollmentEnded(caller.id(), track.id(), enrollment.studentId(), endDate, outcome.name());
+        userHistory.recordEnrollmentEnded(
+                caller.id(), enrollment.studentId(), historyTrack(track), endDate, outcome.name());
+        return item(reread(enrollmentId));
     }
 
     /**
-     * Returns the ended enrollment to active (ENR-17); an active one changes nothing.
+     * Returns the ended enrollment to active, whatever the student's status or roles, recorded in the track's and the
+     * student's history (ENR-17). Its mentors who are no longer mentors of the track are removed from it, each removal
+     * recorded as {@link #removeMentor} records it. An active enrollment changes and records nothing.
      *
      * @return the enrollment after the change
+     * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
+     *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#STUDENT_ALREADY_ENROLLED}, in this order
      */
     @Transactional
     public TrackEnrollmentItem returnToActive(UUID enrollmentId) {
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        CurrentUser caller = currentUser.currentUser();
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
+        EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        TrackSummary track = trackOf(enrollment);
+        if (track.archived()) {
+            throw EnrollmentRules.trackArchived("The track is archived; restore it to return its enrollments.");
+        }
+        if (enrollment.status() == EnrollmentStatus.ACTIVE) {
+            return item(enrollment);
+        }
+        if (enrollments.existActiveOfStudent(enrollment.studentId()) || !enrollments.returnToActive(enrollmentId)) {
+            throw new ConflictException(
+                    EnrollmentProblems.STUDENT_ALREADY_ENROLLED, "The student already has an active enrollment.");
+        }
+        HistoryTrack historyTrack = historyTrack(track);
+        trackHistory.recordEnrollmentReturned(caller.id(), track.id(), enrollment.studentId());
+        userHistory.recordEnrollmentReturned(caller.id(), enrollment.studentId(), historyTrack);
+        Set<UUID> ofTrack = tracks.mentorIds(track.id());
+        for (UUID mentorId : enrollments.mentorIds(List.of(enrollmentId)).getOrDefault(enrollmentId, Set.of())) {
+            if (!ofTrack.contains(mentorId) && enrollments.deleteMentor(enrollmentId, mentorId)) {
+                trackHistory.recordMentorRemoved(caller.id(), track.id(), enrollment.studentId(), mentorId);
+                userHistory.recordMentorRemoved(caller.id(), enrollment.studentId(), mentorId, historyTrack);
+            }
+        }
+        return item(reread(enrollmentId));
     }
 
     /**
@@ -278,8 +350,9 @@ public class EnrollmentService {
     @Transactional
     public TrackEnrollmentItem removeMentor(UUID enrollmentId, UUID userId) {
         CurrentUser caller = currentUser.currentUser();
-        StoredEnrollment enrollment = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
         EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        checkActive(trackOf(enrollment), enrollment);
         if (enrollments.deleteMentor(enrollmentId, userId)) {
             trackHistory.recordMentorRemoved(caller.id(), enrollment.trackId(), enrollment.studentId(), userId);
             userHistory.recordMentorRemoved(
@@ -289,8 +362,8 @@ public class EnrollmentService {
     }
 
     /**
-     * The caller's own enrollments, newest first, with the coordinators and the mentors to contact: those of the
-     * enrollment and of its cohort, each once.
+     * The caller's own enrollments, in any status, the active one first, then the ended ones, latest end first, with
+     * the coordinators and the mentors to contact: those of the enrollment and of its cohort, each once.
      */
     @Transactional(readOnly = true)
     public List<OwnEnrollment> mine() {
@@ -307,8 +380,8 @@ public class EnrollmentService {
                         track(trackById, enrollment.trackId()),
                         enrollment.startDate(),
                         enrollment.status(),
-                        null,
-                        null,
+                        enrollment.endDate(),
+                        enrollment.outcome(),
                         users.findActiveContactsWithRole(tracks.coordinatorIds(enrollment.trackId()), Role.COORDINATOR),
                         users.findActiveContactsWithRole(
                                 mentors.getOrDefault(enrollment.id(), List.of()).stream()
@@ -325,8 +398,7 @@ public class EnrollmentService {
      */
     @Transactional(readOnly = true)
     public EnrollmentPage<MentoredEnrollmentItem> mentored(int page, int size) {
-        // Keyed by student: holds only while a student has at most one enrollment. Once an enrollment can end and
-        // the student return, toMap throws on the duplicate key.
+        // Keyed by student: the enrollments are active ones, and a student has at most one (ENR-2.6).
         Map<UUID, LedEnrollment> byStudent = enrollments
                 .findLedBy(currentUser.currentUser().id())
                 .stream()
@@ -373,14 +445,13 @@ public class EnrollmentService {
     }
 
     /**
-     * The mentors who lead each enrollment, in the directory's order: by name, then email, then id. An enrollment
-     * without one is left out.
+     * The mentors who lead each enrollment or, ended, led it (ENR-16), in the directory's order: by name, then email,
+     * then id. An enrollment without one is left out.
      */
     private Map<UUID, List<LeadingMentor>> leadingMentors(List<StoredEnrollment> list) {
         Map<UUID, Set<UUID>> direct =
                 enrollments.mentorIds(list.stream().map(StoredEnrollment::id).toList());
         Map<UUID, Set<UUID>> ofCohort = cohorts.mentorIds(list.stream()
-                .filter(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE)
                 .map(StoredEnrollment::cohortId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
@@ -395,9 +466,7 @@ public class EnrollmentService {
         for (StoredEnrollment enrollment : list) {
             Set<UUID> own = direct.getOrDefault(enrollment.id(), Set.of());
             UUID cohortId = enrollment.cohortId();
-            Set<UUID> throughCohort = cohortId == null || enrollment.status() != EnrollmentStatus.ACTIVE
-                    ? Set.of()
-                    : ofCohort.getOrDefault(cohortId, Set.of());
+            Set<UUID> throughCohort = cohortId == null ? Set.of() : ofCohort.getOrDefault(cohortId, Set.of());
             List<LeadingMentor> leading = mentors.stream()
                     .filter(mentor -> own.contains(mentor.id()) || throughCohort.contains(mentor.id()))
                     .map(mentor -> new LeadingMentor(mentor, !own.contains(mentor.id())))
@@ -407,6 +476,43 @@ public class EnrollmentService {
             }
         }
         return result;
+    }
+
+    /**
+     * Locks the enrollment's track, then reads the enrollment under that lock. An enrollment never changes its track,
+     * so the track read before the lock is the one locked.
+     */
+    private StoredEnrollment lockedEnrollment(UUID enrollmentId) {
+        StoredEnrollment unlocked = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
+        tracks.lockForEnrollment(unlocked.trackId());
+        return reread(enrollmentId);
+    }
+
+    // Enrollments are never deleted.
+    private StoredEnrollment reread(UUID enrollmentId) {
+        return enrollments
+                .find(enrollmentId)
+                .orElseThrow(() -> new IllegalStateException("Enrollment " + enrollmentId + " is not stored"));
+    }
+
+    // An enrollment references its track, which is never deleted.
+    private TrackSummary trackOf(StoredEnrollment enrollment) {
+        return tracks.find(enrollment.trackId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Enrollment track " + enrollment.trackId() + " is not a stored track"));
+    }
+
+    private static void checkActive(TrackSummary track, StoredEnrollment enrollment) {
+        if (track.archived()) {
+            throw EnrollmentRules.trackArchived("The track is archived; restore it to change its enrollments.");
+        }
+        if (enrollment.status() != EnrollmentStatus.ACTIVE) {
+            throw new ConflictException(EnrollmentProblems.ENROLLMENT_NOT_ACTIVE, "The enrollment has ended.");
+        }
+    }
+
+    private static HistoryTrack historyTrack(TrackSummary track) {
+        return new HistoryTrack(track.id(), track.code(), track.name());
     }
 
     // An enrollment references its track, which is never deleted.
@@ -424,13 +530,11 @@ public class EnrollmentService {
         return enrollment;
     }
 
-    // An enrollment references its track and its student, neither of which is ever deleted.
-    private static StoredEnrollment stored(@Nullable StoredEnrollment enrollment, DirectoryUser student) {
-        if (enrollment == null) {
-            throw new IllegalStateException("No enrollment of student " + student.id());
-        }
-        return enrollment;
-    }
+    private static final Comparator<StoredEnrollment> OF_ONE_STUDENT = Comparator.comparing(
+                    (StoredEnrollment enrollment) -> enrollment.status() != EnrollmentStatus.ACTIVE)
+            .thenComparing(StoredEnrollment::endDate, Comparator.nullsFirst(Comparator.reverseOrder()))
+            .thenComparing(StoredEnrollment::startDate, Comparator.reverseOrder())
+            .thenComparing(StoredEnrollment::id);
 
     private static TrackEnrollmentItem item(
             StoredEnrollment enrollment,
@@ -438,7 +542,14 @@ public class EnrollmentService {
             @Nullable NamedCohort cohort,
             List<LeadingMentor> mentors) {
         return new TrackEnrollmentItem(
-                enrollment.id(), student, enrollment.startDate(), enrollment.status(), null, null, cohort, mentors);
+                enrollment.id(),
+                student,
+                enrollment.startDate(),
+                enrollment.status(),
+                enrollment.endDate(),
+                enrollment.outcome(),
+                cohort,
+                mentors);
     }
 
     // An enrollment's cohort is a stored cohort: the foreign key keeps it from being deleted.

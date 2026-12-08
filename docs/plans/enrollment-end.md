@@ -69,9 +69,9 @@ Requirements approved: 2026-12-08 "требования подтверждаю"
 |---|---|---|---|
 | 1. Contract and schema (`V1__schema.sql`), `ClientConfig.timeZone` | all, as shape | backend-dev | done |
 | 2. Red tests, first pass | all new and changed scenarios, PLT-4.1, PLT-5.2 | test-engineer | done |
-| 3. Backend: the center's zone and `Clock` (0008), `InvitationEmailResubmission` on it | PLT-4.1, PLT-5.2, existing invitation tests | backend-dev | pending |
-| 4. Backend: end and return, their effects on lists, counts, mentors, cohorts, history and audit | ENR-1.6, ENR-4, 5.5, 6.4, 7.1, 9.6, 11.4, 13.10, 15.5, 16.x, 17.x, COH-3.4, COH-4, COH-5, AUD-7 | backend-dev | pending |
-| 5. Sample data of the changed screens (checkpoint: backend green) | — | backend-dev | pending |
+| 3. Backend: the center's zone and `Clock` (0008), `InvitationEmailResubmission` on it | PLT-4.1, PLT-5.2, existing invitation tests | backend-dev | done |
+| 4. Backend: end and return, their effects on lists, counts, mentors, cohorts, history and audit | ENR-1.6, ENR-4, 5.5, 6.4, 7.1, 9.6, 11.4, 13.10, 15.5, 16.x, 17.x, COH-3.4, COH-4, COH-5, AUD-7 | backend-dev | done |
+| 5. Sample data of the changed screens (checkpoint: backend green) | — | backend-dev | done |
 | 6. Frontend: track page (table D, End and Return dialogs, rail counts, mentors card), My enrollment (A), "today" from `ClientConfig.timeZone` in both dialogs | ENR-7, ENR-8, ENR-7.1 | frontend-dev | pending |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
@@ -99,10 +99,18 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 2: ENR-16.5 expects exactly one 200 and one 409; ENR-17.4 accepts 200 or 201 for the winner.
 - Task 2: `TestEnrollments.end(...)` ends an enrollment in the database; the effect tests (ENR-5.5, 9.6, 11.4, 13.10, 15.5, COH-3.4) use it.
 - Task 1: no `end_date >= start_date` check in the schema, since ENR-16.6 allows an end before a start date still ahead; `enrollments_end_ck` keeps the four end columns all null on `ACTIVE`, all set on `ENDED`.
+- Task 3: the center's zone is `CenterProperties` (`system.internal.center`, a `ZoneId` bound to `mentorhub.center`), the `Clock` bean `centerClock` beside it; `infra/compose.yaml` has no backend service, so the zone is set in `application-dev.yaml` and the test configuration only.
+- Task 3/4: "today" in a service is `LocalDate.now(clock)`; `ControllerSliceTest` has no `Clock` bean, so a controller must not take one.
+- Task 4: the track's list is now paged in memory over enrollments (a student may have several on one track); several enrollments of one student: active first, then latest end date, then latest start date.
+- Task 4: an ended enrollment lists its cohort's mentors too, as those who led it (track's list and My enrollment).
+- Task 4: `endDate` errors read "must not be after the current date", "must not be before the start date", "must not be before the current date".
+- Task 5: where the sample data shows the new states: Software Engineering (Intake A: Lily Barnes EXPELLED beside active ones; Evening Intake: only Owen Fisher WITHDRAWN), Quality Assurance (Henry Ellis GRADUATED, mentor Daniel Kim, no longer on the track), Frontend Development, archived (the Student persona WITHDRAWN with Mark Mentor), Mark Mentor's card (ended enrollments he led), My enrollment as the Student persona (active QA block and ended Frontend block); Noah Bennett's enrollment 3 was ended and returned (history only).
+- Task 5: the state "only ended enrollments" of My enrollment has no account to sign in with (Henry Ellis has none); task 6 covers its line with an ordinary test in `my-enrollment-page.spec.ts` (owner: "вариант а").
+- Task 5: `SampleCenterDataTests.everyCohortCountMatchesItsEnrollments` (no scenario id) now compares a cohort's list with active plus ended counts.
 
 ## Red tests
 
-Commit: <the commit holding the requirements, the contract, this plan and the red tests>
+Commit: 5c8ed10 (requirements, contract, schema, stubs, red tests, decision 0008, tooling fixes)
 
 ## Decisions
 
@@ -127,16 +135,18 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 - 2026-12-08, plan gate: "план утверждаю"; PLT-4 gains the center's time zone ("PLT-4 дополняй"); PLT-5 and PLT-5.2 added by the coordinator with it; the text of PLT-4, 4.1, 5, 5.2 approved: "PLT подтверждаю".
 - 2026-12-08: `backend-dev` edited `V1__schema.sql` (in main) with a Python script in the shell, which `guard-bash.mjs` did not recognize; the edit itself was the owner's decision. Fixed in this change ("1"): `guard-bash.mjs` treats a write by an interpreter as a mutation, and `backend-dev.md` says a migration is edited only with Edit or Write, and one in main only after the owner's word, applied or allowed by the owner.
 - 2026-12-08: the designer drew the track page without reading it (shell `ls` refused, the refusal read as a ban on looking at code): fixed in this change, "нет, прямо здесь исправляем": the refusal of `guard-designer-bash.mjs` names `Glob`, `Grep` and `Read`; `ui-designer` reads the screen it changes or reports `BLOCKED`; `/feature` names those screens in the brief and sends back a mockup report that did not read them.
+- 2026-12-08, implementation: `mentorhub.center.time-zone` accepts any `ZoneId`, fixed offsets included ("вариант а"); no check against region ids.
+- 2026-12-08, checkpoint: the backend of tasks 3–5 approved ("бэкенд одобряю, коммить"); the state "only ended enrollments" of My enrollment gets no second student account, its line is covered by a frontend test ("вариант а").
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. -->
 
-- Waiting for: nothing; next is task 3.
-- Stage: implementation (stage 5). Red tests committed (Red tests). `trace`: 334 of 334. Backend: 963 tests, failures only in the new and changed ones; frontend: 629 passed, the 3 red of ENR-7.1. ENR-13.10 and COH-6.1 pass before the code (kept, they pin reworded requirements); the end and return tests fail on the stub's 501, rejected by the contract validator.
-- Next: brief a fresh `backend-dev` for task 3 (center's zone, `Clock`, `InvitationEmailResubmission`), with the Notes for later tasks; then task 4 to the same agent while under 150k; task 5 (sample data) is the checkpoint: backend green.
-- To read: this plan; `git log -1`.
-- Documents changed: none uncommitted; the requirements, decision 0008, the roadmap ideas and the tooling fixes (`guard-designer-bash.mjs`, `guard-bash.mjs`, `ui-designer.md`, `backend-dev.md`, the `/feature` skill) are in the red commit.
+- Waiting for: nothing; next is task 6.
+- Stage: implementation (stage 5). Tasks 3–5 committed (see `git log -1`); backend `verify` green per `backend-dev` (935 tests). Open: the handover at the red commit counted 963 backend tests, 935 run now and before task 4: settle with `verifier` before the review.
+- Next: brief a fresh `frontend-dev` for task 6 with the Notes for later tasks (where the sample data is), including an ordinary test of the "only ended enrollments" line in `my-enrollment-page.spec.ts`; then the screen runs of stage 5.
+- To read: this plan; `git log -2`.
+- Documents changed: none since 5c8ed10 except this plan.
 
 ## Agents
 
@@ -151,3 +161,5 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 | general-purpose | sonnet | a443b9a313fed4e96 | plan: migration guard in guard-bash.mjs | 47k |
 | test-engineer | (definition) | afe55da9ff0daafc1 | plan: task 2, red tests | 160k |
 | frontend-dev | (definition) | a1ea7b3736db1ebce | plan: history texts before the red commit | 53k |
+| backend-dev | (definition) | a73c6f8237ed91b35 | implementation: tasks 3–4 | 172k |
+| backend-dev | (definition) | a040cead4f7e5b5ea | implementation: task 5, sample data | 131k |

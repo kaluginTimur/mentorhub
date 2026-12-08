@@ -30,6 +30,19 @@ class TrackEnrollmentHistoryService implements TrackEnrollmentHistory {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void recordEnrollmentEnded(
+            UUID actorUserId, UUID trackId, UUID studentId, LocalDate endDate, String outcome) {
+        auditTrail.record(actorUserId, trackId, new TrackChange.EnrollmentEnded(studentId, endDate, outcome));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordEnrollmentReturned(UUID actorUserId, UUID trackId, UUID studentId) {
+        auditTrail.record(actorUserId, trackId, new TrackChange.EnrollmentReturned(studentId));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void recordMentorAssigned(UUID actorUserId, UUID trackId, UUID studentId, UUID mentorId) {
         auditTrail.record(actorUserId, trackId, new TrackChange.EnrollmentMentorAssigned(studentId, mentorId));
     }

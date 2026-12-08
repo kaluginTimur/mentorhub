@@ -1,5 +1,6 @@
 package com.mentorhub.users.internal.invitation;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.TimeUnit;
@@ -20,14 +21,16 @@ class InvitationEmailResubmission {
     static final Duration STALE_AFTER = Duration.ofMinutes(5);
 
     private final IncompleteEventPublications publications;
+    private final Clock clock;
 
-    InvitationEmailResubmission(IncompleteEventPublications publications) {
+    InvitationEmailResubmission(IncompleteEventPublications publications, Clock clock) {
         this.publications = publications;
+        this.clock = clock;
     }
 
     @Scheduled(initialDelay = 5, fixedDelay = 5, timeUnit = TimeUnit.MINUTES)
     void resubmitStalePublications() {
-        Instant staleBefore = Instant.now().minus(STALE_AFTER);
+        Instant staleBefore = clock.instant().minus(STALE_AFTER);
         publications.resubmitIncompletePublications(
                 publication -> publication.getEvent() instanceof InvitationEmailRequested
                         && publication.getPublicationDate().isBefore(staleBefore));
