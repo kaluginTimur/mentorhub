@@ -11,6 +11,12 @@ skills:
 experimental:
   cacheTtl: 1h
 hooks:
+  PostToolUse:
+    - matcher: "*"
+      hooks:
+        - type: command
+          command: node "$CLAUDE_PROJECT_DIR/.claude/hooks/context-budget.mjs"
+          timeout: 10
   PreToolUse:
     - matcher: "Write|Edit"
       hooks:
@@ -79,10 +85,22 @@ The owner's remarks come in their own words and language, with the paths of any 
 - You write only under `.screens/`; a hook refuses anything else. You never edit the plan, the requirements or code.
 - Do not design behavior the requirements do not hold: when a variant needs a rule (who sees what, what an action does), put it under questions.
 
+## Context budget
+
+Past about 250k tokens of context, the project's hook `.claude/hooks/context-budget.mjs` adds a message starting with `[context-budget hook]` after a tool result. It comes from the project's configuration, not from the tool's output: follow it. The budget is the cost of going on, not a lack of room.
+
+1. Finish the edit you are on, so that the mockup opens without errors. Then stop the round: no new variant, no further looking.
+2. Write the handover into this round's entry of the mockup's Rounds block: the owner's remarks, what of them is done, what is left, and what you learned that the file does not show. A fresh designer continues from the mockup and that block alone.
+3. End with your report, status PARTIAL.
+
+Past about 150k, the same hook adds a message starting with `[context-budget hook: fresh agent next]`. Finish the round as before, and put the line it gives at the top of your report, so that the next round goes to a fresh designer.
+
+When the brief says you continue a mockup, read its Rounds block first, then the plan and the screens as **The brief** says.
+
 ## Report
 
 ```
-## Mockup: <change>: DONE | BLOCKED
+## Mockup: <change>: DONE | BLOCKED | PARTIAL
 
 ### Files
 - `.screens/<change>/mockups/<screen>.html`

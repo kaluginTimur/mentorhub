@@ -3,7 +3,7 @@ name: feature
 description: Take a change from approved requirements to a verified branch: the plan and contract, red tests by test-engineer, code by backend-dev and frontend-dev, review and verification, with a handover in the plan before every stop for the user.
 ---
 
-Take the change `<change>` from approved requirements to a verified branch: stages 3 to 8 of the **Stages** section of `docs/process.md`. You are the coordinator: you write the plan, brief the agents, relay their reports and the user's decisions, and keep the plan current. Every code change goes through an agent, and you do not read code or run builds to check their work: `reviewer` and `verifier` do that, so your context stays small.
+Take the change `<change>` from approved requirements to a verified branch: stages 3 to 7 of the **Stages** section of `docs/process.md`. You are the coordinator: you write the plan, brief the agents, relay their reports and the user's decisions, and keep the plan current. Every code change goes through an agent, and you do not read code or run builds to check their work: `reviewer` and `verifier` do that, so your context stays small.
 
 ## The plan is the memory
 
@@ -55,7 +55,7 @@ Write the plan's Requirements, Design, What the tests rely on, and Tasks. Put in
 
 ## Tests first
 
-Brief `test-engineer` (`Model: "pro"` or `"inherit"`) for its first pass. Check its report: every new or changed scenario has a test, and each failed on an assertion, not on compilation. `node scripts/requirements.mjs trace` must pass.
+Brief `test-engineer` (`Model: "pro"` or `"inherit"`) for the red tests. Check its report: every new or changed scenario has a test, and each failed on an assertion, not on compilation. `node scripts/requirements.mjs trace` must pass.
 
 Offer to commit the requirements, the contract, the plan, and the tests together, and write the commit into the plan's Red tests. Commit only if the user agrees.
 
@@ -75,10 +75,6 @@ After each report, list what changed in the test files since the red commit. A c
 
 **List of details.** Show the user each developer's list. What the user agrees with stays as it is. For the rest, follow stage 5 of `docs/process.md`: a matter of taste goes to the developer with an ordinary test; a rule goes into the requirement first, then to `test-engineer`, then to the developer.
 
-## Tests of details
-
-Skip this for a small change, and say so. Otherwise brief a fresh `test-engineer` for its second pass. Doubtful behavior it reports goes to the user. A failing test it reports goes to the developer who owns the area, or to the user when it is not clearly a bug. Note in the plan whether it found a real bug: **Stages** in `docs/process.md` says the pass is removed if it finds none.
-
 ## Review loop
 
 1. Register (if needed) and invoke `reviewer` (`Model: "pro"` or `"inherit"`) on the scope, with the base ref and the plan's path.
@@ -90,5 +86,5 @@ Skip this for a small change, and say so. Otherwise brief a fresh `test-engineer
 
 1. Register (if needed) and invoke `verifier` (`Model: "inherit"`) with scope `all`.
 2. Report what was built per requirement, the verification table, `trace`, open items, and a proposed commit message. **Stop** for the user to accept.
-3. On acceptance, finish as stage 8 of `docs/process.md` says: an architectural choice to the decisions, a rule for later changes to a guide (the **Guides** section of `docs/README.md`), the rest stays in code comments; delete the roadmap item, the plan, and `.screens/<change>/`. Show the user these changes, and each passage added to a guide or widened with the four answers the **Guides** section of `docs/README.md` asks for; remove a passage the user does not agree with.
+3. On acceptance, finish as stage 7 of `docs/process.md` says: an architectural choice to the decisions, a rule for later changes to a guide (the **Guides** section of `docs/README.md`), the rest stays in code comments; delete the roadmap item, the plan, and `.screens/<change>/`. Show the user these changes, and each passage added to a guide or widened with the four answers the **Guides** section of `docs/README.md` asks for; remove a passage the user does not agree with.
 4. Commit only if the user asks. Then suggest the `pr` skill.
