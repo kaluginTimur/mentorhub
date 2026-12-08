@@ -197,7 +197,7 @@ The client SHALL show a track's code, name, status, coordinators and mentors wit
 - When two administrators change the same track at the same moment, the last save of the code or the name wins; each change is still audited.
 - A history page can hold fewer entries than its size, and its total counts entries that are left out (AUD-6).
 - A user named a coordinator at the moment another administrator disables them or removes their coordinator role may keep an assignment that is already marked (TRK-4).
-- A caller with `TRACKS_READ`, a coordinator included, sees the names and emails of the coordinators and the mentors and the history of every track, with the students enrolled on it, the mentors named to it (ENR-6) and the cohorts with the students added to them and taken out and their mentors (COH-7), without `USERS_READ`, and how many students each mentor leads on it (ENR-15) without `ENROLLMENTS_READ`, and a caller with `USERS_READ` sees in a user's history the tracks they coordinated or were a mentor of without `TRACKS_READ`.
+- A caller with `TRACKS_READ`, a coordinator included, sees the names and emails of the coordinators and the mentors and the history of every track, with the students enrolled on it, the end date and the outcome of their enrollments, the mentors named to it (ENR-6) and the cohorts with the students added to them and taken out and their mentors (COH-7), without `USERS_READ`, and how many students each mentor leads on it (ENR-15) without `ENROLLMENTS_READ`, and a caller with `USERS_READ` sees in a user's history the tracks they coordinated or were a mentor of without `TRACKS_READ`.
 
 ## Out of scope
 

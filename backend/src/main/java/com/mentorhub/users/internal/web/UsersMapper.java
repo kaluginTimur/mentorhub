@@ -5,6 +5,7 @@ import com.mentorhub.api.model.BootstrapChanges;
 import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
 import com.mentorhub.api.model.DisableReason;
+import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryAction;
 import com.mentorhub.api.model.HistoryActor;
 import com.mentorhub.api.model.HistoryEntry;
@@ -180,6 +181,12 @@ final class UsersMapper {
                 dto.setStartDate(startDate);
                 dto.setCohort(cohortReference(cohort));
             }
+            case UserChange.EnrollmentEnded(var track, var endDate, var outcome) -> {
+                dto.setTrack(trackReference(track));
+                dto.setEndDate(endDate);
+                dto.setOutcome(EnrollmentOutcome.valueOf(outcome));
+            }
+            case UserChange.EnrollmentReturned(var track) -> dto.setTrack(trackReference(track));
             case UserChange.MentorAssigned(var _, var track) -> {
                 dto.setMentor(historyActor(entry.person()));
                 dto.setTrack(trackReference(track));

@@ -1,6 +1,7 @@
 package com.mentorhub.enrollments.internal.service;
 
 import com.mentorhub.enrollments.internal.EnrollmentProblems;
+import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
 import com.mentorhub.enrollments.internal.persistence.CohortRepository;
 import com.mentorhub.enrollments.internal.persistence.EnrollmentRepository;
@@ -34,9 +35,11 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * Enrollments (ENR). The controller checks the permission; this service checks, in order, the request, the track or the
@@ -245,6 +248,26 @@ public class EnrollmentService {
     }
 
     /**
+     * Ends the active enrollment with the end date and the outcome (ENR-16).
+     *
+     * @return the enrollment after the change
+     */
+    @Transactional
+    public TrackEnrollmentItem end(UUID enrollmentId, LocalDate endDate, EnrollmentOutcome outcome) {
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    }
+
+    /**
+     * Returns the ended enrollment to active (ENR-17); an active one changes nothing.
+     *
+     * @return the enrollment after the change
+     */
+    @Transactional
+    public TrackEnrollmentItem returnToActive(UUID enrollmentId) {
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    }
+
+    /**
      * Removes the mentor from the enrollment, recorded in the track's, the student's and the mentor's history. A user
      * who is not a mentor of the enrollment, or an id no user has, changes nothing.
      *
@@ -284,6 +307,8 @@ public class EnrollmentService {
                         track(trackById, enrollment.trackId()),
                         enrollment.startDate(),
                         enrollment.status(),
+                        null,
+                        null,
                         users.findActiveContactsWithRole(tracks.coordinatorIds(enrollment.trackId()), Role.COORDINATOR),
                         users.findActiveContactsWithRole(
                                 mentors.getOrDefault(enrollment.id(), List.of()).stream()
@@ -413,7 +438,7 @@ public class EnrollmentService {
             @Nullable NamedCohort cohort,
             List<LeadingMentor> mentors) {
         return new TrackEnrollmentItem(
-                enrollment.id(), student, enrollment.startDate(), enrollment.status(), cohort, mentors);
+                enrollment.id(), student, enrollment.startDate(), enrollment.status(), null, null, cohort, mentors);
     }
 
     // An enrollment's cohort is a stored cohort: the foreign key keeps it from being deleted.

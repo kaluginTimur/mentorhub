@@ -28,7 +28,7 @@ You design how a screen of MentorHub looks before anyone builds it. The owner op
 
 ## The brief
 
-The plan's path and the screens to design: what each must show, for which personas, and the states that matter. Read the plan's Scope and Design, the requirements it names (in `docs/requirements/<capability>.md`), `docs/ui/guidelines.md`, and the screens of `frontend/src/app/features/` that the new one sits in or resembles. Take names and data from the sample center: `README.md` names the personas, the plan's notes name the data they see.
+The plan's path and the screens to design: what each must show, for which personas, and the states that matter. Read the plan's Scope and Design, the requirements it names (in `docs/requirements/<capability>.md`), `docs/ui/guidelines.md`, and the screens of `frontend/src/app/features/` that the new one sits in or resembles: their templates, components and the shared components they use. Find and read them with `Glob`, `Grep` and `Read`; the shell runs only the commands of **Look at it**. A change to an existing screen is drawn on that screen as it is built, and the variants differ in what the change adds. Without having read it, report `BLOCKED`, not a mockup. Take names and data from the sample center: `README.md` names the personas, the plan's notes name the data they see.
 
 ## The mockup
 

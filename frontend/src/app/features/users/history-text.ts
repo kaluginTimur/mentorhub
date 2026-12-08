@@ -1,3 +1,4 @@
+import { EnrollmentOutcome } from '../../core/api/models/enrollment-outcome';
 import { HistoryEntry } from '../../core/api/models/history-entry';
 import { ProfileField } from '../../core/api/models/profile-field';
 import { formatCalendarDate } from '../../shared/date/date-format';
@@ -8,6 +9,12 @@ const FIELD_LABELS: Record<ProfileField, string> = {
   firstName: 'first name',
   lastName: 'last name',
   phone: 'phone',
+};
+
+export const OUTCOME_LABELS: Record<EnrollmentOutcome, string> = {
+  GRADUATED: 'Graduated',
+  EXPELLED: 'Expelled',
+  WITHDRAWN: 'Withdrawn',
 };
 
 const value = (v: string | null): string => (v ? v : '(empty)');
@@ -76,6 +83,10 @@ export function describeEntry(entry: HistoryEntry): string {
       return `Removed as a mentor of ${trackName(entry)}`;
     case 'USER_ENROLLED':
       return `Enrolled on ${trackName(entry)}${entry.startDate ? ` from ${formatCalendarDate(entry.startDate)}` : ''}${entry.cohort ? `, into the cohort ${entry.cohort.name}` : ''}`;
+    case 'USER_ENROLLMENT_ENDED':
+      return `Ended the enrollment on ${trackName(entry)}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+    case 'USER_ENROLLMENT_RETURNED':
+      return `Enrollment on ${trackName(entry)} returned to active`;
     case 'USER_MENTOR_ASSIGNED':
       return `${entry.mentor?.name ?? 'A mentor'} assigned directly as a mentor on ${trackName(entry)}`;
     case 'USER_MENTOR_REMOVED':

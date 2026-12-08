@@ -13,3 +13,4 @@ Read this index and open a decision when the task touches it.
 | [0005](0005-audit-log.md) | Audit entries are written in the changing transaction to an append-only table and read only through per-subject views |
 | [0006](0006-asynchronous-events.md) | Asynchronous work goes through the Spring Modulith event publication registry with JDBC, for a single application instance |
 | [0007](0007-tailwind-spartan-ui-frontend.md) | Frontend uses Tailwind CSS v4, Spartan UI (`@spartan-ng/brain` + owned `@spartan-ng/helm`), `@ng-icons/lucide`, self-hosted fonts, and `ThemeService`; `@angular/material` is removed |
+| [0008](0008-center-time-zone.md) | The center's time zone is set in the server's configuration and given to the client; calendar dates are computed in it through a `Clock`, instants are stored in UTC |

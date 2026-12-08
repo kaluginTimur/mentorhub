@@ -90,13 +90,13 @@ The system SHALL return a list that can grow without a bound as a page, as the A
 
 ### PLT-4 Public service information
 
-The system SHALL offer the application name and version, and the client configuration, to anyone without signing in, and SHALL ignore a token sent with such a request. The client configuration SHALL hold only values that are public by nature and SHALL NOT contain a secret.
+The system SHALL offer the application name and version, and the client configuration, to anyone without signing in, and SHALL ignore a token sent with such a request. The client configuration SHALL hold only values that are public by nature and SHALL NOT contain a secret, and SHALL name the center's time zone, the one the center's dates are kept in, so that a client proposes the date the server takes for today.
 
 #### PLT-4.1 Name, version and configuration are public
 
 - GIVEN a caller who is not signed in
 - WHEN the caller asks for the application information and for the client configuration
-- THEN the responses are 200, with the name and version, and with the configuration, which tells whether invitation emails can be requested
+- THEN the responses are 200, with the name and version, and with the configuration, which tells whether invitation emails can be requested and names the center's time zone
 
 #### PLT-4.2 An invalid token does not fail a public request
 
@@ -106,7 +106,7 @@ The system SHALL offer the application name and version, and the client configur
 
 ### PLT-5 Required configuration is checked at startup
 
-The system SHALL refuse to start, in every profile, when a required setting is missing or invalid, and the failure message SHALL name the setting. The client configuration (the issuer and the client id) is required; other capabilities name their own required settings.
+The system SHALL refuse to start, in every profile, when a required setting is missing or invalid, and the failure message SHALL name the setting. The client configuration (the issuer and the client id) and the center's time zone are required; other capabilities name their own required settings.
 
 #### PLT-5.1 Missing client configuration stops the application
 
@@ -114,6 +114,13 @@ The system SHALL refuse to start, in every profile, when a required setting is m
 - WHEN the application starts
 - THEN the start fails
 - AND the failure message names both missing settings
+
+#### PLT-5.2 A missing or invalid time zone of the center stops the application
+
+- GIVEN a configuration without the center's time zone, or with one that is not a valid time zone
+- WHEN the application starts
+- THEN the start fails
+- AND the failure message names the setting
 
 ### PLT-6 Only the API and health are served
 

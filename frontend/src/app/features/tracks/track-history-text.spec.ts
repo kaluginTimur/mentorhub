@@ -153,4 +153,20 @@ describe('describeTrackEntry', () => {
       expect(viaCohort).not.toContain('directly');
     });
   });
+
+  it('tells the end of an enrollment with its date and outcome, and its return', () => {
+    const sam = { id: 'u1', name: 'Sam Student' };
+    expect(
+      describeTrackEntry({
+        ...base,
+        action: 'TRACK_ENROLLMENT_ENDED',
+        user: sam,
+        endDate: '2026-06-29',
+        outcome: 'WITHDRAWN',
+      }),
+    ).toBe('Ended the enrollment of Sam Student on 29 Jun 2026: Withdrawn');
+    expect(describeTrackEntry({ ...base, action: 'TRACK_ENROLLMENT_RETURNED', user: sam })).toBe(
+      'Returned the enrollment of Sam Student to active',
+    );
+  });
 });

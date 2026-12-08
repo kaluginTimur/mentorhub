@@ -5,5 +5,6 @@ package com.mentorhub.enrollments.internal.domain;
  * contract.
  */
 public enum EnrollmentStatus {
-    ACTIVE
+    ACTIVE,
+    ENDED
 }

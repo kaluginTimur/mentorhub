@@ -129,6 +129,35 @@ public sealed interface TrackChange {
 
     /**
      * @param userId {@code users.id} of the student of the enrollment
+     * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     */
+    record EnrollmentEnded(UUID userId, LocalDate endDate, String outcome) implements TrackChange {
+        public EnrollmentEnded {
+            Objects.requireNonNull(userId, "userId");
+            Objects.requireNonNull(endDate, "endDate");
+            Objects.requireNonNull(outcome, "outcome");
+        }
+
+        @Override
+        public TrackAuditAction action() {
+            return TrackAuditAction.TRACK_ENROLLMENT_ENDED;
+        }
+    }
+
+    /** @param userId {@code users.id} of the student of the enrollment */
+    record EnrollmentReturned(UUID userId) implements TrackChange {
+        public EnrollmentReturned {
+            Objects.requireNonNull(userId, "userId");
+        }
+
+        @Override
+        public TrackAuditAction action() {
+            return TrackAuditAction.TRACK_ENROLLMENT_RETURNED;
+        }
+    }
+
+    /**
+     * @param userId {@code users.id} of the student of the enrollment
      * @param mentorId {@code users.id} of the mentor
      */
     record EnrollmentMentorAssigned(UUID userId, UUID mentorId) implements TrackChange {

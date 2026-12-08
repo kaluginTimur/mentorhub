@@ -123,6 +123,18 @@ class EnrollmentMentorsEndpointTests {
                     send(HttpMethod.DELETE, mentorPath(unknown, mentor), "", caller),
                     HttpStatus.NOT_FOUND,
                     Problems.NOT_FOUND);
+            assertProblem(
+                    send(
+                            HttpMethod.POST,
+                            "/api/v1/enrollments/" + unknown + "/end",
+                            "{\"endDate\": \"2026-09-02\", \"outcome\": \"GRADUATED\"}",
+                            caller),
+                    HttpStatus.NOT_FOUND,
+                    Problems.NOT_FOUND);
+            assertProblem(
+                    send(HttpMethod.POST, "/api/v1/enrollments/" + unknown + "/return", "", caller),
+                    HttpStatus.NOT_FOUND,
+                    Problems.NOT_FOUND);
         }
     }
 

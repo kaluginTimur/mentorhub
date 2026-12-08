@@ -1,4 +1,5 @@
 import { formatCalendarDate } from '../../shared/date/date-format';
+import { OUTCOME_LABELS } from '../users/history-text';
 import { TrackHistoryEntry } from '../../core/api/models/track-history-entry';
 
 export function describeTrackEntry(entry: TrackHistoryEntry): string {
@@ -24,6 +25,10 @@ export function describeTrackEntry(entry: TrackHistoryEntry): string {
       return `Removed ${user} as a mentor`;
     case 'TRACK_STUDENT_ENROLLED':
       return `Enrolled ${user}${entry.startDate ? ` from ${formatCalendarDate(entry.startDate)}` : ''}${entry.cohort ? `, into the cohort ${entry.cohort.name}` : ''}`;
+    case 'TRACK_ENROLLMENT_ENDED':
+      return `Ended the enrollment of ${user}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+    case 'TRACK_ENROLLMENT_RETURNED':
+      return `Returned the enrollment of ${user} to active`;
     case 'TRACK_ENROLLMENT_MENTOR_ASSIGNED':
       return `Assigned ${entry.mentor?.name ?? 'a mentor'} directly as a mentor of ${user}`;
     case 'TRACK_ENROLLMENT_MENTOR_REMOVED':

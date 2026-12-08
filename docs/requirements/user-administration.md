@@ -248,5 +248,5 @@ The client SHALL show a profile form with the email read-only, and a My profile 
 - Changing a user's email, and showing or unlinking a user's sign-in identities.
 - Deleting users.
 - A global audit screen and audit retention (AUD).
-- Access of coordinators and mentors to user data, and automatic disabling when an enrollment ends.
+- Access of coordinators and mentors to user data, and automatic disabling when an enrollment ends (ENR-16): decided with the access lifecycle.
 - Photos, consent and other personal data rules.

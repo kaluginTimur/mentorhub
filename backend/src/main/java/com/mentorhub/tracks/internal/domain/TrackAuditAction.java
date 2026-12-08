@@ -14,6 +14,8 @@ public enum TrackAuditAction {
     TRACK_MENTOR_ADDED(TrackChange.MentorAdded.class),
     TRACK_MENTOR_REMOVED(TrackChange.MentorRemoved.class),
     TRACK_STUDENT_ENROLLED(TrackChange.StudentEnrolled.class),
+    TRACK_ENROLLMENT_ENDED(TrackChange.EnrollmentEnded.class),
+    TRACK_ENROLLMENT_RETURNED(TrackChange.EnrollmentReturned.class),
     TRACK_ENROLLMENT_MENTOR_ASSIGNED(TrackChange.EnrollmentMentorAssigned.class),
     TRACK_ENROLLMENT_MENTOR_REMOVED(TrackChange.EnrollmentMentorRemoved.class),
     TRACK_COHORT_CREATED(TrackChange.CohortCreated.class),

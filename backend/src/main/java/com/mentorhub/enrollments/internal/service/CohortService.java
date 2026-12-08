@@ -107,6 +107,7 @@ public class CohortService {
                             cohort.name(),
                             cohort.startDate(),
                             c.enrollmentCount(),
+                            0,
                             mentors.stream()
                                     .filter(mentor -> ids.contains(mentor.id()))
                                     .toList());
@@ -446,6 +447,7 @@ public class CohortService {
                 cohort.name(),
                 cohort.startDate(),
                 cohorts.countActive(cohort.id()),
+                0,
                 users.findUsers(cohorts.mentorIds(List.of(cohort.id())).getOrDefault(cohort.id(), Set.of())));
     }
 

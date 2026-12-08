@@ -15,6 +15,9 @@ class SystemController implements SystemApi {
 
     static final String SCOPE = "openid profile email";
 
+    // Placeholder until the required mentorhub.center.time-zone setting exists (decision 0008).
+    private static final String TIME_ZONE = "UTC";
+
     private final String name;
     private final String version;
     private final ClientProperties client;
@@ -43,6 +46,6 @@ class SystemController implements SystemApi {
     @Override
     @NoPermissionRequired
     public ClientConfig getClientConfig() {
-        return new ClientConfig(client.issuerUri(), client.clientId(), SCOPE, mail.isEnabled());
+        return new ClientConfig(client.issuerUri(), client.clientId(), SCOPE, mail.isEnabled(), TIME_ZONE);
     }
 }
