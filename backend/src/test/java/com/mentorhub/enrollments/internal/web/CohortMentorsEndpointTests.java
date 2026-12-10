@@ -324,6 +324,7 @@ class CohortMentorsEndpointTests {
         UUID target = cohorts.create(track, "Target", START);
         UUID busyCohort = cohorts.create(track, "Busy", START);
         UUID foreignCohort = cohorts.create(elsewhere, "Foreign", START);
+        UUID finishedCohort = cohorts.create(track, "Finished", START);
         UUID busy = mentor("alice@x.test", "Alice", "Busy");
         UUID idle = mentor("boris@x.test", "Boris", "Idle");
         for (UUID mentor : List.of(busy, idle)) {
@@ -341,6 +342,10 @@ class CohortMentorsEndpointTests {
         UUID foreign = enrollments.enroll(student("s4@x.test", "Four"), elsewhere, admin, START);
         enrollments.addMentor(foreign, busy, admin);
         cohorts.addMentor(foreignCohort, busy, admin);
+        UUID ended = enrollments.enroll(student("s5@x.test", "Five"), track, admin, START);
+        cohorts.put(ended, finishedCohort);
+        enrollments.end(ended, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        cohorts.addMentor(finishedCohort, busy, admin);
 
         MvcTestResult result = send(
                 HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts/" + target + "/mentor-candidates", "", "admin");

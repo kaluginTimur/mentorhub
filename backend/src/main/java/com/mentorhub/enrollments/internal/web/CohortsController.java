@@ -7,6 +7,7 @@ import com.mentorhub.api.model.CohortCreate;
 import com.mentorhub.api.model.CohortEnrollmentsAddition;
 import com.mentorhub.api.model.CohortList;
 import com.mentorhub.api.model.CohortMentorsAssignment;
+import com.mentorhub.api.model.EnrollmentEnd;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
 import com.mentorhub.enrollments.internal.service.CohortService;
 import com.mentorhub.users.Permission;
@@ -15,7 +16,9 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The {@code Cohorts} tag. Parameter names equal the request parameter names, because method validation reports
@@ -50,6 +53,13 @@ class CohortsController implements CohortsApi {
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public void deleteCohort(UUID id, UUID cohortId) {
         cohorts.delete(id, cohortId);
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public Cohort endCohort(UUID id, UUID cohortId, EnrollmentEnd enrollmentEnd) {
+        // Stub until T3 of the cohort-end plan.
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
     }
 
     @Override

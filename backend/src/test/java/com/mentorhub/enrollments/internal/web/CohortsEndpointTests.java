@@ -43,6 +43,7 @@ class CohortsEndpointTests {
     static final URI TRACK_ARCHIVED = URI.create("urn:mentorhub:problem:track-archived");
     static final URI ENROLLMENT_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:enrollment-not-eligible");
     static final URI COHORT_NOT_EMPTY = URI.create("urn:mentorhub:problem:cohort-not-empty");
+    static final String END = "{\"endDate\": \"2026-09-02\", \"outcome\": \"GRADUATED\"}";
 
     static final LocalDate START = LocalDate.of(2026, 9, 1);
 
@@ -157,6 +158,10 @@ class CohortsEndpointTests {
                     HttpStatus.FORBIDDEN,
                     Problems.FORBIDDEN);
             assertProblem(
+                    send(HttpMethod.POST, base + "/cohorts/" + full + "/end", END, caller),
+                    HttpStatus.FORBIDDEN,
+                    Problems.FORBIDDEN);
+            assertProblem(
                     send(HttpMethod.DELETE, base + "/cohorts/" + empty, "", caller),
                     HttpStatus.FORBIDDEN,
                     Problems.FORBIDDEN);
@@ -208,6 +213,7 @@ class CohortsEndpointTests {
                 assertNotFound(send(HttpMethod.GET, path + "/mentor-candidates", "", caller));
                 assertNotFound(send(HttpMethod.POST, path + "/mentors", assignment(UUID.randomUUID()), caller));
                 assertNotFound(send(HttpMethod.DELETE, path + "/mentors/" + UUID.randomUUID(), "", caller));
+                assertNotFound(send(HttpMethod.POST, path + "/end", END, caller));
                 assertNotFound(send(HttpMethod.DELETE, path, "", caller));
             }
         }
@@ -342,6 +348,10 @@ class CohortsEndpointTests {
                 TRACK_ARCHIVED);
         assertProblem(
                 send(HttpMethod.DELETE, base + "/cohorts/" + cohort + "/mentors/" + ledMentor, "", "admin"),
+                HttpStatus.CONFLICT,
+                TRACK_ARCHIVED);
+        assertProblem(
+                send(HttpMethod.POST, base + "/cohorts/" + cohort + "/end", END, "admin"),
                 HttpStatus.CONFLICT,
                 TRACK_ARCHIVED);
         assertProblem(
