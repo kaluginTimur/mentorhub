@@ -25,6 +25,7 @@ export const PROBLEM = {
   enrollmentNotEligible: 'urn:mentorhub:problem:enrollment-not-eligible',
   cohortNotEmpty: 'urn:mentorhub:problem:cohort-not-empty',
   cohortNotEligible: 'urn:mentorhub:problem:cohort-not-eligible',
+  cohortNotActive: 'urn:mentorhub:problem:cohort-not-active',
   enrollmentNotActive: 'urn:mentorhub:problem:enrollment-not-active',
 } as const;
 
