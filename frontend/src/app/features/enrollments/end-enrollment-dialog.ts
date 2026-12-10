@@ -17,21 +17,16 @@ import { DATE_FORMAT } from '../../shared/date/date-format';
 import { todayIn } from '../../shared/date/today';
 import { OUTCOME_LABELS } from '../../shared/enrollment-outcome/outcome-labels';
 
-export interface EndEnrollmentDialogData {
-  studentName: string;
-  trackName?: string;
-  startDate: string;
-  /** Turns the dialog into the one that ends a cohort (COH-8.3): its own title, text, ids and button. */
-  cohort?: { name: string; activeEnrollments: number };
-  /**
-   * Ends the enrollment. Resolves true when the dialog may close (done, or refused and explained),
-   * false to stay open, or the server's messages for the fields.
-   */
-  end: (
-    endDate: string,
-    outcome: EnrollmentOutcome,
-  ) => Promise<boolean | { endDate?: string; outcome?: string }>;
-}
+/** Ends the enrollment or the cohort. Resolves true when the dialog may close (done, or refused and explained), false to stay open, or the server's messages for the fields. */
+type EndFn = (
+  endDate: string,
+  outcome: EnrollmentOutcome,
+) => Promise<boolean | { endDate?: string; outcome?: string }>;
+
+export type EndEnrollmentDialogData =
+  | { kind: 'enrollment'; studentName: string; trackName?: string; startDate: string; end: EndFn }
+  /** The dialog that ends a cohort (COH-8.3): its own title, text, ids and button. */
+  | { kind: 'cohort'; name: string; activeEnrollments: number; end: EndFn };
 
 const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
 
@@ -56,18 +51,18 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
           hlmDialogTitle
           class="pe-10 font-display text-lg font-semibold tracking-tight break-words"
         >
-          @if (data.cohort; as c) {
-            End cohort {{ c.name }}?
+          @if (data.kind === 'cohort') {
+            End cohort {{ data.name }}?
           } @else {
             End the enrollment of {{ data.studentName }}?
           }
         </h2>
         <p hlmDialogDescription>
-          @if (data.cohort; as c) {
+          @if (data.kind === 'cohort') {
             {{
-              c.activeEnrollments === 1
+              data.activeEnrollments === 1
                 ? '1 active enrollment'
-                : c.activeEnrollments + ' active enrollments'
+                : data.activeEnrollments + ' active enrollments'
             }}
             will be ended with this date and outcome. The students keep their places in the history
             and can be enrolled again.
@@ -101,7 +96,7 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
               </p>
             } @else {
               <p [id]="prefix + '-date-hint'" class="text-xs text-muted-foreground">
-                @if (data.cohort) {
+                @if (data.kind === 'cohort') {
                   Today unless changed; the same for every active enrollment.
                 } @else {
                   Today unless changed; not before the start date.
@@ -145,7 +140,7 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
         <div hlmDialogFooter>
           <button hlmBtn variant="outline" type="button" (click)="ref.close()">Cancel</button>
           <button hlmBtn type="submit" [disabled]="saving()">
-            {{ data.cohort ? 'End cohort' : 'End enrollment' }}
+            {{ data.kind === 'cohort' ? 'End cohort' : 'End enrollment' }}
           </button>
         </div>
       </form>
@@ -156,7 +151,7 @@ export class EndEnrollmentDialog {
   protected readonly data = injectBrnDialogContext<EndEnrollmentDialogData>();
   protected readonly ref = inject<BrnDialogRef<boolean>>(BrnDialogRef);
 
-  protected readonly prefix = this.data.cohort ? 'end-cohort' : 'end-enrollment';
+  protected readonly prefix = this.data.kind === 'cohort' ? 'end-cohort' : 'end-enrollment';
   protected readonly dateFormat = DATE_FORMAT;
   protected readonly outcomes = OUTCOMES;
   protected readonly labels = OUTCOME_LABELS;

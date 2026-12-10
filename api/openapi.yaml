@@ -1063,9 +1063,8 @@ paths:
         moment it is recorded. A cohort given must be a cohort of the track: a cohort of another track and an id no
         cohort has are refused alike with 409 `cohort-not-eligible`. When the cohort given has finished (it has ended
         enrollments and no active one), its mentors who are no longer mentors of the track are removed from it, each
-        recorded as a removal. An invalid body is answered 400 whoever sends it, before the permission is checked.
-        Otherwise checked in this order: the permission (403), the parameters (400), the track (404), the relation
-        (403 `forbidden`), then the conflicts (409) in the order the response lists them.
+        recorded as a removal. Checked in this order: the permission (403), the parameters and the body (400), the
+        track (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists them.
       parameters:
         - $ref: '#/components/parameters/TrackId'
       requestBody:
@@ -1235,10 +1234,10 @@ paths:
         (`ClientConfig.timeZone`) and not before its start date, or, for an enrollment whose start date is still
         ahead, not before the current date; otherwise 400 `validation-failed` naming `endDate` and nothing is ended.
         A cohort with no active enrollment, empty or with only ended ones, is 409 `cohort-not-active`. A cohort of
-        another track is not found. An invalid body is answered 400 whoever sends it, before the permission is
-        checked. Otherwise checked in this order: the permission (403), the parameters (400), the track and the
-        cohort (404), the relation (403 `forbidden`), the conflicts (409) in the order the response lists them, then
-        the end date against the start date of every active enrollment of the cohort and the current date (400).
+        another track is not found. Checked in this order: the permission (403), the parameters and the body (400),
+        the track and the cohort (404), the relation (403 `forbidden`), the conflicts (409) in the order the response
+        lists them, then the end date against the start date of every active enrollment of the cohort and the current
+        date (400).
       parameters:
         - $ref: '#/components/parameters/TrackId'
         - $ref: '#/components/parameters/CohortId'
@@ -1667,10 +1666,9 @@ paths:
         and not before the start date, or, for an enrollment whose start date is still ahead, not before the current
         date; otherwise 400 `validation-failed` naming `endDate`. The enrollment is `ENDED` from the moment it is
         recorded, and keeps its cohort and its mentors, who no longer lead it. Ending an ended enrollment is 409
-        `enrollment-not-active`. An invalid body is answered 400 whoever sends it, before the permission is checked.
-        Otherwise checked in this order: the permission (403), the parameters (400), the enrollment (404), the
-        relation (403 `forbidden`), the conflicts (409) in the order the response lists them, then the end date
-        against the start date and the current date (400).
+        `enrollment-not-active`. Checked in this order: the permission (403), the parameters and the body (400), the
+        enrollment (404), the relation (403 `forbidden`), the conflicts (409) in the order the response lists them,
+        then the end date against the start date and the current date (400).
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
       requestBody:

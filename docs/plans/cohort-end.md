@@ -130,15 +130,18 @@ Commit: `00bb894` (requirements, roadmap, contract, stub, plan, red tests, usage
 - 2026-12-10: COH-9.6 read the removed user's history as a coordinator without `USERS_READ` (403); USR-10 is unambiguous, so per **Tests** in `docs/process.md` the test engineer changed that read to an administrator, every assertion kept (no owner decision needed).
 - 2026-12-11: Backend checkpoint (T3, T4): asked why `CohortMentorRemovals` and not `CohortService` (answer: `CohortService` already depends on `EnrollmentService`, which needs the removal too, so a shared component avoids a cycle); "одобряю, коммить".
 - 2026-12-11: Interaction run findings and T6 details: "согласен, 5 исправь, остальное в issues, детали ок": the stray space in "15 students , 1 ended" fixed in this change; the rest went to GitHub issues: #77 (target size in the enrollments table), #78 (focus to `body` after Cancel on a dialog opened from a menu or popover, the "End cohort" dialog included), #79 (the Bombadil properties `noHttpErrorCodes` and `target-size`); the label-in-name finding was already #67 and #73 (a comment added to #67), the tooltip already #68. The list of details of T6 accepted as it is.
+- 2026-12-11: Review findings: "согласен, исправляй все пять": all five minors fixed (wrong-role test under COH-1.2, `CohortsControllerTest` for the binding of `endCohort`, a finished cohort in the menu test, the dialog's data a union by `kind`, the Javadoc wrap).
+- 2026-12-11: The contract's "An invalid body is answered 400 whoever sends it, before the permission is checked" contradicted PLT-10.1: "согласен, исправляй во всех трёх и строку 25": fixed in `enrollStudent`, `endCohort` and `endEnrollment` (the body folded into the order of checks after the permission), and `ActiveEnrollments.java:25` wrapped.
+- 2026-12-11: Verification accepted: "принимаю, коммить".
 - 2026-12-11: Screens: "экраны сам смотреть в этот раз не буду, правка маленькая. находки interaction рана давай проверим, надо понять, приносит ли bombadil пользу": the owner does not look at the screens this time; `manual-tester` checked every finding of the interaction run by hand.
 
 ## Handover
 
-- Waiting for: the review loop (T5, T6 committed, the owner's "да, коммить").
-- To read: nothing more; the fix's screenshot is `.screens/cohort-end/fix/swe.png`.
-- Documents changed (since `f2eb853`): `backend/.../db/sample/tracks.sql`, `db/sample/enrollments.sql`; `frontend/.../core/problem.ts`, `features/enrollments/end-enrollment-dialog.ts`, `features/enrollments/track-enrollments.ts`. Committed with T5 and T6.
-- State: T1 to T6 done; the frontend verification passes (format, lint, 649 tests, build) after the fix; no test with an id changed since the red commit, apart from the COH-9.6 read already decided and committed.
-- Next: run `reviewer` with base `6fbb7d8` and this plan (the main session is small, no `/clear` needed); then `verifier` with scope `all`.
+- Waiting for: stage 7 (the owner accepted the work and the commit of the review fixes: "принимаю, коммить").
+- To read: nothing more.
+- Documents changed (since `8088245`): `api/openapi.yaml` (the order of checks in `enrollStudent`, `endCohort`, `endEnrollment`); `backend/.../tracks/ActiveEnrollments.java`; tests `CohortsEndpointTests.java`, new `CohortsControllerTest.java`, `frontend/.../track-cohort-end.spec.ts`; `frontend/.../end-enrollment-dialog.ts`, `track-enrollments.ts`. Committed with the review fixes.
+- State: every review fix done; no re-review (small fixes). `verifier` scope `all`: backend 1017 tests PASS, frontend format, lint, 649 tests, build PASS, check-docs, requirements tests and trace (344 of 344, 4 manual) PASS.
+- Stage 7, after the commit: no new decision expected (no architectural choice beyond the existing lock and the derived "finished"); no guide passage proposed; delete the roadmap item "End of a cohort" (`docs/roadmap.md:21`), this plan and `.screens/cohort-end/`.
 
 ## Agents
 
@@ -155,3 +158,8 @@ Commit: `00bb894` (requirements, roadmap, contract, stub, plan, red tests, usage
 | manual-tester | default | a26e618b29cbe666d | interaction run | 56k |
 | manual-tester | default | aa3701ded0c865dea | interaction findings by hand | — |
 | frontend-dev | default | a48768c2c8ac85353 | T6 subtitle fix | 49k |
+| reviewer | default | ab13b0987b983f754 | review | 163k |
+| test-engineer | default | a3a47b14cfd830714 | review fixes 1-3 | 69k |
+| frontend-dev | default | afc624067edb52234 | review fix 4 | 46k |
+| backend-dev | default | a90d07761e5005877 | review fix 5, contract text | 44k |
+| verifier | default | abfd0a45b5d110972 | all | — |

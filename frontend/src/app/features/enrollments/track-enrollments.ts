@@ -1354,6 +1354,7 @@ export class TrackEnrollments {
 
   protected endDialog(e: TrackEnrollment): void {
     const data: EndEnrollmentDialogData = {
+      kind: 'enrollment',
       studentName: e.student.name,
       trackName: this.trackName(),
       startDate: e.startDate,
@@ -1390,9 +1391,9 @@ export class TrackEnrollments {
 
   private endCohortDialog(cohort: Cohort): void {
     const data: EndEnrollmentDialogData = {
-      studentName: '',
-      startDate: cohort.startDate,
-      cohort: { name: cohort.name, activeEnrollments: cohort.enrollmentCount },
+      kind: 'cohort',
+      name: cohort.name,
+      activeEnrollments: cohort.enrollmentCount,
       end: async (endDate, outcome) => {
         try {
           await this.api.invoke(endCohort, {

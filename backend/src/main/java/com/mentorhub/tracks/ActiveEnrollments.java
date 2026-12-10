@@ -6,8 +6,8 @@ import java.util.UUID;
 
 /**
  * Tells archiving whether a track has an active enrollment (TRK-5), the removal of a mentor of a track whether they are
- * a mentor of an active enrollment or of a cohort on it that has not finished (ENR-13.4, ENR-13.8, ENR-13.11), and a track how many students each of its
- * mentors leads (ENR-15).
+ * a mentor of an active enrollment or of a cohort on it that has not finished (ENR-13.4, ENR-13.8, ENR-13.11), and a
+ * track how many students each of its mentors leads (ENR-15).
  * Declared here and implemented by the module that owns enrollments, so that {@code tracks} does not depend on it.
  */
 public interface ActiveEnrollments {
@@ -22,8 +22,8 @@ public interface ActiveEnrollments {
     boolean ledOnTrack(UUID trackId, UUID mentorId);
 
     /**
-     * Whether the user is a mentor of a cohort of the track that has not finished, one with an active enrollment or with
-     * no enrollment at all, in the caller's transaction.
+     * Whether the user is a mentor of a cohort of the track that has not finished, one with an active enrollment or
+     * with no enrollment at all, in the caller's transaction.
      */
     boolean leadsCohortOnTrack(UUID trackId, UUID mentorId);
 

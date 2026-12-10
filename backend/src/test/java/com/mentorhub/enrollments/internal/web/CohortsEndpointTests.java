@@ -186,6 +186,32 @@ class CohortsEndpointTests {
     }
 
     @Test
+    @DisplayName("COH-1.2 The mentor of a cohort and its student may not end it")
+    void theMentorOfACohortAndItsStudentMayNotEndIt() {
+        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        users.link(mentor, "mia");
+        UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        users.link(student, "sam");
+        UUID track = tracks.active("QA", "Quality Assurance");
+        tracks.addMentor(track, mentor);
+        UUID cohort = cohorts.create(track, "Spring", START);
+        cohorts.addMentor(cohort, mentor, admin);
+        UUID enrollment = enrollments.enroll(student, track, admin, START);
+        cohorts.put(enrollment, cohort);
+
+        for (String caller : List.of("mia", "sam")) {
+            assertProblem(
+                    send(HttpMethod.POST, "/api/v1/tracks/" + track + "/cohorts/" + cohort + "/end", END, caller),
+                    HttpStatus.FORBIDDEN,
+                    Problems.FORBIDDEN);
+        }
+
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
+        assertThat(ids(list, "$.items[*].status")).containsExactly("ACTIVE");
+        assertThat(users.count("audit_log")).isZero();
+    }
+
+    @Test
     @DisplayName("COH-1.3 An unknown track or cohort is not found")
     void anUnknownTrackOrCohortIsNotFound() {
         UUID clara = person("clara@x.test", "Clara", "Coordinator", UserStatus.ACTIVE, Role.COORDINATOR);

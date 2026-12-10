@@ -26,6 +26,7 @@ import { TRACK_ID, enrollmentPage, enrollmentsAdmin, trackEnrollment } from './t
 
 const SPRING = '51111111-1111-4111-8111-111111111111';
 const EMPTY = '53333333-3333-4333-8333-333333333333';
+const FINISHED = '54444444-4444-4444-8444-444444444444';
 const ZONE = 'Pacific/Kiritimati';
 
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -76,6 +77,7 @@ describe('ending a cohort from the track page', () => {
       items: [
         cohort(),
         cohort({ id: EMPTY, name: 'Empty', enrollmentCount: 0, endedEnrollmentCount: 0 }),
+        cohort({ id: FINISHED, name: 'Finished', enrollmentCount: 0, endedEnrollmentCount: 2 }),
       ],
     });
     TestBed.configureTestingModule({
@@ -211,6 +213,15 @@ describe('ending a cohort from the track page', () => {
 
     await vi.waitFor(() => expect(byId('cohort-menu-add-students')).not.toBeNull());
     expect(byId('cohort-menu-end')).toBeNull();
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+
+    await openMenu(FINISHED, settle);
+
+    await vi.waitFor(() => expect(byId('cohort-menu-add-students')).not.toBeNull());
+    expect(byId('cohort-menu-end'), 'no end on a finished cohort').toBeNull();
+    expect(byId('cohort-menu-delete'), 'no delete on a finished cohort').toBeNull();
   });
 
   it('COH-8.4 keeps the dialog open with what the user gave and explains a refused end date', async () => {
