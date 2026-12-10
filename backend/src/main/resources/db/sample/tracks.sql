@@ -172,8 +172,10 @@ where removed_at is not null;
 -- the track at that moment, and while the track was active. Dan Disabled was disabled and Thomas Grant lost the mentor
 -- role afterwards, so Quality Assurance marks them, and Software Engineering marks Paul Becker, since disabled, and
 -- Thomas Grant; Daniel Kim was removed from Quality Assurance after his last student there; Victor Novak leads no
--- student on Software Engineering; Frontend Development keeps its mentor archived; QA Automation has none. Helen Park
--- and Milo Mentor-Coordinator are mentors of no track, so every active track offers candidates.
+-- student on Software Engineering; Frontend Development keeps its mentor archived; QA Automation has none. Milo
+-- Mentor-Coordinator was a mentor of Software Engineering for the Evening Intake and was removed after it finished
+-- (enrollments.sql). Helen Park and Milo Mentor-Coordinator are mentors of no track now, so every active track offers
+-- candidates.
 with assignment (n, track, mentor, named_by, named_ago, removed_by, removed_ago) as (
     values (1, 1, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '136 days', null, null::interval),
            (2, 1, 'paul.becker@mentorhub.local', 'coordinator@mentorhub.local', interval '136 days', null, null),
@@ -195,7 +197,9 @@ with assignment (n, track, mentor, named_by, named_ago, removed_by, removed_ago)
            (13, 1, 'konstantin.vasilenko@mentoring-staff.northbridge-training-academy.example.com',
             'coordinator@mentorhub.local', interval '33 days', null, null),
            (14, 1, 'thomas.grant@example.com', 'coordinator@mentorhub.local', interval '102 days', null, null),
-           (15, 1, 'victor.novak@mentorhub.local', 'coordinator@mentorhub.local', interval '10 days', null, null)),
+           (15, 1, 'victor.novak@mentorhub.local', 'coordinator@mentorhub.local', interval '10 days', null, null),
+           (16, 1, 'mentor.coordinator@mentorhub.local', 'coordinator@mentorhub.local', interval '139 days',
+            'coordinator@mentorhub.local', interval '65 days')),
      resolved as (
          select a.n,
                 ('00000000-0000-4000-f000-' || lpad(a.track::text, 12, '0'))::uuid as track_id,

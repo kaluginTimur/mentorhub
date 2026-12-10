@@ -80,8 +80,8 @@ Frontend (track page, cohort actions menu `cohort-actions-menu`):
 | T2. Red tests | every scenario in Requirements | test-engineer | done |
 | T3. Ending a cohort | COH-1.2, COH-1.3, COH-2.4, COH-11.1 to COH-11.5, TRK-5 | backend-dev | done |
 | T4. Mentors of a finished cohort and the counts of candidates. Checkpoint: the backend is green | ENR-13.8, ENR-13.11, COH-9.6, COH-9.7, COH-10.2, ENR-10.2, ENR-2, ENR-17, COH-3, AUD-7 | backend-dev | done |
-| T5. Sample center data for the screens | (sample data) | backend-dev | pending |
-| T6. "End cohort" and its dialog, after T5 | COH-8.2, COH-8.3, COH-8.4 | frontend-dev | pending |
+| T5. Sample center data for the screens | (sample data) | backend-dev | done |
+| T6. "End cohort" and its dialog, after T5 | COH-8.2, COH-8.3, COH-8.4 | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -102,6 +102,8 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T4: `CohortMentorRemovals` is the shared helper for removals of a cohort's mentors; `CohortService` depends on `EnrollmentService` and it, `EnrollmentService` only on it (no cycle).
 - T4: whether a cohort has finished is derived in SQL (`CohortRepository.NOT_FINISHED`); no state is stored.
 - T4, for T5: a mentor who left the track may stay in `cohort_mentors` only for a finished cohort (ended enrollments, no active one); the application never produces one on another cohort.
+- T5: on SWE, Intake A (15 active, 1 ended) and Intake B (9 active) can be ended; the finished Evening Intake has Mark Mentor (on the track) and Milo Mentor-Coordinator (removed from the track 65 days ago, track-mentor period 16 in `tracks.sql`).
+- T6: the cohort's dialog is `end-enrollment-dialog.ts` with an optional `cohort` setting (own title, texts, `end-cohort-*` ids); the menu item and `endCohortDialog` live in `track-enrollments.ts`; `cohortNotActive` added to `core/problem.ts`.
 - T2: the frontend tests work through the DOM only (`track-cohort-end.spec.ts`); no dialog component exists yet, T6 names it.
 
 ## Red tests
@@ -127,15 +129,16 @@ Commit: `00bb894` (requirements, roadmap, contract, stub, plan, red tests, usage
 - 2026-12-10: "запиши в роадмапу пункт пересмотреть то, что менторы остаются на когортах и энроллментах после снятия с трека. не уверен, что это нужно": added as an idea in `docs/roadmap.md`, "Mentors kept after leaving the track, reconsidered".
 - 2026-12-10: COH-9.6 read the removed user's history as a coordinator without `USERS_READ` (403); USR-10 is unambiguous, so per **Tests** in `docs/process.md` the test engineer changed that read to an administrator, every assertion kept (no owner decision needed).
 - 2026-12-11: Backend checkpoint (T3, T4): asked why `CohortMentorRemovals` and not `CohortService` (answer: `CohortService` already depends on `EnrollmentService`, which needs the removal too, so a shared component avoids a cycle); "одобряю, коммить".
+- 2026-12-11: Interaction run findings and T6 details: "согласен, 5 исправь, остальное в issues, детали ок": the stray space in "15 students , 1 ended" fixed in this change; the rest went to GitHub issues: #77 (target size in the enrollments table), #78 (focus to `body` after Cancel on a dialog opened from a menu or popover, the "End cohort" dialog included), #79 (the Bombadil properties `noHttpErrorCodes` and `target-size`); the label-in-name finding was already #67 and #73 (a comment added to #67), the tooltip already #68. The list of details of T6 accepted as it is.
+- 2026-12-11: Screens: "экраны сам смотреть в этот раз не буду, правка маленькая. находки interaction рана давай проверим, надо понять, приносит ли bombadil пользу": the owner does not look at the screens this time; `manual-tester` checked every finding of the interaction run by hand.
 
 ## Handover
 
-- Waiting for: nothing; the next step is T5.
-- To read: this plan (Design, Tasks, Notes for later tasks).
-- Documents changed: none since the backend commit but this plan.
-- State: T1 to T4 done and committed; backend `./mvnw -B verify` 1009 tests pass (verifier). T5 and T6 pending.
-- Open questions: none.
-- Next: brief backend-dev for T5 (sample center data, with the T4 note for T5); after its report, frontend-dev for T6, then the screen runs of stage 5.
+- Waiting for: the review loop (T5, T6 committed, the owner's "да, коммить").
+- To read: nothing more; the fix's screenshot is `.screens/cohort-end/fix/swe.png`.
+- Documents changed (since `f2eb853`): `backend/.../db/sample/tracks.sql`, `db/sample/enrollments.sql`; `frontend/.../core/problem.ts`, `features/enrollments/end-enrollment-dialog.ts`, `features/enrollments/track-enrollments.ts`. Committed with T5 and T6.
+- State: T1 to T6 done; the frontend verification passes (format, lint, 649 tests, build) after the fix; no test with an id changed since the red commit, apart from the COH-9.6 read already decided and committed.
+- Next: run `reviewer` with base `6fbb7d8` and this plan (the main session is small, no `/clear` needed); then `verifier` with scope `all`.
 
 ## Agents
 
@@ -144,6 +147,11 @@ Commit: `00bb894` (requirements, roadmap, contract, stub, plan, red tests, usage
 | reviewer | opus | a1037c8e9eb57941b | spec review | 95k |
 | backend-dev | default | a739cc1ddd1f30ae4 | T1 | 89k |
 | test-engineer | default | a715f7e27c1b9890c | T2 | 154k |
-| backend-dev | default | a084282f3568f996b | T3, T4 | 138k |
+| backend-dev | default | a084282f3568f996b | T3, T4, T5 | 170k |
 | test-engineer | default | af18f99e629366961 | COH-9.6 fix | 25k |
 | verifier | default | af4053d324183edfe | backend | 14k |
+| frontend-dev | default | a1283a8b1a000c1a1 | T6 | 69k |
+| manual-tester | default | af79dbe7d89c1b667 | screen run | 65k |
+| manual-tester | default | a26e618b29cbe666d | interaction run | 56k |
+| manual-tester | default | aa3701ded0c865dea | interaction findings by hand | — |
+| frontend-dev | default | a48768c2c8ac85353 | T6 subtitle fix | 49k |

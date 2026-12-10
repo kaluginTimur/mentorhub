@@ -21,6 +21,8 @@ export interface EndEnrollmentDialogData {
   studentName: string;
   trackName?: string;
   startDate: string;
+  /** Turns the dialog into the one that ends a cohort (COH-8.3): its own title, text, ids and button. */
+  cohort?: { name: string; activeEnrollments: number };
   /**
    * Ends the enrollment. Resolves true when the dialog may close (done, or refused and explained),
    * false to stay open, or the server's messages for the fields.
@@ -54,56 +56,74 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
           hlmDialogTitle
           class="pe-10 font-display text-lg font-semibold tracking-tight break-words"
         >
-          End the enrollment of {{ data.studentName }}?
+          @if (data.cohort; as c) {
+            End cohort {{ c.name }}?
+          } @else {
+            End the enrollment of {{ data.studentName }}?
+          }
         </h2>
         <p hlmDialogDescription>
-          @if (data.trackName) {
-            {{ data.trackName }}, started
+          @if (data.cohort; as c) {
+            {{
+              c.activeEnrollments === 1
+                ? '1 active enrollment'
+                : c.activeEnrollments + ' active enrollments'
+            }}
+            will be ended with this date and outcome. The students keep their places in the history
+            and can be enrolled again.
           } @else {
-            Started
+            @if (data.trackName) {
+              {{ data.trackName }}, started
+            } @else {
+              Started
+            }
+            {{ data.startDate | date: dateFormat }}. The student keeps their place in the history
+            and can be enrolled again.
           }
-          {{ data.startDate | date: dateFormat }}. The student keeps their place in the history and
-          can be enrolled again.
         </p>
       </div>
 
       <form novalidate (submit)="onSubmit($event)" class="space-y-4">
         <div class="flex flex-col gap-2.5">
-          <label hlmLabel for="end-enrollment-date">End date</label>
+          <label hlmLabel [for]="prefix + '-date'">End date</label>
           <app-date-field
-            inputId="end-enrollment-date"
+            [inputId]="prefix + '-date'"
             calendarLabel="Choose the end date in a calendar"
             [invalid]="!!dateError()"
-            [describedBy]="dateError() ? 'end-enrollment-date-error' : 'end-enrollment-date-hint'"
+            [describedBy]="dateError() ? prefix + '-date-error' : prefix + '-date-hint'"
             [value]="endDate()"
             (valueChange)="endDate.set($event); serverDateError.set('')"
           />
           <div class="min-h-4">
             @if (dateError(); as message) {
-              <p id="end-enrollment-date-error" class="text-xs text-destructive" role="alert">
+              <p [id]="prefix + '-date-error'" class="text-xs text-destructive" role="alert">
                 {{ message }}
               </p>
             } @else {
-              <p id="end-enrollment-date-hint" class="text-xs text-muted-foreground">
-                Today unless changed; not before the start date.
+              <p [id]="prefix + '-date-hint'" class="text-xs text-muted-foreground">
+                @if (data.cohort) {
+                  Today unless changed; the same for every active enrollment.
+                } @else {
+                  Today unless changed; not before the start date.
+                }
               </p>
             }
           </div>
         </div>
 
         <div class="flex flex-col gap-2.5">
-          <label hlmLabel for="end-enrollment-outcome">Outcome</label>
+          <label hlmLabel [for]="prefix + '-outcome'">Outcome</label>
           <hlm-select
             [value]="outcome()"
             [itemToString]="outcomeLabel"
             (valueChange)="setOutcome($event)"
           >
             <hlm-select-trigger
-              buttonId="end-enrollment-outcome"
+              [buttonId]="prefix + '-outcome'"
               class="w-full"
               [forceInvalid]="!!outcomeError()"
               [attr.aria-invalid]="outcomeError() ? 'true' : null"
-              [attr.aria-describedby]="outcomeError() ? 'end-enrollment-outcome-error' : null"
+              [attr.aria-describedby]="outcomeError() ? prefix + '-outcome-error' : null"
             >
               <hlm-select-value placeholder="Choose an outcome" />
             </hlm-select-trigger>
@@ -115,7 +135,7 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
           </hlm-select>
           <div class="min-h-4">
             @if (outcomeError(); as message) {
-              <p id="end-enrollment-outcome-error" class="text-xs text-destructive" role="alert">
+              <p [id]="prefix + '-outcome-error'" class="text-xs text-destructive" role="alert">
                 {{ message }}
               </p>
             }
@@ -124,7 +144,9 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
 
         <div hlmDialogFooter>
           <button hlmBtn variant="outline" type="button" (click)="ref.close()">Cancel</button>
-          <button hlmBtn type="submit" [disabled]="saving()">End enrollment</button>
+          <button hlmBtn type="submit" [disabled]="saving()">
+            {{ data.cohort ? 'End cohort' : 'End enrollment' }}
+          </button>
         </div>
       </form>
     </div>
@@ -134,6 +156,7 @@ export class EndEnrollmentDialog {
   protected readonly data = injectBrnDialogContext<EndEnrollmentDialogData>();
   protected readonly ref = inject<BrnDialogRef<boolean>>(BrnDialogRef);
 
+  protected readonly prefix = this.data.cohort ? 'end-cohort' : 'end-enrollment';
   protected readonly dateFormat = DATE_FORMAT;
   protected readonly outcomes = OUTCOMES;
   protected readonly labels = OUTCOME_LABELS;
