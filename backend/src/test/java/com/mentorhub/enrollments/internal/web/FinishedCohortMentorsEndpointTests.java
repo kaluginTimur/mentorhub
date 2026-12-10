@@ -149,7 +149,7 @@ class FinishedCohortMentorsEndpointTests {
         assertThat(trackRemovals)
                 .extracting(entry -> inner(entry, "cohort", "name"))
                 .containsExactlyInAnyOrder("First", "Second", "Third");
-        MvcTestResult onUser = send(HttpMethod.GET, "/api/v1/users/" + gone + "/history", "", "clara");
+        MvcTestResult onUser = send(HttpMethod.GET, "/api/v1/users/" + gone + "/history", "", "admin");
         List<Map<String, Object>> userRemovals = entries(onUser, "USER_COHORT_MENTOR_REMOVED");
         assertThat(userRemovals).hasSize(3);
         for (List<Map<String, Object>> removals : List.of(trackRemovals, userRemovals)) {

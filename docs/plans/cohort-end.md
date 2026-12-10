@@ -78,8 +78,8 @@ Frontend (track page, cohort actions menu `cohort-actions-menu`):
 |---|---|---|---|
 | T1. Contract: `endCohort`, `CohortEndConflict`, `cohort-not-active`, the descriptions above; a stub of the endpoint that keeps the build green; the generated frontend client | (contract for all below) | backend-dev | done |
 | T2. Red tests | every scenario in Requirements | test-engineer | done |
-| T3. Ending a cohort | COH-1.2, COH-1.3, COH-2.4, COH-11.1 to COH-11.5, TRK-5 | backend-dev | pending |
-| T4. Mentors of a finished cohort and the counts of candidates. Checkpoint: the backend is green | ENR-13.8, ENR-13.11, COH-9.6, COH-9.7, COH-10.2, ENR-10.2, ENR-2, ENR-17, COH-3, AUD-7 | backend-dev | pending |
+| T3. Ending a cohort | COH-1.2, COH-1.3, COH-2.4, COH-11.1 to COH-11.5, TRK-5 | backend-dev | done |
+| T4. Mentors of a finished cohort and the counts of candidates. Checkpoint: the backend is green | ENR-13.8, ENR-13.11, COH-9.6, COH-9.7, COH-10.2, ENR-10.2, ENR-2, ENR-17, COH-3, AUD-7 | backend-dev | done |
 | T5. Sample center data for the screens | (sample data) | backend-dev | pending |
 | T6. "End cohort" and its dialog, after T5 | COH-8.2, COH-8.3, COH-8.4 | frontend-dev | pending |
 
@@ -98,11 +98,15 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T1: no `cohort-not-active` problem type constant exists in the backend yet; T3 adds it next to the module's other problem types.
 - T2: the tests that call `endCohort` fail now because the contract validator in the test setup rejects the stub's 501; they reach their own assertions only once T3 answers.
 - T2: COH-9.7, ENR-13.8 and the frontend test "End cohort only on a cohort with an active enrollment" pass before the code (every outcome they allow already happens): guards for T4 and T6, not proof of the code.
+- T3: a cohort's end reuses `EnrollmentService.checkEndDate` and `storeEnd`, the code of one enrollment's end; `EnrollmentProblems.COHORT_NOT_ACTIVE` exists.
+- T4: `CohortMentorRemovals` is the shared helper for removals of a cohort's mentors; `CohortService` depends on `EnrollmentService` and it, `EnrollmentService` only on it (no cycle).
+- T4: whether a cohort has finished is derived in SQL (`CohortRepository.NOT_FINISHED`); no state is stored.
+- T4, for T5: a mentor who left the track may stay in `cohort_mentors` only for a finished cohort (ended enrollments, no active one); the application never produces one on another cohort.
 - T2: the frontend tests work through the DOM only (`track-cohort-end.spec.ts`); no dialog component exists yet, T6 names it.
 
 ## Red tests
 
-Commit: <the commit holding the requirements, the contract, this plan and the red tests>
+Commit: `00bb894` (requirements, roadmap, contract, stub, plan, red tests, usage record), 2026-12-10, the owner's "да, коммить".
 
 ## Decisions
 
@@ -121,21 +125,17 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 - 2026-12-10: Review of the requirements, findings applied as recommended ("agree, apply"): a refused end date is explained in the dialog without closing (COH-8.4), no new contract field for the latest start date; the number of cohorts of a candidate mentor counts only cohorts that have not finished (COH-10, ENR-10); roadmap items refer to the tracking core without item numbers, and the new item does not cite the idea of mentors as a filter.
 - 2026-12-10: Plan gate: "оставляем, одобряю план и контракт, вариант (a)": the mentors of a finished cohort stay after leaving the track (the rule as approved), the plan and the contract approved, and the descriptions of `addCohortEnrollments`, `enrollStudent` and `returnEnrollment` each get one sentence on the removal of the cohort's mentors from outside the track.
 - 2026-12-10: "запиши в роадмапу пункт пересмотреть то, что менторы остаются на когортах и энроллментах после снятия с трека. не уверен, что это нужно": added as an idea in `docs/roadmap.md`, "Mentors kept after leaving the track, reconsidered".
+- 2026-12-10: COH-9.6 read the removed user's history as a coordinator without `USERS_READ` (403); USR-10 is unambiguous, so per **Tests** in `docs/process.md` the test engineer changed that read to an administrator, every assertion kept (no owner decision needed).
+- 2026-12-11: Backend checkpoint (T3, T4): asked why `CohortMentorRemovals` and not `CohortService` (answer: `CohortService` already depends on `EnrollmentService`, which needs the removal too, so a shared component avoids a cycle); "одобряю, коммить".
 
 ## Handover
 
-- Waiting for: the owner's word on the commit of the requirements, the contract, the plan, the red tests, the roadmap and the usage record (stage 4).
-- To read: the list of tests in the T2 report as relayed; the files under Documents changed.
-- Documents changed:
-  - changed `docs/requirements/cohorts.md`, `enrollments.md`, `audit.md`, `tracks.md`, `README.md`: as approved (see Requirements).
-  - changed `docs/roadmap.md`: added item 6, the track page reorganized; items 6 and 7 refer to the tracking core without item numbers; added the idea "Mentors kept after leaving the track, reconsidered".
-  - changed `api/openapi.yaml`: `endCohort`, `CohortEndConflict`, `cohort-not-active`; descriptions of `removeTrackMentor`, `TrackMentorRemovalConflict`, the candidate's `cohorts`, the two cohort mentor removal history actions, and of `addCohortEnrollments`, `enrollStudent`, `returnEnrollment` (option (a)).
-  - changed `backend/.../enrollments/internal/web/CohortsController.java`: the `endCohort` stub (501).
-  - tests: changed `CohortsEndpointTests`, `CohortMentorsEndpointTests`, `CohortMentorsLeadingTests`; added `CohortEndEndpointTests`, `CohortEndConcurrencyTests`, `FinishedCohortMentorsEndpointTests`, `FinishedCohortMentorsConcurrencyTests` (backend, `enrollments/internal/web`), `frontend/.../enrollments/track-cohort-end.spec.ts`.
-- State: T1 and T2 done. Red run: backend 65 tests in the 7 classes, 30 fail on assertions; frontend spec 7 of 8 fail. `node scripts/requirements.mjs trace`: 344 of 344 scenarios have tests, 4 manual. Nothing committed.
+- Waiting for: nothing; the next step is T5.
+- To read: this plan (Design, Tasks, Notes for later tasks).
+- Documents changed: none since the backend commit but this plan.
+- State: T1 to T4 done and committed; backend `./mvnw -B verify` 1009 tests pass (verifier). T5 and T6 pending.
 - Open questions: none.
-- On the commit: commit the files above with `.claude/usage/cohort-end.jsonl` and this plan, write the commit into Red tests, then brief a fresh `backend-dev` for T3 (the T1 agent may be cold; T1 notes are under Notes for later tasks).
-- On a refusal: brief `backend-dev` for T3 all the same; the commit waits.
+- Next: brief backend-dev for T5 (sample center data, with the T4 note for T5); after its report, frontend-dev for T6, then the screen runs of stage 5.
 
 ## Agents
 
@@ -144,3 +144,6 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 | reviewer | opus | a1037c8e9eb57941b | spec review | 95k |
 | backend-dev | default | a739cc1ddd1f30ae4 | T1 | 89k |
 | test-engineer | default | a715f7e27c1b9890c | T2 | 154k |
+| backend-dev | default | a084282f3568f996b | T3, T4 | 138k |
+| test-engineer | default | af18f99e629366961 | COH-9.6 fix | 25k |
+| verifier | default | af4053d324183edfe | backend | 14k |
