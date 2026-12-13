@@ -10,17 +10,21 @@
 //            --widths desktop,narrow, --dry-run (the screens, the runs and an estimate of the time, split into calls
 //            that fit the budget)
 //
-// What it does: builds the development configuration with its module graph (the dev server's prebundled modules break
-// Bombadil's instrumentation, antithesishq/bombadil#500), serves it on :4300 with /api proxied to :8080, brings the
-// backend up with scripts/stack.mjs, runs each pair of a screen and a persona at each width for the whole time, and
-// reports each violation with the number of runs that found it, and which changed files ran. Runs are not
-// deterministic outside Antithesis, so a violation is not replayed: one found by several runs is checked by hand, one
-// found by a single run is only listed, and a property that fires without a defect is fixed in the property. Bombadil
-// changes the data (statuses, mentors, profile text): the stack this run started is stopped at the end, so the next
-// start restores the sample center; a backend that was already running is left as it is, and the report says it
+// What it does: builds the development configuration with its module graph, serves it on :4300 with /api proxied to
+// :8080, brings the backend up with scripts/stack.mjs, runs each pair of a screen and a persona at each width for the
+// whole time, and reports each violation with the number of runs that found it, and which changed files ran. Runs are
+// not deterministic outside Antithesis, so a violation is not replayed: one found by several runs is checked by hand,
+// one found by a single run is only listed, and a property that fires without a defect is fixed in the property.
+// Bombadil changes the data (statuses, mentors, profile text): the stack this run started is stopped at the end, so the
+// next start restores the sample center; a backend that was already running is left as it is, and the report says it
 // needs a restart. It fixes nothing. A run that would end past the budget is not started: the report lists it, the
-// stack is stopped all the same, and the report gives the --screens call for the rest. The budget keeps a call within
-// a caller's time limit, such as an agent's 10-minute shell call, so that the stack is never left running.
+// stack is stopped all the same, and the report gives the --screens call for the rest. The budget keeps a call within a
+// caller's time limit, such as an agent's 10-minute shell call, so that the stack is never left running.
+//
+// Why its own build, not the stack's dev server: choosing the screens a diff reaches needs the build's module graph
+// (--stats-json), which only `ng build` gives, so the build is made anyway; serving it then keeps coverage reading the
+// source maps from disk and lets the runner's own server record every API answer of 400 or more with the user. (Since
+// 0.8.1 the dev server's modules no longer break Bombadil's instrumentation, antithesishq/bombadil#500.)
 //
 // Exit codes: 0 no violation, 2 a violation, 3 no violation but runs skipped by the budget, 1 the run itself failed.
 import { spawn, spawnSync } from 'node:child_process';
