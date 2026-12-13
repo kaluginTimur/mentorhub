@@ -33,6 +33,8 @@
       "Bash(node scripts/check-docs.mjs *)",
       "Bash(node scripts/check-path.mjs *)",
       "Bash(node .claude/scripts/agent-usage.mjs *)",
+      "Bash(node .claude/scripts/usage-summary.mjs)",
+      "Bash(node .claude/scripts/usage-summary.mjs *)",
       "Bash(node scripts/requirements.mjs *)",
       "Bash(node --test scripts/requirements.test.mjs *)",
       "Bash(~/.nvm/nvm-exec npx playwright-cli *)",
