@@ -7,7 +7,9 @@ import com.mentorhub.api.model.CohortCreate;
 import com.mentorhub.api.model.CohortEnrollmentsAddition;
 import com.mentorhub.api.model.CohortList;
 import com.mentorhub.api.model.CohortMentorsAssignment;
+import com.mentorhub.api.model.EnrollmentEnd;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
+import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.service.CohortService;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.RequirePermission;
@@ -50,6 +52,16 @@ class CohortsController implements CohortsApi {
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public void deleteCohort(UUID id, UUID cohortId) {
         cohorts.delete(id, cohortId);
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public Cohort endCohort(UUID id, UUID cohortId, EnrollmentEnd enrollmentEnd) {
+        return EnrollmentsMapper.cohort(cohorts.end(
+                id,
+                cohortId,
+                enrollmentEnd.getEndDate(),
+                EnrollmentOutcome.valueOf(enrollmentEnd.getOutcome().name())));
     }
 
     @Override

@@ -170,6 +170,7 @@ class CohortMentorsLeadingTests {
         UUID elsewhere = tracks.active("SWE", "Software Engineering");
         UUID cohort = cohorts.create(track, "Spring", START);
         UUID foreignCohort = cohorts.create(elsewhere, "Foreign", START);
+        UUID finishedCohort = cohorts.create(track, "Finished", START);
         UUID busy = person("alice@x.test", "Alice", "Busy", UserStatus.ACTIVE, Role.MENTOR);
         UUID idle = person("boris@x.test", "Boris", "Idle", UserStatus.ACTIVE, Role.MENTOR);
         for (UUID mentor : List.of(busy, idle)) {
@@ -185,6 +186,10 @@ class CohortMentorsLeadingTests {
         enrollments.addMentor(free, busy, admin);
         enrollments.addMentor(foreign, busy, admin);
         cohorts.addMentor(foreignCohort, busy, admin);
+        UUID ended = enrollments.enroll(student("s4@x.test", "Four"), track, admin, START);
+        cohorts.put(ended, finishedCohort);
+        enrollments.end(ended, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        cohorts.addMentor(finishedCohort, busy, admin);
 
         MvcTestResult result =
                 send(HttpMethod.GET, "/api/v1/enrollments/" + target + "/mentor-candidates", "", "admin");
@@ -238,8 +243,8 @@ class CohortMentorsLeadingTests {
     }
 
     @Test
-    @DisplayName("ENR-13.8 A mentor of a cohort is not removed from the track")
-    void aMentorOfACohortIsNotRemovedFromTheTrack() {
+    @DisplayName("ENR-13.8 A mentor of an empty cohort or of one under way is not removed from the track")
+    void aMentorOfAnEmptyCohortOrOfOneUnderWayIsNotRemovedFromTheTrack() {
         UUID track = tracks.active("QA", "Quality Assurance");
         UUID empty = cohorts.create(track, "Empty", START);
         UUID full = cohorts.create(track, "Full", START);
@@ -252,20 +257,35 @@ class CohortMentorsLeadingTests {
         UUID enrollment = enrollments.enroll(student("s1@x.test", "One"), track, admin, START);
         cohorts.put(enrollment, full);
         enrollments.addMentor(enrollment, ofBoth, admin);
+        UUID underWay = cohorts.create(track, "Under way", START);
+        UUID ofUnderWay = person("cleo@x.test", "Cleo", "UnderWay", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(track, ofUnderWay);
+        cohorts.addMentor(underWay, ofUnderWay, admin);
+        UUID endedOne = enrollments.enroll(student("s2@x.test", "Two"), track, admin, START);
+        UUID activeOne = enrollments.enroll(student("s3@x.test", "Three"), track, admin, START);
+        cohorts.put(endedOne, underWay);
+        cohorts.put(activeOne, underWay);
+        enrollments.end(endedOne, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
 
         MvcTestResult first =
                 send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + ofCohortOnly, "", "admin");
         MvcTestResult second = send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + ofBoth, "", "admin");
+        MvcTestResult third =
+                send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + ofUnderWay, "", "admin");
 
         assertProblem(first, HttpStatus.CONFLICT, MENTOR_LEADS_COHORTS);
         assertProblem(second, HttpStatus.CONFLICT, MENTOR_LEADS_ENROLLMENTS);
+        assertProblem(third, HttpStatus.CONFLICT, MENTOR_LEADS_COHORTS);
         MvcTestResult view = send(HttpMethod.GET, "/api/v1/tracks/" + track, "", "admin");
-        assertThat(read(view, "$.mentors[*].id")).containsExactly(ofCohortOnly.toString(), ofBoth.toString());
+        assertThat(read(view, "$.mentors[*].id"))
+                .containsExactlyInAnyOrder(ofCohortOnly.toString(), ofBoth.toString(), ofUnderWay.toString());
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "admin");
         assertThat(read(list, "$.items[?(@.id == '" + empty + "')].mentors[*].id"))
                 .containsExactly(ofCohortOnly.toString());
         assertThat(read(list, "$.items[?(@.id == '" + full + "')].mentors[*].id"))
                 .containsExactly(ofBoth.toString());
+        assertThat(read(list, "$.items[?(@.id == '" + underWay + "')].mentors[*].id"))
+                .containsExactly(ofUnderWay.toString());
         assertThat(users.count("audit_log")).isZero();
     }
 

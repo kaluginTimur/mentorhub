@@ -976,7 +976,10 @@ paths:
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
         time of the request. Any mentor can be removed, also one who is disabled or no longer has the `MENTOR` role,
         unless they are a mentor of an active enrollment on the track: 409 `mentor-leads-enrollments`, or else a
-        mentor of a cohort of the track, with enrollments or without: 409 `mentor-leads-cohorts`. Removing a user
+        mentor of a cohort of the track that has not finished, with an active enrollment or with no enrollment at
+        all: 409 `mentor-leads-cohorts`. A mentor whose enrollments and cohorts on the track have all ended is
+        removed and stays a mentor of those enrollments and cohorts, who led them; a finished cohort that has an
+        active enrollment again loses its mentors who are no longer mentors of the track. Removing a user
         who is not a mentor of the track, or an id no user has, changes nothing and responds 200; on an archived track
         it is 409 `track-archived` like any change. Checked in this order: the permission (403), the parameters (400),
         the track (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists
@@ -1058,9 +1061,10 @@ paths:
         be enrolled; a disabled user, a user without the role and an id no user has are refused alike with 409
         `student-not-eligible`. The start date may be any date, past or future; the enrollment is `ACTIVE` from the
         moment it is recorded. A cohort given must be a cohort of the track: a cohort of another track and an id no
-        cohort has are refused alike with 409 `cohort-not-eligible`. An invalid body is answered 400 whoever sends it, before the permission is checked.
-        Otherwise checked in this order: the permission (403), the parameters (400), the track (404), the relation
-        (403 `forbidden`), then the conflicts (409) in the order the response lists them.
+        cohort has are refused alike with 409 `cohort-not-eligible`. When the cohort given has finished (it has ended
+        enrollments and no active one), its mentors who are no longer mentors of the track are removed from it, each
+        recorded as a removal. Checked in this order: the permission (403), the parameters and the body (400), the
+        track (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists them.
       parameters:
         - $ref: '#/components/parameters/TrackId'
       requestBody:
@@ -1216,6 +1220,50 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/CohortDeletionConflict'
+  /api/v1/tracks/{id}/cohorts/{cohortId}/end:
+    post:
+      tags: [Cohorts]
+      operationId: endCohort
+      summary: End every active enrollment of a cohort of an active track with one end date and one outcome
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
+        time of the request. Every active enrollment in the cohort is ended with the end date and the outcome given,
+        as `endEnrollment` ends one, whatever its student's status or roles, and each end is recorded as the end of
+        that enrollment; the cohort's ended enrollments keep their own end date and outcome. All or nothing: the end
+        date must suit every active enrollment of the cohort, not after the center's current date
+        (`ClientConfig.timeZone`) and not before its start date, or, for an enrollment whose start date is still
+        ahead, not before the current date; otherwise 400 `validation-failed` naming `endDate` and nothing is ended.
+        A cohort with no active enrollment, empty or with only ended ones, is 409 `cohort-not-active`. A cohort of
+        another track is not found. Checked in this order: the permission (403), the parameters and the body (400),
+        the track and the cohort (404), the relation (403 `forbidden`), the conflicts (409) in the order the response
+        lists them, then the end date against the start date of every active enrollment of the cohort and the current
+        date (400).
+      parameters:
+        - $ref: '#/components/parameters/TrackId'
+        - $ref: '#/components/parameters/CohortId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentEnd'
+      responses:
+        '200':
+          description: The cohort after the change
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cohort'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/CohortEndConflict'
   /api/v1/tracks/{id}/cohorts/{cohortId}/enrollments:
     post:
       tags: [Cohorts]
@@ -1225,7 +1273,9 @@ paths:
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
         time of the request. All or nothing: each enrollment given must be an active enrollment of the track, or
         nothing is stored: 409 `enrollment-not-eligible`. An enrollment in another cohort of the track is moved into
-        this one; an enrollment already in this cohort, or an id given twice, changes nothing more. A cohort of another
+        this one; an enrollment already in this cohort, or an id given twice, changes nothing more. When the cohort
+        has finished (it has ended enrollments and no active one), its mentors who are no longer mentors of the track
+        are removed from it, each recorded as a removal. A cohort of another
         track is not found. Checked in this order: the permission (403), the request (400), the track and the cohort
         (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists them.
       parameters:
@@ -1616,10 +1666,9 @@ paths:
         and not before the start date, or, for an enrollment whose start date is still ahead, not before the current
         date; otherwise 400 `validation-failed` naming `endDate`. The enrollment is `ENDED` from the moment it is
         recorded, and keeps its cohort and its mentors, who no longer lead it. Ending an ended enrollment is 409
-        `enrollment-not-active`. An invalid body is answered 400 whoever sends it, before the permission is checked.
-        Otherwise checked in this order: the permission (403), the parameters (400), the enrollment (404), the
-        relation (403 `forbidden`), the conflicts (409) in the order the response lists them, then the end date
-        against the start date and the current date (400).
+        `enrollment-not-active`. Checked in this order: the permission (403), the parameters and the body (400), the
+        enrollment (404), the relation (403 `forbidden`), the conflicts (409) in the order the response lists them,
+        then the end date against the start date and the current date (400).
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
       requestBody:
@@ -1654,7 +1703,9 @@ paths:
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
         track at the time of the request. Whatever the student's status or roles, the enrollment becomes `ACTIVE`
         without an end date or an outcome, in its cohort, with those of its mentors who are still mentors of the
-        track; the others are removed from it, each recorded as a removal. Returning an active enrollment changes
+        track; the others are removed from it, each recorded as a removal. When its cohort has finished (it has ended
+        enrollments and no active one), the cohort's mentors who are no longer mentors of the track are removed from
+        the cohort, each recorded as a removal. Returning an active enrollment changes
         nothing and responds 200. The operation has no request body. Checked in this order: the permission (403), the
         parameters (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order
         the response lists them.
@@ -1922,8 +1973,8 @@ components:
         - `urn:mentorhub:problem:mentor-leads-enrollments`: the user is a mentor of an active enrollment on the track;
           removed from those enrollments first, they can be removed from the track;
         - `urn:mentorhub:problem:mentor-leads-cohorts`: the user is a mentor of no active enrollment on the track but
-          of a cohort of it, with enrollments or without; removed from those cohorts first, they can be removed from
-          the track.
+          of a cohort of it that has not finished, with an active enrollment or with no enrollment at all; removed
+          from those cohorts first, or once each of them has finished, they can be removed from the track.
       content:
         application/problem+json:
           schema:
@@ -1964,6 +2015,16 @@ components:
         - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
         - `urn:mentorhub:problem:cohort-not-empty`: an enrollment, active or ended, is in the cohort; a cohort whose
           enrollments are all active can be deleted once they are taken out, a cohort with an ended enrollment never.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    CohortEndConflict:
+      description: |
+        The cohort was not ended; nothing was changed. Problem type is one of, checked in this order:
+        - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
+        - `urn:mentorhub:problem:cohort-not-active`: the cohort has no active enrollment, empty or with only ended
+          ones.
       content:
         application/problem+json:
           schema:
@@ -2142,7 +2203,8 @@ components:
         `urn:mentorhub:problem:mentor-not-eligible`, `urn:mentorhub:problem:mentor-leads-enrollments`,
         `urn:mentorhub:problem:mentor-leads-cohorts`,
         `urn:mentorhub:problem:enrollment-not-eligible`, `urn:mentorhub:problem:cohort-not-empty`,
-        `urn:mentorhub:problem:cohort-not-eligible`, `urn:mentorhub:problem:enrollment-not-active`.
+        `urn:mentorhub:problem:cohort-not-eligible`, `urn:mentorhub:problem:enrollment-not-active`,
+        `urn:mentorhub:problem:cohort-not-active`.
         Other errors use `about:blank`.
         Other RFC 9457 members (such as `instance`) may be present.
       additionalProperties: true
@@ -2381,7 +2443,8 @@ components:
         - `USER_COHORT_MENTOR_ASSIGNED`: details `cohort`, `track`; the user was assigned as a mentor of the cohort of
           the track;
         - `USER_COHORT_MENTOR_REMOVED`: details `cohort`, `track`; the user was removed as a mentor of the cohort of
-          the track, or the cohort was deleted.
+          the track, the cohort was deleted, or the finished cohort got an active enrollment when the user was no
+          longer a mentor of the track.
       enum:
         - USER_DISABLED
         - USER_ENABLED
@@ -2925,8 +2988,9 @@ components:
         - `TRACK_ENROLLMENT_COHORT_CHANGED`: details `user`, `cohortChange`; the enrollment of the student `user` on
           the track was put into a cohort, moved to another or taken out;
         - `TRACK_COHORT_MENTOR_ASSIGNED`: details `cohort`, `mentor`; the mentor was assigned to the cohort;
-        - `TRACK_COHORT_MENTOR_REMOVED`: details `cohort`, `mentor`; the mentor was removed from the cohort, or the
-          cohort was deleted.
+        - `TRACK_COHORT_MENTOR_REMOVED`: details `cohort`, `mentor`; the mentor was removed from the cohort, the
+          cohort was deleted, or the finished cohort got an active enrollment when the mentor was no longer a mentor
+          of the track.
       enum:
         - TRACK_CREATED
         - TRACK_UPDATED
@@ -3324,7 +3388,9 @@ components:
           type: integer
           format: int32
           minimum: 0
-          description: The number of cohorts of the track the user is a mentor of, with enrollments or without.
+          description: |
+            The number of cohorts of the track the user is a mentor of that have not finished: with an active
+            enrollment, or with no enrollment at all. A cohort with ended enrollments and no active one is finished.
     MentorAssignmentCandidatePage:
       type: object
       additionalProperties: false
