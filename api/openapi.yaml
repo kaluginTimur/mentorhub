@@ -1554,7 +1554,8 @@ paths:
         track at the time of the request; `USERS_READ` is not needed. The active users with the `MENTOR` role who are
         mentors of the enrollment's track and not mentors of the enrollment, a mentor of its cohort included, each with
         what they lead on the track, sorted by name (case-insensitive), then by email, then by id. An ended enrollment
-        has no candidates to offer: 409 `enrollment-not-active`. Checked in this order: the permission (403), the
+        has no candidates to offer: 409 `enrollment-not-active`. Nor has an active one whose student is disabled or
+        does not have the `STUDENT` role: 409 `student-not-eligible`. Checked in this order: the permission (403), the
         request (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order the
         response lists them.
       parameters:
@@ -1584,7 +1585,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          $ref: '#/components/responses/EnrollmentNotActive'
+          $ref: '#/components/responses/EnrollmentMentorCandidatesConflict'
   /api/v1/enrollments/{id}/mentors/{userId}:
     put:
       tags: [Enrollments]
@@ -1593,15 +1594,16 @@ paths:
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
         track at the time of the request. Only an active user with the `MENTOR` role who is a mentor of the
-        enrollment's track can be assigned, the student of the enrollment and the caller included, whatever the
-        student's status or roles; a disabled user, a user without the role, a user who is not a mentor of the track
-        and an id no user has are refused alike with 409 `mentor-not-eligible`. Assigning a mentor of
-        the enrollment again changes nothing and responds 200, even when they are no longer eligible (disabled or
-        without the role). A mentor of the enrollment's cohort is assigned directly, as any other user. The mentors of
-        an ended enrollment are not changed: every assignment, even one that would change nothing, is 409
-        `enrollment-not-active`. The operation has no request body. Checked in this order: the permission (403), the
-        parameters (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order
-        the response lists them.
+        enrollment's track can be assigned, the student of the enrollment and the caller included; a disabled user, a
+        user without the role, a user who is not a mentor of the track and an id no user has are refused alike with 409
+        `mentor-not-eligible`. A mentor is assigned only while the student of the enrollment is active and has the
+        `STUDENT` role, otherwise 409 `student-not-eligible`. Assigning a mentor of the enrollment again changes
+        nothing and responds 200, even when they or the student are no longer eligible (disabled or without the role).
+        A mentor of the enrollment's cohort is assigned directly, as any other user. The mentors of an ended enrollment
+        are not changed: every assignment, even one that would change nothing, is 409 `enrollment-not-active`. The
+        operation has no request body. Checked in this order: the permission (403), the parameters (400), the
+        enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order the response lists
+        them.
       parameters:
         - $ref: '#/components/parameters/EnrollmentId'
         - $ref: '#/components/parameters/MentorUserId'
@@ -2060,11 +2062,24 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    EnrollmentMentorCandidatesConflict:
+      description: |
+        The enrollment has no candidates to offer. Problem type is one of, checked in this order:
+        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:student-not-eligible`: the student of the enrollment is disabled or does not have the
+          `STUDENT` role.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     EnrollmentMentorConflict:
       description: |
         The user was not assigned; nothing was changed. Problem type is one of, checked in this order:
         - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
         - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:student-not-eligible`: the id is not a mentor of the enrollment, and its student is
+          disabled or does not have the `STUDENT` role;
         - `urn:mentorhub:problem:mentor-not-eligible`: the id is not a mentor of the enrollment and no active user with
           the `MENTOR` role who is a mentor of the enrollment's track has it.
       content:
