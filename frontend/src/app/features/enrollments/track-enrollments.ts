@@ -867,21 +867,25 @@ export class TrackEnrollments {
   protected readonly rowItems = computed(
     () =>
       new Map<string, ActionMenuItem[]>(
-        (this.loaded()?.items ?? []).map((e) => [
-          e.id,
-          e.cohort
-            ? [
-                ASSIGN_ITEM,
-                END_ITEM,
-                {
-                  key: 'take-out',
-                  label: `Take out of ${e.cohort.name}`,
-                  testId: 'enrollment-menu-take-out',
-                  destructive: true,
-                },
-              ]
-            : [ASSIGN_ITEM, END_ITEM],
-        ]),
+        (this.loaded()?.items ?? []).map((e) => {
+          // A mentor is not assigned to a student who is disabled or without the student role (ENR-7).
+          const assign = e.student.disabled || !e.student.studentRole ? [] : [ASSIGN_ITEM];
+          return [
+            e.id,
+            e.cohort
+              ? [
+                  ...assign,
+                  END_ITEM,
+                  {
+                    key: 'take-out',
+                    label: `Take out of ${e.cohort.name}`,
+                    testId: 'enrollment-menu-take-out',
+                    destructive: true,
+                  },
+                ]
+              : [...assign, END_ITEM],
+          ] as const;
+        }),
       ),
   );
 
@@ -1349,6 +1353,16 @@ export class TrackEnrollments {
       );
       this.enrollments.reload();
       this.refused.emit();
+    } else if (result === PROBLEM.studentNotEligible) {
+      this.say(
+        'No mentor was assigned: the student is disabled or no longer has the student role. The enrollments are shown as they are now.',
+        { politeness: 'assertive' },
+      );
+      this.enrollments.reload();
+      this.refused.emit();
+    } else if (result) {
+      // The texts and the reload are those of the other actions.
+      this.explainProblem({ status: 409, type: result });
     }
   }
 
@@ -1519,7 +1533,13 @@ export class TrackEnrollments {
 
   /** Explains a 409 and shows the cohorts and the enrollments as they are now; false for any other error. */
   private explainRefusal(error: unknown, cohort?: { id: string; name: string }): boolean {
-    const problem = problemOf(error);
+    return this.explainProblem(problemOf(error), cohort);
+  }
+
+  private explainProblem(
+    problem: { status: number; type: string | null } | null,
+    cohort?: { id: string; name: string },
+  ): boolean {
     const type = problem?.type;
     if (type === PROBLEM.trackArchived) {
       this.say(

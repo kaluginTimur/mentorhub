@@ -833,10 +833,10 @@ describe('a refused mentor assignment', () => {
     document.querySelector('.cdk-overlay-container')?.replaceChildren();
   });
 
-  it('ENR-7.1 explains mentor-not-eligible on assigning and shows the track and its enrollments as they are now', async () => {
+  async function assignRefusedWith(type_: string) {
     let loads = 0;
     api.handle(getTrack, () => (loads++ === 0 ? track() : track({ name: 'Quality Engineering' })));
-    api.reject(assignEnrollmentMentor, problem(409, 'urn:mentorhub:problem:mentor-not-eligible'));
+    api.reject(assignEnrollmentMentor, problem(409, `urn:mentorhub:problem:${type_}`));
     const harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(`/tracks/${TRACK_ID}`);
     await harness.fixture.whenStable();
@@ -868,10 +868,25 @@ describe('a refused mentor assignment', () => {
     await settle();
 
     expect(api.callsFor(assignEnrollmentMentor)).toHaveLength(1);
-    await vi.waitFor(() => expect(snack()).toMatch(/\S/));
-    await vi.waitFor(() => expect(element.textContent).toContain('Quality Engineering'));
-    await vi.waitFor(() =>
-      expect(api.callsFor(listTrackEnrollments).length).toBeGreaterThan(enrollmentLoads),
-    );
-  });
+    return { element, enrollmentLoads };
+  }
+
+  it.each<[string, RegExp]>([
+    ['mentor-not-eligible', /\S/],
+    ['track-archived', /archived/i],
+    ['enrollment-not-active', /ended/i],
+    // The enrolling text of the page also speaks of the student role; only this one says "disabled".
+    ['student-not-eligible', /disabled/i],
+  ])(
+    'ENR-7.1 explains %s on assigning and shows the track and its enrollments as they are now',
+    async (type_, wording) => {
+      const { element, enrollmentLoads } = await assignRefusedWith(type_);
+
+      await vi.waitFor(() => expect(snack()).toMatch(wording));
+      await vi.waitFor(() => expect(element.textContent).toContain('Quality Engineering'));
+      await vi.waitFor(() =>
+        expect(api.callsFor(listTrackEnrollments).length).toBeGreaterThan(enrollmentLoads),
+      );
+    },
+  );
 });

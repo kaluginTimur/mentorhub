@@ -37,6 +37,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 class EnrollmentMentorsEndpointTests {
 
     static final URI MENTOR_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:mentor-not-eligible");
+    static final URI STUDENT_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:student-not-eligible");
     static final LocalDate START = LocalDate.of(2026, 9, 1);
 
     @Autowired
@@ -329,6 +330,77 @@ class EnrollmentMentorsEndpointTests {
 
         assertThat(mentorIds(track)).containsExactlyInAnyOrder(active.toString(), demoted.toString());
         assertThat(users.count("audit_log")).isZero();
+    }
+
+    @Test
+    @DisplayName("ENR-9.7 A mentor is not assigned to a student who is disabled or without the student role")
+    void aMentorIsNotAssignedToAStudentWhoIsDisabledOrWithoutTheStudentRole() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(track, mentor);
+        UUID disabled = person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+        UUID withoutRole = person("rex@x.test", "Rex", "Roleless", UserStatus.ACTIVE, Role.COORDINATOR);
+        UUID first = enrollments.enroll(disabled, track, admin, START);
+        UUID second = enrollments.enroll(withoutRole, track, admin, START);
+
+        for (UUID enrollment : List.of(first, second)) {
+            assertProblem(
+                    send(HttpMethod.GET, candidatesPath(enrollment), "", "admin"),
+                    HttpStatus.CONFLICT,
+                    STUDENT_NOT_ELIGIBLE);
+            assertProblem(
+                    send(HttpMethod.PUT, mentorPath(enrollment, mentor), "", "admin"),
+                    HttpStatus.CONFLICT,
+                    STUDENT_NOT_ELIGIBLE);
+        }
+
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
+        assertThat(list).hasStatusOk();
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[*].mentors")
+                .asArray()
+                .allSatisfy(mentors -> assertThat((List<?>) mentors).isEmpty());
+        assertThat(users.count("audit_log")).isZero();
+    }
+
+    @Test
+    @DisplayName("ENR-9.8 The mentors already assigned to such a student stay and may be removed")
+    void theMentorsAlreadyAssignedToSuchAStudentStayAndMayBeRemoved() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID disabled = person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+        UUID withoutRole = person("rex@x.test", "Rex", "Roleless", UserStatus.ACTIVE, Role.COORDINATOR);
+        UUID keptA = person("alice@x.test", "Alice", "Kept", UserStatus.ACTIVE, Role.MENTOR);
+        UUID goneA = person("boris@x.test", "Boris", "Gone", UserStatus.ACTIVE, Role.MENTOR);
+        UUID keptB = person("clara@x.test", "Clara", "Kept", UserStatus.ACTIVE, Role.MENTOR);
+        UUID goneB = person("dmitri@x.test", "Dmitri", "Gone", UserStatus.ACTIVE, Role.MENTOR);
+        for (UUID mentor : List.of(keptA, goneA, keptB, goneB)) {
+            tracks.addMentor(track, mentor);
+        }
+        UUID first = enrollments.enroll(disabled, track, admin, START);
+        UUID second = enrollments.enroll(withoutRole, track, admin, START);
+        enrollments.addMentor(first, keptA, admin);
+        enrollments.addMentor(first, goneA, admin);
+        enrollments.addMentor(second, keptB, admin);
+        enrollments.addMentor(second, goneB, admin);
+
+        assertThat(send(HttpMethod.PUT, mentorPath(first, keptA), "", "admin")).hasStatusOk();
+        assertThat(send(HttpMethod.DELETE, mentorPath(first, goneA), "", "admin"))
+                .hasStatusOk();
+        assertThat(send(HttpMethod.PUT, mentorPath(second, keptB), "", "admin")).hasStatusOk();
+        assertThat(send(HttpMethod.DELETE, mentorPath(second, goneB), "", "admin"))
+                .hasStatusOk();
+
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
+        assertThat(list).hasStatusOk();
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[*].mentors[*].id")
+                .asArray()
+                .containsExactlyInAnyOrder(keptA.toString(), keptB.toString());
+        MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "admin");
+        assertThat(entries(history, "TRACK_ENROLLMENT_MENTOR_ASSIGNED")).isEmpty();
+        assertThat(entries(history, "TRACK_ENROLLMENT_MENTOR_REMOVED")).hasSize(2);
     }
 
     @Test

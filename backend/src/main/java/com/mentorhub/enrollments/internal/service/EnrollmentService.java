@@ -219,8 +219,9 @@ public class EnrollmentService {
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
-     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, in this order
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED},
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE} or {@link EnrollmentProblems#STUDENT_NOT_ELIGIBLE}, in this
+     *     order
      */
     @Transactional(readOnly = true)
     public EnrollmentPage<MentorCandidateItem> mentorCandidates(
@@ -229,6 +230,7 @@ public class EnrollmentService {
         StoredEnrollment enrollment = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
         EnrollmentRules.checkRelation(tracks, currentUser.currentUser(), enrollment.trackId());
         checkActive(trackOf(enrollment), enrollment);
+        checkStudentEligible(enrollment);
         DirectoryPage candidates = users.findActiveUsersWithRoleAmong(
                 tracks.mentorIds(enrollment.trackId()),
                 Role.MENTOR,
@@ -241,14 +243,16 @@ public class EnrollmentService {
 
     /**
      * Assigns a mentor of the enrollment's track as a mentor of the enrollment, recorded in the track's, the student's
-     * and the mentor's history. A mentor of the enrollment is not checked again and changes nothing; parallel assignments are decided by the
-     * primary key, and only the one that inserts records (ENR-9.4).
+     * and the mentor's history. Assigning a mentor of the enrollment again changes nothing, and neither they nor the
+     * student are checked for it (ENR-9.8); parallel assignments are decided by the primary key, and only the one that
+     * inserts records (ENR-9.4).
      *
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
      * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}, then
-     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then {@link EnrollmentProblems#STUDENT_NOT_ELIGIBLE}, then
+     *     {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}
      */
     @Transactional
     public TrackEnrollmentItem assignMentor(UUID enrollmentId, UUID userId) {
@@ -257,6 +261,7 @@ public class EnrollmentService {
         EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
         checkActive(trackOf(enrollment), enrollment);
         if (!enrollments.isMentor(enrollmentId, userId)) {
+            checkStudentEligible(enrollment);
             if (!users.isActiveWithRole(userId, Role.MENTOR) || !tracks.isMentor(enrollment.trackId(), userId)) {
                 throw new ConflictException(
                         EnrollmentProblems.MENTOR_NOT_ELIGIBLE,
@@ -557,6 +562,14 @@ public class EnrollmentService {
         }
         if (enrollment.status() != EnrollmentStatus.ACTIVE) {
             throw new ConflictException(EnrollmentProblems.ENROLLMENT_NOT_ACTIVE, "The enrollment has ended.");
+        }
+    }
+
+    private void checkStudentEligible(StoredEnrollment enrollment) {
+        if (!users.isActiveWithRole(enrollment.studentId(), Role.STUDENT)) {
+            throw new ConflictException(
+                    EnrollmentProblems.STUDENT_NOT_ELIGIBLE,
+                    "The student is disabled or no longer has the student role.");
         }
     }
 
