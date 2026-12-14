@@ -60,7 +60,7 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 
 ## Agents
 
-<!-- Agents can be continued only within the session that started them; a new session starts fresh ones from this plan. Context is the size from the agent's last completion notification. Model is the `model` parameter of the call, or else the `model:` line of the agent's definition. -->
+<!-- Agents can be continued only within the session that started them; a new session starts fresh ones from this plan. Model is the `model` parameter of the call, or else the `model:` line of the agent's definition. -->
 
-| Agent | Model | Id | Phase | Context |
-|---|---|---|---|---|
+| Agent | Model | Id | Phase |
+|---|---|---|---|
