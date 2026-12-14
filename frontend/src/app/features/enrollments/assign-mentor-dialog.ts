@@ -39,8 +39,19 @@ export interface AssignMentorDialogData {
   studentName: string;
 }
 
-/** What the dialog closes with: assigned, or refused by the server (the opener explains it); dismissed gives undefined. */
-export type AssignMentorResult = true | 'refused';
+/**
+ * What the dialog closes with: assigned, or refused by the server (the opener explains it): 'refused' for
+ * the mentor or a vanished enrollment, otherwise the problem type that tells the reason; dismissed gives undefined.
+ */
+export type AssignMentorResult =
+  true | 'refused' | 'student-not-eligible' | 'track-archived' | 'enrollment-not-active';
+
+/** The refusals of a 409 that close the dialog with their reason. */
+const REFUSAL_BY_TYPE = new Map<string, AssignMentorResult>([
+  [PROBLEM.studentNotEligible, 'student-not-eligible'],
+  [PROBLEM.trackArchived, 'track-archived'],
+  [PROBLEM.enrollmentNotActive, 'enrollment-not-active'],
+]);
 
 /** The dialog that assigns a mentor to an enrollment (ENR-7). */
 @Component({
@@ -215,9 +226,12 @@ export class AssignMentorDialog {
           size: PAGE_SIZE,
         });
       } catch (error) {
-        if (problemOf(error)?.status === 404) {
+        const problem = problemOf(error);
+        if (problem?.status === 404) {
           // The enrollment is gone: the opener shows the list as it is now.
           this.ref.close('refused');
+        } else if (problem?.type && REFUSAL_BY_TYPE.has(problem.type)) {
+          this.ref.close(REFUSAL_BY_TYPE.get(problem.type));
         }
         throw error;
       }
@@ -286,6 +300,8 @@ export class AssignMentorDialog {
       const problem = problemOf(error);
       if (problem?.type === PROBLEM.mentorNotEligible || problem?.status === 404) {
         this.ref.close('refused');
+      } else if (problem?.type && REFUSAL_BY_TYPE.has(problem.type)) {
+        this.ref.close(REFUSAL_BY_TYPE.get(problem.type));
       } else if (problem?.status !== 403) {
         this.saveFailed.set(true);
       }

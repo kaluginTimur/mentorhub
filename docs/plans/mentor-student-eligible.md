@@ -74,7 +74,7 @@ Everything exists already; no new inputs and no new `data-testid`.
 | T1 Contract, and the check of the sample center's dates | ENR-9.7, ENR-9.8 | `backend-dev` | done |
 | T2 Red tests | ENR-9.7, ENR-9.8, ENR-7.1 (`student-not-eligible`, `track-archived` and `enrollment-not-active` on assigning) | `test-engineer` | done |
 | T3 Backend: the refusal of the assignment and of the candidates | ENR-9.7, ENR-9.8 | `backend-dev` | done |
-| T4 Frontend: the menu item, the dialog and the message; ordinary tests for the absent item and for the refused candidates | ENR-7, ENR-7.1 | `frontend-dev` | in progress |
+| T4 Frontend: the menu item, the dialog and the message; ordinary tests for the absent item and for the refused candidates | ENR-7, ENR-7.1 | `frontend-dev` | done |
 
 ENR-9.8 describes mostly what the code does today, so its test passes at once: `test-engineer` shows that it fails when the rule is broken.
 
@@ -112,17 +112,19 @@ Commit: 397032a
 - 2026-12-14: The refusals `track-archived` and `enrollment-not-active` in the dialog that assigns a mentor, a bug against ENR-7.1, are fixed here and not in an issue of their own: "исправляем баг в этом изменении".
 - 2026-12-14: The plan and the diff of the contract approved: "утверждаю план и дифф контракта".
 - 2026-12-14: The backend accepted as it is, with the `detail` the agent chose and without a test of the order of the refusals: "принимаю, коммить".
+- 2026-12-15: The frontend goes in without the owner's own look at the screen, with the texts as they are: "правка маленькая, экран всё равно в планах полностью переделать, поэтому смотреть сам не буду. коммить".
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: nothing from the owner; T4 is with `frontend-dev`.
+- Waiting for: nothing from the owner; the review is next.
 - To read: this plan.
 - Documents changed: none since 397032a, which holds the approved `api/openapi.yaml` and `docs/requirements/enrollments.md`.
-- State: T1 to T3 done and committed; the backend verification passed (1019 tests). The three rows of ENR-7.1 in the frontend are red until T4.
+- State: T1 to T4 done and committed on the branch. Passed by the developers' reports: backend 1019 tests, frontend 655 tests. The screen run found nothing against the requirements; the owner did not look at the screen. `track-archived` from the dialog is covered by its test only.
+- Interaction run `.bombadil/runs/2026-12-14T19-00-32/report.md`: five kinds of violation, none reproduced by hand, each already in the reports of runs before this change. For the reviewer: `focusKeptWhenOverlayCloses` could not be tied to an overlay, so check where the focus goes when `assign-mentor-dialog.ts` closes itself on a refusal.
 - Open questions: none.
-- Next: the report of T4, then `node scripts/stack.mjs status`, the screen run and the interaction run of `manual-tester`, then the stop for the owner (`/feature mentor-student-eligible`).
+- Next: the review loop, `reviewer` with the base ref `origin/main` and this plan, then `verifier` with scope `all` (`/feature mentor-student-eligible`).
 
 ## Agents
 
@@ -133,3 +135,6 @@ Commit: 397032a
 | reviewer | as defined | a1c043f9d6c29f312 | requirements review | not recorded |
 | backend-dev | as defined | a57007a0525a35622 | T1, T3 | not recorded |
 | test-engineer | as defined | a598afd22abedf13b | T2 | not recorded |
+| frontend-dev | as defined | a31d3631f954f9329 | T4 | not recorded |
+| manual-tester | as defined | ab895854cd22e883d | screen run | not recorded |
+| manual-tester | as defined | a8e105981d66ad0cc | interaction run | not recorded |
