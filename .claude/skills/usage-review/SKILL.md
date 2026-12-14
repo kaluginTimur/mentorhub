@@ -15,6 +15,8 @@ Analyse the usage of the changes in `$ARGUMENTS`, or of every change with a reco
 - The plan's last version in git (`git log -p -- docs/plans/<change>.md`, since the plan is deleted before the pull request): decisions, handovers, agents and review rounds. This is the quality evidence. For the old features it is `docs/features/<feature>.progress.md` in the history.
 - The rules and their reasons: the **Cost and context** section of `.claude/README.md`.
 
+Every figure in the report, and every range or trend, is quoted from the output of `node .claude/scripts/usage-summary.mjs` over the changes compared (it prints each change, each agent type and the ranges with the change at each end); a figure no script prints is computed by a script from the records, never recalled. A pattern is checked against every change compared, not the ones looked at most.
+
 If a feature has no record for one of its phases, say so; never estimate the missing part.
 
 ## 1. Did each technique take effect
@@ -27,7 +29,7 @@ For every feature after the baseline, check and report yes, no or no data:
 | No cache rebuilds after review pauses | their `rebuilds` is 0, or each rebuild matches a pause the plan explains |
 | Fresh `backend-dev` above about 150k | no `backend-dev` record's `lastContext` is far above it; the plan's Agents table shows the new agents |
 | Continuing from a handover | a stop for the user followed by a long pause shows a new session, not a rebuild of the coordinator; the new session's first calls have a small context |
-| `test-engineer` model | Sonnet at `medium` as a trial since tracks (Opus at `high` there: 2.10M, 19% of the Opus total; Opus at `medium` in observer-role-removed: 0.22M, 14%): its share of the total, tests that check nothing, red tests that fail on compilation and wrong tests reported by developers, compared with both. Model and effort changed together |
+| `test-engineer` model | Sonnet at `medium`, a rule since cohort-end, after a trial from enrollment-mentors on: the review findings that are missing or weak tests (cohort-end: 3 of 5), tests that check nothing, red tests that fail on compilation and wrong tests reported by developers. Several features in a row where the review finds test gaps are a reason to reopen the model |
 | Cheap re-reviews | re-review `reviewer` records run on Sonnet and are much smaller than full reviews |
 | One fix round per review | the plan shows one fix round after each review |
 | Coordinator context reminder | the coordinator's sessions (`main` records) have average and last context below about 200k. Since workflow-tooling the session itself says at a stop above it whether `/clear` is safe; a session far above it is a finding to ask the user about: whether the session said so, and why they went on |
@@ -47,7 +49,7 @@ Per feature, in one table with the baseline as the first row:
 - per agent type: calls, average context per call, rebuild share (rebuild tokens at their write price over the weighted total). A record with `spawnedBy` is a nested agent (such as `api-lookup` started by `backend-dev`): count its cost toward the `spawnedBy` agent type and name it next to that type's figures;
 - the share of each agent type in the Opus total.
 
-Average context per call and rebuild share barely depend on feature size; compare totals only through the per-line and per-scenario figures. Effort changes thinking and output, and through thinking kept in an agent's context also calls and context size, so it confounds every metric: compare features at the same effort, or name the difference next to each figure it may explain and never attribute that part to a workflow technique. Records made before effort was recorded were backfilled from the transcripts: identity-foundation ran Opus agents at `high` and Sonnet agents at `medium`, user-administration everything at `medium`. One feature is an observation, not a trend: call something a trend only when at least two features after the baseline agree, and give the spread.
+Average context per call and rebuild share barely depend on feature size; compare totals only through the per-line and per-scenario figures. For a feature below about 2k inserted lines, give the Opus per line also without its spec phase, the part least tied to size, and name the size and the coordinator's effort next to the figure. Effort changes thinking and output, and through thinking kept in an agent's context also calls and context size, so it confounds every metric: compare features at the same effort, or name the difference next to each figure it may explain and never attribute that part to a workflow technique. Records made before effort was recorded were backfilled from the transcripts: identity-foundation ran Opus agents at `high` and Sonnet agents at `medium`, user-administration everything at `medium`. One feature is an observation, not a trend: call something a trend only when at least two features after the baseline agree, and give the spread.
 
 ## 3. Quality signals
 

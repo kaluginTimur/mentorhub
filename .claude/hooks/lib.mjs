@@ -103,11 +103,14 @@ export function mockupOptionsOk(segment, outputs = MOCKUP_OUTPUT) {
 }
 
 // A tool call that looks into a dependency's artifacts: the work api-lookup exists for. Shared by the
-// dependency-reads hook and the `inspections` count of agent-usage.mjs. Running a tool from node_modules/.bin is not one.
+// dependency-reads hook and the `inspections` count of agent-usage.mjs. Running a tool from node_modules/.bin is not one,
+// nor is loading a library into a page to run it (cohort-end: manual-tester injected axe-core with addScriptTag, five
+// calls counted as inspections).
 const DEPENDENCY_INSPECTION = /\bjavap\b|\bunzip -l\b|\bjar tf\b|dependency:build-classpath|\.m2\/repository|node_modules\/(?!\.bin\/)/;
+const SCRIPT_INJECTION = /addScriptTag\(\s*\{\s*path:\s*(['"`])[^'"`]*\1/g;
 
 export function inspectsDependency(input) {
   return [input?.command, input?.file_path, input?.path, input?.pattern].some(
-    (v) => typeof v === 'string' && DEPENDENCY_INSPECTION.test(v),
+    (v) => typeof v === 'string' && DEPENDENCY_INSPECTION.test(v.replace(SCRIPT_INJECTION, '')),
   );
 }
