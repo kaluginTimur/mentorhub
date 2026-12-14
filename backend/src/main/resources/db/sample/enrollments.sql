@@ -433,8 +433,10 @@ from resolved c
 -- students both directly and through the cohort. Intake B has two: Sarah Lopez, who also leads five of its students
 -- directly, and Alma Admin-Mentor, who leads most of her students only through Intake A and Intake B, Ethan Reed among
 -- them, and Penelope Ross and Rafael Santos both ways; Daniel Kim was assigned to it and removed a week later. Intake
--- C and the cohort of Frontend Development have none. Daniel Kim and Victor Novak are mentors of no cohort, so the
--- students they lead stay two and none.
+-- C and the cohort of Frontend Development have none. The Evening Intake, finished (COH-11), has two: Mark Mentor, and
+-- Milo Mentor-Coordinator, who was removed from Software Engineering after it finished (tracks.sql, ENR-13.11) and is
+-- listed with it without the track; Intake A, with Lily Barnes ended and the others active, is the cohort to end.
+-- Daniel Kim and Victor Novak are mentors of no cohort, so the students they lead stay two and none.
 with assignment (n, cohort, mentor, assigned_by, assigned_ago, removed_by, removed_ago) as (
     values (1, 1, 'admin.mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '97 days', null,
             null::interval),
@@ -448,7 +450,10 @@ with assignment (n, cohort, mentor, assigned_by, assigned_ago, removed_by, remov
             null, null),
            (8, 1, 'paul.becker@mentorhub.local', 'coordinator@mentorhub.local', interval '133 days', null, null),
            (9, 3, 'daniel.kim@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '28 days',
-            'coordinator@mentorhub.local', interval '21 days')),
+            'coordinator@mentorhub.local', interval '21 days'),
+           (10, 6, 'mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '134 days', null, null),
+           (11, 6, 'mentor.coordinator@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '137 days', null,
+            null)),
      resolved as (
          select a.n,
                 c.id                    as cohort_id,

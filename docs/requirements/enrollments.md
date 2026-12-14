@@ -60,7 +60,7 @@ The system SHALL require `ENROLLMENTS_READ` to read the enrollments of a track. 
 
 ### ENR-2 Enrolling a student
 
-The system SHALL let a caller who may (ENR-1) enroll on an active track an active user who holds the student role and has no active enrollment, from a start date the caller gives: any date, past or future, and in a cohort of the track when the caller gives one; a cohort that is not of the track, or an id no cohort has, is 409 `cohort-not-eligible`. The enrollment is `ACTIVE` from the moment it is recorded, whatever its start date, and keeps the student, the track, the start date, the cohort, who enrolled and when. A student has at most one active enrollment at a time, on any track. A user who coordinates the track, the caller included, is enrolled like anyone else. The entries of an enrollment into a cohort name the cohort (ENR-6). When the student is later disabled or loses the student role, the enrollment stays. A student whose enrollments have all ended (ENR-16) is enrolled like anyone else. Parallel requests never end in a server error.
+The system SHALL let a caller who may (ENR-1) enroll on an active track an active user who holds the student role and has no active enrollment, from a start date the caller gives: any date, past or future, and in a cohort of the track when the caller gives one; a cohort that is not of the track, or an id no cohort has, is 409 `cohort-not-eligible`. The enrollment is `ACTIVE` from the moment it is recorded, whatever its start date, and keeps the student, the track, the start date, the cohort, who enrolled and when. A student has at most one active enrollment at a time, on any track. A user who coordinates the track, the caller included, is enrolled like anyone else. The entries of an enrollment into a cohort name the cohort (ENR-6), and enrolling into a finished cohort removes from it its mentors who are no longer mentors of the track (COH-9). When the student is later disabled or loses the student role, the enrollment stays. A student whose enrollments have all ended (ENR-16) is enrolled like anyone else. Parallel requests never end in a server error.
 
 #### ENR-2.1 A coordinator enrolls a student on their track
 
@@ -293,7 +293,7 @@ The system SHALL let a caller who may (ENR-1) assign as a mentor of an active en
 
 ### ENR-10 The candidates for mentors
 
-The system SHALL let a caller who may assign the mentors of an enrollment (ENR-1) list the candidates for them without `USERS_READ`: the active users with the mentor role who are mentors of the enrollment's track and not its mentors, a mentor of its cohort included, each with their name and email, the number of active enrollments on the track they lead (ENR-15) and the number of cohorts of the track they are a mentor of, ordered by name, a page at a time (PLT-3), and narrowed by a search for a part of the name or the email.
+The system SHALL let a caller who may assign the mentors of an enrollment (ENR-1) list the candidates for them without `USERS_READ`: the active users with the mentor role who are mentors of the enrollment's track and not its mentors, a mentor of its cohort included, each with their name and email, the number of active enrollments on the track they lead (ENR-15) and the number of cohorts of the track they are a mentor of that have not finished (COH-11), ordered by name, a page at a time (PLT-3), and narrowed by a search for a part of the name or the email.
 
 #### ENR-10.1 The candidates are the eligible mentors of the track not yet assigned
 
@@ -303,7 +303,7 @@ The system SHALL let a caller who may assign the mentors of an enrollment (ENR-1
 
 #### ENR-10.2 The candidates have the students and the cohorts they lead on the track
 
-- GIVEN an enrollment on an active track; a candidate for its mentors who is a mentor of a cohort of the track with one enrollment, a mentor of another enrollment of the track in no cohort, and a mentor of an enrollment and of a cohort on another track; and a candidate who leads nothing
+- GIVEN an enrollment on an active track; a candidate for its mentors who is a mentor of a cohort of the track with one enrollment and of a finished cohort of the track, a mentor of another enrollment of the track in no cohort, and a mentor of an enrollment and of a cohort on another track; and a candidate who leads nothing
 - WHEN an administrator lists the candidates for the mentors of the enrollment
 - THEN the first candidate has 2 students and 1 cohort, and the second 0 and 0
 
@@ -344,7 +344,7 @@ The client SHALL offer the My students link only to a user with `ENROLLMENTS_REA
 
 ### ENR-13 Mentors of a track
 
-The system SHALL let a caller who may (ENR-1) name as a mentor of an active track an active user who holds the mentor role, and remove any mentor of it unless they are a mentor of an active enrollment on the track (ENR-9), which is 409 `mentor-leads-enrollments`, or else a mentor of a cohort of the track, with enrollments or without, which is 409 `mentor-leads-cohorts`. A mentor whose enrollments on the track have all ended may be removed from it, and stays recorded as the mentor of those enrollments (ENR-17). A track may have any number of mentors, and a user may be a mentor of any number of tracks, a coordinator or a student of the track included. When a mentor is later disabled or loses the mentor role, they stay a mentor of the track, marked (TRK-4), and are not assigned to its enrollments (ENR-9) or its cohorts (COH-9). Naming a mentor already named, even one no longer eligible, or removing a user who is not a mentor of the track or an id no user has, changes and records nothing. On an archived track, every naming and removal, even one that would change nothing, and listing the candidates SHALL be 409 `track-archived` (TRK-5). The mentors of a track and the mentors of its enrollments and of its cohorts (COH-9) change one after another, so a mentor of an active enrollment or of a cohort is always a mentor of its track. Parallel requests never end in a server error. Each change is audited (ENR-6).
+The system SHALL let a caller who may (ENR-1) name as a mentor of an active track an active user who holds the mentor role, and remove any mentor of it unless they are a mentor of an active enrollment on the track (ENR-9), which is 409 `mentor-leads-enrollments`, or else a mentor of a cohort of the track that has an active enrollment or no enrollment at all, which is 409 `mentor-leads-cohorts`. A mentor whose enrollments and cohorts on the track have all finished (ENR-16, COH-11) may be removed from it, and stays recorded as the mentor of those enrollments and cohorts, who led them (ENR-17), until such a cohort has an active enrollment again (COH-9). A track may have any number of mentors, and a user may be a mentor of any number of tracks, a coordinator or a student of the track included. When a mentor is later disabled or loses the mentor role, they stay a mentor of the track, marked (TRK-4), and are not assigned to its enrollments (ENR-9) or its cohorts (COH-9). Naming a mentor already named, even one no longer eligible, or removing a user who is not a mentor of the track or an id no user has, changes and records nothing. On an archived track, every naming and removal, even one that would change nothing, and listing the candidates SHALL be 409 `track-archived` (TRK-5). The mentors of a track and the mentors of its enrollments and of its cohorts (COH-9) change one after another, so a mentor of an active enrollment, or of a cohort with an active enrollment or with none, is always a mentor of its track. Parallel requests never end in a server error. Each change is audited (ENR-6).
 
 #### ENR-13.1 A coordinator names and removes the mentors of their track
 
@@ -394,12 +394,12 @@ The system SHALL let a caller who may (ENR-1) name as a mentor of an active trac
 - THEN exactly one request succeeds, and the other is 409 `mentor-leads-enrollments` or `mentor-not-eligible`, never 500
 - AND either the user is a mentor of the track and of the enrollment, or of neither
 
-#### ENR-13.8 A mentor of a cohort is not removed from the track
+#### ENR-13.8 A mentor of an empty cohort or of one under way is not removed from the track
 
-- GIVEN an active track with a cohort with no enrollment and a cohort with an enrollment, a mentor of the track who is a mentor of the first cohort and of no enrollment, and another who is a mentor of the second cohort and of its enrollment
+- GIVEN an active track with a cohort with no enrollment, a cohort with an enrollment, and a cohort with an ended and an active enrollment; a mentor of the track who is a mentor of the first cohort and of no enrollment, another who is a mentor of the second cohort and of its enrollment, and a third who is a mentor of the third cohort only
 - WHEN an administrator removes each mentor from the track
-- THEN the first response is 409 `mentor-leads-cohorts` and the second 409 `mentor-leads-enrollments`
-- AND both users are still mentors of the track and of their cohorts, and nothing is recorded
+- THEN the first and the third responses are 409 `mentor-leads-cohorts` and the second 409 `mentor-leads-enrollments`
+- AND all three users are still mentors of the track and of their cohorts, and nothing is recorded
 
 #### ENR-13.9 A removal from the track at the moment of an assignment to a cohort never leaves a cohort with a mentor from outside the track
 
@@ -414,6 +414,13 @@ The system SHALL let a caller who may (ENR-1) name as a mentor of an active trac
 - WHEN an administrator removes the mentor from the track
 - THEN the removal succeeds and is recorded (ENR-6), and the user is no longer a mentor of the track
 - AND the finished student's enrollment still lists the user as its mentor, also when the enrollments of the track are narrowed to the user (ENR-15)
+
+#### ENR-13.11 A mentor of a finished cohort leaves the track and stays recorded as its mentor
+
+- GIVEN an active track with a cohort whose enrollments have all ended (COH-11), and a mentor of the track who is a mentor of that cohort and leads nothing else on the track
+- WHEN an administrator removes the mentor from the track
+- THEN the removal succeeds and is recorded (ENR-6), and the user is no longer a mentor of the track
+- AND the cohorts of the track list the user as a mentor of the cohort, and the enrollments of the track narrowed to the user are the cohort's ended enrollments, led through the cohort (ENR-15)
 
 ### ENR-14 The candidates for the mentors of a track
 
@@ -518,7 +525,7 @@ The system SHALL let a caller who may (ENR-1) end an active enrollment with an e
 
 ### ENR-17 Returning an ended enrollment
 
-The system SHALL let a caller who may (ENR-1) return an ended enrollment on an active track to `ACTIVE`, whatever the student's status or roles: its end date and outcome are cleared, and it keeps its cohort and those of its mentors who are still mentors of the track (ENR-13); the others are removed from it, each removal audited as a removal of a mentor of the enrollment (ENR-6) with the person who returned it as the actor. Returning the enrollment of a student who has another active enrollment is 409 `student-already-enrolled`, and returning one on an archived track 409 `track-archived` (TRK-5). Returning an active enrollment changes and records nothing. A return, an enrollment of the same student (ENR-2), a removal of a mentor from the track (ENR-13) and the archiving of the track (TRK-5) take effect one after another, so a student never has two active enrollments, an active enrollment never has a mentor from outside its track, and an archived track never has an active enrollment; parallel requests never end in a server error. The return is audited (ENR-6).
+The system SHALL let a caller who may (ENR-1) return an ended enrollment on an active track to `ACTIVE`, whatever the student's status or roles: its end date and outcome are cleared, and it keeps its cohort and those of its mentors who are still mentors of the track (ENR-13); the others are removed from it, each removal audited as a removal of a mentor of the enrollment (ENR-6) with the person who returned it as the actor. A finished cohort it returns into loses its mentors who are no longer mentors of the track, as COH-9 says, each removal audited as COH-7 says, with the person who returned it as the actor. Returning the enrollment of a student who has another active enrollment is 409 `student-already-enrolled`, and returning one on an archived track 409 `track-archived` (TRK-5). Returning an active enrollment changes and records nothing. A return, an enrollment of the same student (ENR-2), a removal of a mentor from the track (ENR-13) and the archiving of the track (TRK-5) take effect one after another, so a student never has two active enrollments, an active enrollment never has a mentor from outside its track, a cohort with an active enrollment never has one either, and an archived track never has an active enrollment; parallel requests never end in a server error. The return is audited (ENR-6).
 
 #### ENR-17.1 A coordinator returns an ended enrollment
 
@@ -573,8 +580,8 @@ The system SHALL let a caller who may (ENR-1) return an ended enrollment on an a
 
 - Apart from its cohort (COH-3), its end and its return, an enrollment cannot be changed or cancelled: a mistaken one, a wrong start date included, is ended and stays in the histories. The end date and the outcome of an ended enrollment are changed only by returning it and ending it again.
 - A caller with `ENROLLMENTS_READ`, a coordinator of any track included, sees the end date and the outcome of every ended enrollment, whether the student graduated, was expelled or withdrew, and a caller with `TRACKS_READ` sees them in the track's history (TRK-7).
-- A mentor of a cohort whose enrollments have all ended stays a mentor of the track: they cannot be removed from it while a mentor of the cohort (ENR-13), the cohort is not deleted (COH-4), and removing them from the cohort removes them from those who led its enrollments. A finished cohort is decided with the end of a cohort.
 - The mentors of the cohort of an ended enrollment are the cohort's mentors now: one assigned to the cohort after the end shows as having led the enrollment, and one removed from the cohort since does not.
+- Adding, enrolling or returning one student into a finished cohort removes from it its mentors who are no longer mentors of the track (COH-9), and with them the record that they led its other ended enrollments; the histories keep it.
 - A user enrolled, or assigned or named as a mentor, at the moment an administrator disables them or removes their student or mentor role may keep an enrollment or an assignment that is already marked (ENR-4, TRK-4).
 - A coordinator removed from the track, or losing the role, at the moment they enroll a student, name or remove a mentor of the track, or assign or remove a mentor of an enrollment may still do it; the entry names that coordinator as the actor.
 - Without `USERS_READ`, a caller with `ENROLLMENTS_READ` sees the names and emails of enrolled students, a caller who may enroll on a track those of every candidate, a caller with `TRACKS_READ` the students enrolled on a track and their mentors in its history (TRK-7), a student the names, emails and phones of the coordinators of their track and of their mentors, a caller with `ENROLLMENTS_READ` also the names and emails of the mentors of every enrollment and of every cohort, a caller who may assign or name mentors those of every candidate mentor, and a mentor the names and emails of the students they lead, their tracks and their cohorts.
@@ -583,7 +590,7 @@ The system SHALL let a caller who may (ENR-1) return an ended enrollment on an a
 ## Out of scope
 
 - Changing an enrollment other than its cohort and its end, cancelling it, and moving a student to another track.
-- An end scheduled for a later date, and ending all the enrollments of a cohort at once.
+- An end scheduled for a later date. Ending all the active enrollments of a cohort at once is described by cohorts (COH-11).
 - Assigning a mentor to the enrollment of a student who is disabled or no longer holds the student role.
 - The result of the job interview after the end.
 - A page of one enrollment and a history of its own.

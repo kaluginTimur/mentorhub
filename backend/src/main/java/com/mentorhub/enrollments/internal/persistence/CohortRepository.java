@@ -23,6 +23,13 @@ public class CohortRepository {
 
     private static final String COLUMNS = "c.id, c.track_id, c.name, c.start_date";
 
+    /**
+     * The cohort {@code c} has not finished: it has an active enrollment, or no enrollment at all. A finished cohort has
+     * ended enrollments and no active one (COH-11).
+     */
+    private static final String NOT_FINISHED = "(exists (select 1 from enrollments e where e.cohort_id = c.id"
+            + " and e.status = 'ACTIVE') or not exists (select 1 from enrollments e where e.cohort_id = c.id))";
+
     private final JdbcClient jdbc;
 
     CohortRepository(JdbcClient jdbc) {
@@ -161,22 +168,25 @@ public class CohortRepository {
                 .collect(Collectors.groupingBy(Row::cohortId, Collectors.mapping(Row::mentorId, Collectors.toSet())));
     }
 
-    /** Whether the user is a mentor of a cohort of the track. */
+    /** Whether the user is a mentor of a cohort of the track that has not finished (COH-11). */
     public boolean isMentorOnTrack(UUID trackId, UUID mentorId) {
         return jdbc.sql("""
                         select exists (
                             select 1 from cohort_mentors m
                             join cohorts c on c.id = m.cohort_id
-                            where c.track_id = :trackId and m.mentor_id = :mentorId
+                            where c.track_id = :trackId and m.mentor_id = :mentorId and %s
                         )
-                        """)
+                        """.formatted(NOT_FINISHED))
                 .param("trackId", trackId)
                 .param("mentorId", mentorId)
                 .query(Boolean.class)
                 .single();
     }
 
-    /** The number of cohorts of the track each user is a mentor of; a user who is a mentor of none is left out. */
+    /**
+     * The number of cohorts of the track that have not finished (COH-11) each user is a mentor of; a user who is a
+     * mentor of none is left out.
+     */
     public Map<UUID, Integer> countMentoredCohorts(UUID trackId) {
         record Row(UUID mentorId, int count) {}
         return jdbc
@@ -184,8 +194,8 @@ public class CohortRepository {
                         select m.mentor_id, count(*) as cohorts
                         from cohort_mentors m
                         join cohorts c on c.id = m.cohort_id
-                        where c.track_id = :trackId
-                        group by m.mentor_id""")
+                        where c.track_id = :trackId and %s
+                        group by m.mentor_id""".formatted(NOT_FINISHED))
                 .param("trackId", trackId)
                 .query((rs, rowNum) -> new Row(rs.getObject("mentor_id", UUID.class), rs.getInt("cohorts")))
                 .list()

@@ -67,6 +67,7 @@ public class EnrollmentService {
     private final UserEnrollmentHistory userHistory;
     private final MentorLoads loads;
     private final Clock clock;
+    private final CohortMentorRemovals removals;
 
     EnrollmentService(
             CurrentUserProvider currentUser,
@@ -77,7 +78,9 @@ public class EnrollmentService {
             UserDirectory users,
             UserEnrollmentHistory userHistory,
             MentorLoads loads,
-            Clock clock) {
+            Clock clock,
+            CohortMentorRemovals removals) {
+        this.removals = removals;
         this.loads = loads;
         this.clock = clock;
         this.currentUser = currentUser;
@@ -161,7 +164,8 @@ public class EnrollmentService {
 
     /**
      * Enrolls the student on the track from the start date, into the cohort if one is given, recorded in the track's
-     * and the student's history.
+     * and the student's history. The cohort's mentors who are no longer mentors of the track, which only a finished
+     * cohort has, are removed from it (COH-9).
      *
      * @param cohortId a cohort of the track; {@code null} for none
      * @throws AccessDeniedException when the caller may enroll only on tracks they coordinate, and does not coordinate
@@ -201,6 +205,9 @@ public class EnrollmentService {
                 new HistoryTrack(track.id(), track.code(), track.name()),
                 startDate,
                 historyCohort);
+        if (cohort != null) {
+            removals.removeFromOutsideTrack(caller, track, cohort);
+        }
         return item(enrollment);
     }
 
@@ -284,11 +291,27 @@ public class EnrollmentService {
         EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
         TrackSummary track = trackOf(enrollment);
         checkActive(track, enrollment);
+        checkEndDate(List.of(enrollment), endDate);
+        storeEnd(caller, track, enrollment, endDate, outcome);
+        return item(reread(enrollmentId));
+    }
+
+    /**
+     * Checks the end date against each active enrollment as ENR-16 does for one: not after the center's current date,
+     * and not before the start date or, when the start date is still ahead, the current date. The caller holds the
+     * track's lock.
+     *
+     * @throws ValidationException for {@code endDate}, naming the latest bound the date breaks
+     */
+    void checkEndDate(List<StoredEnrollment> active, LocalDate endDate) {
         LocalDate today = LocalDate.now(clock);
-        LocalDate earliest = enrollment.startDate().isAfter(today) ? today : enrollment.startDate();
         if (endDate.isAfter(today)) {
             throw new ValidationException(List.of(new FieldViolation("endDate", "must not be after the current date")));
         }
+        LocalDate earliest = active.stream()
+                .map(enrollment -> enrollment.startDate().isAfter(today) ? today : enrollment.startDate())
+                .max(Comparator.naturalOrder())
+                .orElse(endDate);
         if (endDate.isBefore(earliest)) {
             throw new ValidationException(List.of(new FieldViolation(
                     "endDate",
@@ -296,17 +319,29 @@ public class EnrollmentService {
                             ? "must not be before the current date"
                             : "must not be before the start date")));
         }
-        enrollments.end(enrollmentId, endDate, outcome, caller.id());
+    }
+
+    /**
+     * Stores the end of the active enrollment, checked by {@link #checkEndDate}, and records it in the track's and the
+     * student's history (ENR-16, ENR-6.4). The caller holds the track's lock.
+     */
+    void storeEnd(
+            CurrentUser caller,
+            TrackSummary track,
+            StoredEnrollment enrollment,
+            LocalDate endDate,
+            EnrollmentOutcome outcome) {
+        enrollments.end(enrollment.id(), endDate, outcome, caller.id());
         trackHistory.recordEnrollmentEnded(caller.id(), track.id(), enrollment.studentId(), endDate, outcome.name());
         userHistory.recordEnrollmentEnded(
                 caller.id(), enrollment.studentId(), historyTrack(track), endDate, outcome.name());
-        return item(reread(enrollmentId));
     }
 
     /**
      * Returns the ended enrollment to active, whatever the student's status or roles, recorded in the track's and the
      * student's history (ENR-17). Its mentors who are no longer mentors of the track are removed from it, each removal
-     * recorded as {@link #removeMentor} records it. An active enrollment changes and records nothing.
+     * recorded as {@link #removeMentor} records it, and so are those of its cohort (COH-9). An active enrollment changes
+     * and records nothing.
      *
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
@@ -339,6 +374,13 @@ public class EnrollmentService {
                 trackHistory.recordMentorRemoved(caller.id(), track.id(), enrollment.studentId(), mentorId);
                 userHistory.recordMentorRemoved(caller.id(), enrollment.studentId(), mentorId, historyTrack);
             }
+        }
+        UUID cohortId = enrollment.cohortId();
+        if (cohortId != null) {
+            removals.removeFromOutsideTrack(
+                    caller,
+                    track,
+                    Objects.requireNonNull(cohorts.findAll(List.of(cohortId)).get(cohortId)));
         }
         return item(reread(enrollmentId));
     }

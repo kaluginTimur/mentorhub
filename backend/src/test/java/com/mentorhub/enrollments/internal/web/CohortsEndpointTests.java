@@ -43,6 +43,7 @@ class CohortsEndpointTests {
     static final URI TRACK_ARCHIVED = URI.create("urn:mentorhub:problem:track-archived");
     static final URI ENROLLMENT_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:enrollment-not-eligible");
     static final URI COHORT_NOT_EMPTY = URI.create("urn:mentorhub:problem:cohort-not-empty");
+    static final String END = "{\"endDate\": \"2026-09-02\", \"outcome\": \"GRADUATED\"}";
 
     static final LocalDate START = LocalDate.of(2026, 9, 1);
 
@@ -157,6 +158,10 @@ class CohortsEndpointTests {
                     HttpStatus.FORBIDDEN,
                     Problems.FORBIDDEN);
             assertProblem(
+                    send(HttpMethod.POST, base + "/cohorts/" + full + "/end", END, caller),
+                    HttpStatus.FORBIDDEN,
+                    Problems.FORBIDDEN);
+            assertProblem(
                     send(HttpMethod.DELETE, base + "/cohorts/" + empty, "", caller),
                     HttpStatus.FORBIDDEN,
                     Problems.FORBIDDEN);
@@ -177,6 +182,32 @@ class CohortsEndpointTests {
         assertThat(ids(list, "$.items[?(@.id == '" + empty + "')].mentors[*].id"))
                 .isEmpty();
         assertThat(cohortOf(track, free)).isNull();
+        assertThat(users.count("audit_log")).isZero();
+    }
+
+    @Test
+    @DisplayName("COH-1.2 The mentor of a cohort and its student may not end it")
+    void theMentorOfACohortAndItsStudentMayNotEndIt() {
+        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        users.link(mentor, "mia");
+        UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        users.link(student, "sam");
+        UUID track = tracks.active("QA", "Quality Assurance");
+        tracks.addMentor(track, mentor);
+        UUID cohort = cohorts.create(track, "Spring", START);
+        cohorts.addMentor(cohort, mentor, admin);
+        UUID enrollment = enrollments.enroll(student, track, admin, START);
+        cohorts.put(enrollment, cohort);
+
+        for (String caller : List.of("mia", "sam")) {
+            assertProblem(
+                    send(HttpMethod.POST, "/api/v1/tracks/" + track + "/cohorts/" + cohort + "/end", END, caller),
+                    HttpStatus.FORBIDDEN,
+                    Problems.FORBIDDEN);
+        }
+
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
+        assertThat(ids(list, "$.items[*].status")).containsExactly("ACTIVE");
         assertThat(users.count("audit_log")).isZero();
     }
 
@@ -208,6 +239,7 @@ class CohortsEndpointTests {
                 assertNotFound(send(HttpMethod.GET, path + "/mentor-candidates", "", caller));
                 assertNotFound(send(HttpMethod.POST, path + "/mentors", assignment(UUID.randomUUID()), caller));
                 assertNotFound(send(HttpMethod.DELETE, path + "/mentors/" + UUID.randomUUID(), "", caller));
+                assertNotFound(send(HttpMethod.POST, path + "/end", END, caller));
                 assertNotFound(send(HttpMethod.DELETE, path, "", caller));
             }
         }
@@ -342,6 +374,10 @@ class CohortsEndpointTests {
                 TRACK_ARCHIVED);
         assertProblem(
                 send(HttpMethod.DELETE, base + "/cohorts/" + cohort + "/mentors/" + ledMentor, "", "admin"),
+                HttpStatus.CONFLICT,
+                TRACK_ARCHIVED);
+        assertProblem(
+                send(HttpMethod.POST, base + "/cohorts/" + cohort + "/end", END, "admin"),
                 HttpStatus.CONFLICT,
                 TRACK_ARCHIVED);
         assertProblem(

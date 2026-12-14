@@ -31,6 +31,7 @@ import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { Api } from '../../core/api/api';
+import { endCohort } from '../../core/api/fn/cohorts/end-cohort';
 import { createCohort } from '../../core/api/fn/cohorts/create-cohort';
 import { addCohortEnrollments } from '../../core/api/fn/cohorts/add-cohort-enrollments';
 import { assignCohortMentors } from '../../core/api/fn/cohorts/assign-cohort-mentors';
@@ -107,6 +108,11 @@ const COHORT_ITEMS: ActionMenuItem[] = [
   { key: 'add', label: 'Add students', testId: 'cohort-menu-add-students' },
   { key: 'mentors', label: 'Assign mentors', testId: 'cohort-menu-assign-mentors' },
 ];
+const END_COHORT_ITEM: ActionMenuItem = {
+  key: 'end',
+  label: 'End cohort',
+  testId: 'cohort-menu-end',
+};
 const DELETE_ITEM: ActionMenuItem = {
   key: 'delete',
   label: 'Delete',
@@ -292,9 +298,9 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                         </span>
                         <span class="text-xs" [class]="subtle(on)"
                           >Starts {{ c.startDate | date: dateFormat }} ·
-                          {{ studentsText(c.enrollmentCount) }}
+                          {{ studentsText(c.enrollmentCount)
+                          }}{{ c.endedEnrollmentCount > 0 ? ',' : '' }}
                           @if (c.endedEnrollmentCount > 0) {
-                            ,
                             <b class="font-semibold text-foreground"
                               >{{ c.endedEnrollmentCount }} ended</b
                             >
@@ -989,9 +995,10 @@ export class TrackEnrollments {
   }
 
   protected cohortMenuItems(cohort: Cohort): ActionMenuItem[] {
-    return cohort.enrollmentCount === 0 && cohort.endedEnrollmentCount === 0
-      ? [...COHORT_ITEMS, DELETE_ITEM]
-      : COHORT_ITEMS;
+    if (cohort.enrollmentCount === 0 && cohort.endedEnrollmentCount === 0) {
+      return [...COHORT_ITEMS, DELETE_ITEM];
+    }
+    return cohort.enrollmentCount > 0 ? [...COHORT_ITEMS, END_COHORT_ITEM] : COHORT_ITEMS;
   }
 
   protected onCohortAction(cohort: Cohort, key: string): void {
@@ -999,6 +1006,8 @@ export class TrackEnrollments {
       this.addStudentsDialog(cohort);
     } else if (key === 'mentors') {
       this.assignMentorsDialog(cohort);
+    } else if (key === 'end') {
+      this.endCohortDialog(cohort);
     } else {
       void this.deleteCohortDialog(cohort);
     }
@@ -1345,6 +1354,7 @@ export class TrackEnrollments {
 
   protected endDialog(e: TrackEnrollment): void {
     const data: EndEnrollmentDialogData = {
+      kind: 'enrollment',
       studentName: e.student.name,
       trackName: this.trackName(),
       startDate: e.startDate,
@@ -1371,6 +1381,42 @@ export class TrackEnrollments {
           duration: 5000,
           politeness: 'polite',
         });
+        this.reload();
+        this.enrolled.emit();
+        return true;
+      },
+    };
+    this.dialog.open(EndEnrollmentDialog, { contentClass: 'sm:max-w-[520px]', context: data });
+  }
+
+  private endCohortDialog(cohort: Cohort): void {
+    const data: EndEnrollmentDialogData = {
+      kind: 'cohort',
+      name: cohort.name,
+      activeEnrollments: cohort.enrollmentCount,
+      end: async (endDate, outcome) => {
+        try {
+          await this.api.invoke(endCohort, {
+            id: this.trackId(),
+            cohortId: cohort.id,
+            body: { endDate, outcome },
+          });
+        } catch (error) {
+          if (this.explainRefusal(error, cohort)) {
+            return true;
+          }
+          const problem = problemOf(error);
+          if (problem?.type === PROBLEM.validationFailed) {
+            if (problem.errors.some((x) => x.field === 'endDate')) {
+              return { endDate: 'This date does not suit every active enrollment of the cohort.' };
+            }
+          }
+          if (problem?.status !== 403) {
+            this.say('Could not end the cohort. Try again.');
+          }
+          return false;
+        }
+        this.say(`${cohort.name} ended`, { duration: 5000, politeness: 'polite' });
         this.reload();
         this.enrolled.emit();
         return true;
@@ -1480,6 +1526,10 @@ export class TrackEnrollments {
         "This track is archived, so its students and cohorts can't be changed. It is shown as it is now.",
         { politeness: 'assertive' },
       );
+    } else if (type === PROBLEM.cohortNotActive) {
+      this.say('This cohort has already ended. The cohorts are shown as they are now.', {
+        politeness: 'assertive',
+      });
     } else if (type === PROBLEM.enrollmentNotActive) {
       this.say('This enrollment has already ended. The enrollments are shown as they are now.', {
         politeness: 'assertive',
