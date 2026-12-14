@@ -1353,7 +1353,7 @@ export class TrackEnrollments {
       );
       this.enrollments.reload();
       this.refused.emit();
-    } else if (result === 'student-not-eligible') {
+    } else if (result === PROBLEM.studentNotEligible) {
       this.say(
         'No mentor was assigned: the student is disabled or no longer has the student role. The enrollments are shown as they are now.',
         { politeness: 'assertive' },
@@ -1361,11 +1361,8 @@ export class TrackEnrollments {
       this.enrollments.reload();
       this.refused.emit();
     } else if (result) {
-      // track-archived or enrollment-not-active: the texts and the reload are those of the other actions.
-      this.explainProblem({
-        status: 409,
-        type: result === 'track-archived' ? PROBLEM.trackArchived : PROBLEM.enrollmentNotActive,
-      });
+      // The texts and the reload are those of the other actions.
+      this.explainProblem({ status: 409, type: result });
     }
   }
 

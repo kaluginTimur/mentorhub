@@ -113,18 +113,21 @@ Commit: 397032a
 - 2026-12-14: The plan and the diff of the contract approved: "утверждаю план и дифф контракта".
 - 2026-12-14: The backend accepted as it is, with the `detail` the agent chose and without a test of the order of the refusals: "принимаю, коммить".
 - 2026-12-15: The frontend goes in without the owner's own look at the screen, with the texts as they are: "правка маленькая, экран всё равно в планах полностью переделать, поэтому смотреть сам не буду. коммить".
+- 2026-12-15: Of the three minors of the review, 1 (the load error behind a closing dialog) and 3 (the problem type mapped back and forth) are fixed here; 2 (the focus after the dialog closes itself) goes to issue #78 as a comment: "да, исправляй оба замечания и добавь комментарий в #78".
+- 2026-12-15: The whole change accepted: "принимаю, коммить и переходи к этапу 7".
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: nothing from the owner; the review is next.
+- Waiting for: the owner's reading of the stage 7 changes.
 - To read: this plan.
 - Documents changed: none since 397032a, which holds the approved `api/openapi.yaml` and `docs/requirements/enrollments.md`.
-- State: T1 to T4 done and committed on the branch. Passed by the developers' reports: backend 1019 tests, frontend 655 tests. The screen run found nothing against the requirements; the owner did not look at the screen. `track-archived` from the dialog is covered by its test only.
-- Interaction run `.bombadil/runs/2026-12-14T19-00-32/report.md`: five kinds of violation, none reproduced by hand, each already in the reports of runs before this change. For the reviewer: `focusKeptWhenOverlayCloses` could not be tied to an overlay, so check where the focus goes when `assign-mentor-dialog.ts` closes itself on a refusal.
+- State: T1 to T4 done and committed. The review of `origin/main...48392d9` found no blockers and no majors; the fixes of its minors 1 and 3 are in the commit that holds this handover: `assign-mentor-dialog.ts` and `track-enrollments.ts`. No re-review: the fixes are small. Minor 2 is a comment in issue #78.
+- `verifier`, scope `all`, on 48392d9 with those fixes: PASS. Backend 1019 tests, frontend 655 tests with format, lint and build, docs, trace 346 of 346.
+- No test for minor 1: the one written passed without the fix too and was deleted. The fixes were not looked at in a browser.
 - Open questions: none.
-- Next: the review loop, `reviewer` with the base ref `origin/main` and this plan, then `verifier` with scope `all` (`/feature mentor-student-eligible`).
+- Next: stage 7 of `docs/process.md` (delete the roadmap item, this plan and `.screens/mentor-student-eligible/`; nothing found so far for the decisions or a guide), then `/pr`.
 
 ## Agents
 
@@ -138,3 +141,6 @@ Commit: 397032a
 | frontend-dev | as defined | a31d3631f954f9329 | T4 | not recorded |
 | manual-tester | as defined | ab895854cd22e883d | screen run | not recorded |
 | manual-tester | as defined | a8e105981d66ad0cc | interaction run | not recorded |
+| reviewer | as defined | a6d97ae2679c7aa05 | review | 143k |
+| frontend-dev | as defined | a26b5ed8aef37f804 | review fixes | 52k |
+| verifier | as defined | a80e0a0469e18bacd | verify | 27k |

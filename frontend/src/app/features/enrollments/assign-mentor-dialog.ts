@@ -43,15 +43,18 @@ export interface AssignMentorDialogData {
  * What the dialog closes with: assigned, or refused by the server (the opener explains it): 'refused' for
  * the mentor or a vanished enrollment, otherwise the problem type that tells the reason; dismissed gives undefined.
  */
-export type AssignMentorResult =
-  true | 'refused' | 'student-not-eligible' | 'track-archived' | 'enrollment-not-active';
+export type AssignMentorResult = true | 'refused' | (typeof PROBLEM)[keyof typeof PROBLEM];
 
 /** The refusals of a 409 that close the dialog with their reason. */
-const REFUSAL_BY_TYPE = new Map<string, AssignMentorResult>([
-  [PROBLEM.studentNotEligible, 'student-not-eligible'],
-  [PROBLEM.trackArchived, 'track-archived'],
-  [PROBLEM.enrollmentNotActive, 'enrollment-not-active'],
+const REFUSAL_TYPES: ReadonlySet<string> = new Set([
+  PROBLEM.studentNotEligible,
+  PROBLEM.trackArchived,
+  PROBLEM.enrollmentNotActive,
 ]);
+
+function isRefusal(type: string | null | undefined): type is AssignMentorResult & string {
+  return !!type && REFUSAL_TYPES.has(type);
+}
 
 /** The dialog that assigns a mentor to an enrollment (ENR-7). */
 @Component({
@@ -218,7 +221,7 @@ export class AssignMentorDialog {
 
   protected readonly candidates = resource({
     params: () => this.term(),
-    loader: async ({ params }): Promise<MentorAssignmentCandidatePage> => {
+    loader: async ({ params }): Promise<MentorAssignmentCandidatePage | null> => {
       try {
         return await this.api.invoke(listMentorCandidates, {
           id: this.data.enrollmentId,
@@ -230,8 +233,11 @@ export class AssignMentorDialog {
         if (problem?.status === 404) {
           // The enrollment is gone: the opener shows the list as it is now.
           this.ref.close('refused');
-        } else if (problem?.type && REFUSAL_BY_TYPE.has(problem.type)) {
-          this.ref.close(REFUSAL_BY_TYPE.get(problem.type));
+          return null;
+        }
+        if (isRefusal(problem?.type)) {
+          this.ref.close(problem.type);
+          return null;
         }
         throw error;
       }
@@ -243,7 +249,7 @@ export class AssignMentorDialog {
     MentorAssignmentCandidatePage | undefined,
     MentorAssignmentCandidatePage | null
   >({
-    source: () => (this.candidates.hasValue() ? this.candidates.value() : undefined),
+    source: () => (this.candidates.hasValue() ? (this.candidates.value() ?? undefined) : undefined),
     computation: (page, previous) => page ?? previous?.value ?? null,
   });
 
@@ -300,8 +306,8 @@ export class AssignMentorDialog {
       const problem = problemOf(error);
       if (problem?.type === PROBLEM.mentorNotEligible || problem?.status === 404) {
         this.ref.close('refused');
-      } else if (problem?.type && REFUSAL_BY_TYPE.has(problem.type)) {
-        this.ref.close(REFUSAL_BY_TYPE.get(problem.type));
+      } else if (isRefusal(problem?.type)) {
+        this.ref.close(problem.type);
       } else if (problem?.status !== 403) {
         this.saveFailed.set(true);
       }
