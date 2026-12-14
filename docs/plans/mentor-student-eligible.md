@@ -73,8 +73,8 @@ Everything exists already; no new inputs and no new `data-testid`.
 |---|---|---|---|
 | T1 Contract, and the check of the sample center's dates | ENR-9.7, ENR-9.8 | `backend-dev` | done |
 | T2 Red tests | ENR-9.7, ENR-9.8, ENR-7.1 (`student-not-eligible`, `track-archived` and `enrollment-not-active` on assigning) | `test-engineer` | done |
-| T3 Backend: the refusal of the assignment and of the candidates | ENR-9.7, ENR-9.8 | `backend-dev` | pending |
-| T4 Frontend: the menu item, the dialog and the message; ordinary tests for the absent item and for the refused candidates | ENR-7, ENR-7.1 | `frontend-dev` | pending |
+| T3 Backend: the refusal of the assignment and of the candidates | ENR-9.7, ENR-9.8 | `backend-dev` | done |
+| T4 Frontend: the menu item, the dialog and the message; ordinary tests for the absent item and for the refused candidates | ENR-7, ENR-7.1 | `frontend-dev` | in progress |
 
 ENR-9.8 describes mostly what the code does today, so its test passes at once: `test-engineer` shows that it fails when the rule is broken.
 
@@ -93,9 +93,12 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 
 - T2: ENR-9.7 fails on the first request for candidates (200 instead of 409). ENR-9.8 passes on the code as it was; it was shown to fail when a repeated assignment is refused, its removal half was not broken on purpose. The three new refusals of ENR-7.1 are rows of one `it.each` and match /archived/i, /ended/i and /disabled/i: the message for the student must say "disabled".
 
+- T3: the backend answers 409 `student-not-eligible` from the assignment and from the candidates, so the dialog can get it as soon as it opens or on any search.
+- T3: no test fixes that `student-not-eligible` comes before `mentor-not-eligible`; only the contract says it.
+
 ## Red tests
 
-Commit: <the commit holding the requirements, the contract, this plan and the red tests>
+Commit: 397032a
 
 ## Decisions
 
@@ -108,18 +111,18 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 - 2026-12-14: Findings 1 and 3 of the requirements review applied: "да, вноси обе правки".
 - 2026-12-14: The refusals `track-archived` and `enrollment-not-active` in the dialog that assigns a mentor, a bug against ENR-7.1, are fixed here and not in an issue of their own: "исправляем баг в этом изменении".
 - 2026-12-14: The plan and the diff of the contract approved: "утверждаю план и дифф контракта".
+- 2026-12-14: The backend accepted as it is, with the `detail` the agent chose and without a test of the order of the refusals: "принимаю, коммить".
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: the owner's word on the commit of the red tests.
-- To read: optionally `git diff -- backend/src/test frontend/src`.
-- Documents changed: `api/openapi.yaml` and `docs/requirements/enrollments.md`, both changed and unchanged since the owner approved them.
-- State: T1 and T2 done. Red as expected: ENR-9.7 and three rows of ENR-7.1, each on an assertion. `trace` passes (346 of 346, 4 manual). Nothing committed, no behavior yet.
+- Waiting for: nothing from the owner; T4 is with `frontend-dev`.
+- To read: this plan.
+- Documents changed: none since 397032a, which holds the approved `api/openapi.yaml` and `docs/requirements/enrollments.md`.
+- State: T1 to T3 done and committed; the backend verification passed (1019 tests). The three rows of ENR-7.1 in the frontend are red until T4.
 - Open questions: none.
-- On approval: commit the requirements, the contract, this plan, the tests and the usage record together, write the commit into Red tests, then T3 to `backend-dev` (`/feature mentor-student-eligible`).
-- On remarks: the tests to `test-engineer`.
+- Next: the report of T4, then `node scripts/stack.mjs status`, the screen run and the interaction run of `manual-tester`, then the stop for the owner (`/feature mentor-student-eligible`).
 
 ## Agents
 
@@ -128,5 +131,5 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 | Agent | Model | Id | Phase | Context |
 |---|---|---|---|---|
 | reviewer | as defined | a1c043f9d6c29f312 | requirements review | not recorded |
-| backend-dev | as defined | a57007a0525a35622 | T1 | not recorded |
+| backend-dev | as defined | a57007a0525a35622 | T1, T3 | not recorded |
 | test-engineer | as defined | a598afd22abedf13b | T2 | not recorded |
