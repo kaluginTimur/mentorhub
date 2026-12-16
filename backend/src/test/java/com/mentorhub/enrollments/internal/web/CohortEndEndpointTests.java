@@ -126,7 +126,8 @@ class CohortEndEndpointTests {
                 .containsExactly(0);
         assertThat(readInts(list, "$.items[?(@.id == '" + cohort + "')].endedEnrollmentCount"))
                 .containsExactly(3);
-        assertThat(read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id")).isEmpty();
+        assertThat(read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id"))
+                .isEmpty();
         assertThat(actions(base + "/history"))
                 .containsExactlyInAnyOrder(
                         "TRACK_ENROLLMENT_ENDED", "TRACK_ENROLLMENT_ENDED", "TRACK_COHORT_MENTOR_REMOVED");
@@ -143,9 +144,7 @@ class CohortEndEndpointTests {
                 .containsExactly(cohortMentor.toString());
         assertThat(actions("/api/v1/users/" + cohortMentor + "/history"))
                 .containsExactlyInAnyOrder(
-                        "USER_STUDENT_ENROLLMENT_ENDED",
-                        "USER_STUDENT_ENROLLMENT_ENDED",
-                        "USER_COHORT_MENTOR_REMOVED");
+                        "USER_STUDENT_ENROLLMENT_ENDED", "USER_STUDENT_ENROLLMENT_ENDED", "USER_COHORT_MENTOR_REMOVED");
         assertThat(actions("/api/v1/users/" + ownMentor + "/history")).containsExactly("USER_STUDENT_ENROLLMENT_ENDED");
         assertThat(actions("/api/v1/users/" + activeStudent + "/history"))
                 .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");

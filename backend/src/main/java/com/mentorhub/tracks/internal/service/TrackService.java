@@ -27,6 +27,7 @@ import com.mentorhub.web.NotFoundException;
 import com.mentorhub.web.ValidationException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -160,7 +161,9 @@ public class TrackService {
         }
         TrackChangePage changes = auditTrail.find(trackId, page, size);
         Map<UUID, NamedUser> names = names(changes.items().stream()
-                .flatMap(change -> Stream.of(change.actorUserId(), namedUser(change.change()), mentor(change.change())))
+                .flatMap(change -> Stream.concat(
+                        Stream.of(change.actorUserId(), namedUser(change.change()), mentor(change.change())),
+                        mentors(change.change()).stream()))
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet()));
         List<TrackHistoryItem> items = changes.items().stream()
@@ -170,7 +173,12 @@ public class TrackService {
                         actorName(change.actorUserId(), names),
                         change.change(),
                         userName(namedUser(change.change()), names),
-                        userName(mentor(change.change()), names)))
+                        userName(mentor(change.change()), names),
+                        mentors(change.change()).stream()
+                                .map(names::get)
+                                .filter(Objects::nonNull)
+                                .sorted(BY_NAME)
+                                .toList()))
                 .toList();
         return new TrackHistory(items, page, size, changes.totalItems());
     }
@@ -426,13 +434,22 @@ public class TrackService {
             case TrackChange.MentorAdded(var userId) -> userId;
             case TrackChange.MentorRemoved(var userId) -> userId;
             case TrackChange.StudentEnrolled(var userId, var _, var _) -> userId;
-            case TrackChange.EnrollmentEnded(var userId, var _, var _) -> userId;
+            case TrackChange.EnrollmentEnded(var userId, var _, var _, var _) -> userId;
             case TrackChange.EnrollmentReturned(var userId) -> userId;
             case TrackChange.EnrollmentMentorAssigned(var userId, var _) -> userId;
             case TrackChange.EnrollmentMentorRemoved(var userId, var _) -> userId;
             case TrackChange.EnrollmentCohortChanged(var userId, var _, var _) -> userId;
             default -> null;
         };
+    }
+
+    private static final Comparator<NamedUser> BY_NAME = Comparator.comparing(
+                    (NamedUser user) -> user.name(), String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(NamedUser::id);
+
+    /** The mentors an entry names, besides {@link #mentor}. */
+    private static List<UUID> mentors(TrackChange change) {
+        return change instanceof TrackChange.EnrollmentEnded ended ? ended.mentorIds() : List.of();
     }
 
     private static @Nullable UUID mentor(TrackChange change) {

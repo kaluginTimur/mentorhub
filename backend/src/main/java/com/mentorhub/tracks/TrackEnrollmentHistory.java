@@ -2,6 +2,7 @@ package com.mentorhub.tracks;
 
 import com.mentorhub.users.HistoryCohort;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -28,9 +29,16 @@ public interface TrackEnrollmentHistory {
      *
      * @param actorUserId {@code users.id} of who ended the enrollment
      * @param outcome the name of the outcome
+     * @param mentorIds {@code users.id} of the mentors of the enrollment and of its cohort at the end
      * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
      */
-    void recordEnrollmentEnded(UUID actorUserId, UUID trackId, UUID studentId, LocalDate endDate, String outcome);
+    void recordEnrollmentEnded(
+            UUID actorUserId,
+            UUID trackId,
+            UUID studentId,
+            LocalDate endDate,
+            String outcome,
+            Collection<UUID> mentorIds);
 
     /**
      * Records that the student's ended enrollment on the track was returned to active, in the caller's transaction.

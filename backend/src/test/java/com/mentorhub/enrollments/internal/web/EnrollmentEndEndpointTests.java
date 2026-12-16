@@ -111,7 +111,11 @@ class EnrollmentEndEndpointTests {
         assertThat(list).bodyJson().extractingPath("$.items[0].endDate").isEqualTo("2026-12-08");
         assertThat(list).bodyJson().extractingPath("$.items[0].outcome").isEqualTo("GRADUATED");
         assertThat(list).bodyJson().extractingPath("$.items[0].cohort.id").isEqualTo(cohort.toString());
-        assertThat(list).bodyJson().extractingPath("$.items[0].mentors").asArray().isEmpty();
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[0].mentors")
+                .asArray()
+                .isEmpty();
         MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "clara");
         List<Map<String, Object>> trackEnded = entries(history, "TRACK_ENROLLMENT_ENDED");
         assertThat(trackEnded).hasSize(1);
@@ -267,7 +271,11 @@ class EnrollmentEndEndpointTests {
                 .asArray()
                 .contains(enrollment.toString());
         MvcTestResult ofFormerMentor = send(HttpMethod.GET, "/api/v1/me/students", "", "zed");
-        assertThat(ofFormerMentor).bodyJson().extractingPath("$.items").asArray().isEmpty();
+        assertThat(ofFormerMentor)
+                .bodyJson()
+                .extractingPath("$.items")
+                .asArray()
+                .isEmpty();
     }
 
     @Test

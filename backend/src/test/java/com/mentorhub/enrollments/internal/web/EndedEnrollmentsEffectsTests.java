@@ -111,8 +111,16 @@ class EndedEnrollmentsEffectsTests {
         assertThat(result).bodyJson().extractingPath("$.items[1].outcome").isEqualTo("WITHDRAWN");
         assertThat(result).bodyJson().extractingPath("$.items[2].endDate").isEqualTo("2026-10-01");
         assertThat(result).bodyJson().extractingPath("$.items[2].outcome").isEqualTo("GRADUATED");
-        assertThat(result).bodyJson().extractingPath("$.items[1].mentors").asArray().isEmpty();
-        assertThat(result).bodyJson().extractingPath("$.items[2].mentors").asArray().isEmpty();
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.items[1].mentors")
+                .asArray()
+                .isEmpty();
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.items[2].mentors")
+                .asArray()
+                .isEmpty();
     }
 
     @Test
@@ -139,7 +147,11 @@ class EndedEnrollmentsEffectsTests {
         assertRefused(base, candidate, own, stranger, TRACK_ARCHIVED);
 
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
-        assertThat(list).bodyJson().extractingPath("$.items[0].mentors").asArray().isEmpty();
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[0].mentors")
+                .asArray()
+                .isEmpty();
         assertThat(users.count("audit_log")).isEqualTo(recorded);
     }
 
@@ -201,7 +213,11 @@ class EndedEnrollmentsEffectsTests {
                         .single())
                 .isEqualTo(2);
         MvcTestResult cohortList = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "admin");
-        assertThat(cohortList).bodyJson().extractingPath("$.items[0].mentors").asArray().isEmpty();
+        assertThat(cohortList)
+                .bodyJson()
+                .extractingPath("$.items[0].mentors")
+                .asArray()
+                .isEmpty();
         MvcTestResult led =
                 send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments?mentor=" + mentor, "", "admin");
         assertThat(led).hasStatusOk();
@@ -232,11 +248,7 @@ class EndedEnrollmentsEffectsTests {
         assertThat(view).hasStatusOk();
         assertThat(view).bodyJson().extractingPath("$.mentors[0].students").isEqualTo(1);
         assertThat(list).hasStatusOk();
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[*].id")
-                .asArray()
-                .containsExactly(second.toString());
+        assertThat(list).bodyJson().extractingPath("$.items[*].id").asArray().containsExactly(second.toString());
     }
 
     @Test

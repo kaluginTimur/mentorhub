@@ -161,7 +161,8 @@ class FinishedCohortMentorsConcurrencyTests {
         cohorts.addMentor(cohort, mentor, admin);
         UUID ended = enrollments.enroll(users.create("e@x.test", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
         UUID first = enrollments.enroll(users.create("a@x.test", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        UUID second = enrollments.enroll(users.create("b@x.test", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        UUID second =
+                enrollments.enroll(users.create("b@x.test", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
         for (UUID enrollment : List.of(ended, first, second)) {
             cohorts.put(enrollment, cohort);
         }
@@ -175,8 +176,9 @@ class FinishedCohortMentorsConcurrencyTests {
         assertThat(results.get(0).getResponse().getStatus()).isEqualTo(200);
         assertThat(results.get(1).getResponse().getStatus()).isEqualTo(200);
         MvcTestResult cohortList = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "anna");
-        assertThat(this.<List<String>>read(cohortList, "$.items[0].mentors[*].id")).isEmpty();
-        assertThat(this.<List<Integer>>read(cohortList, "$.items[0].enrollmentCount")).containsExactly(0);
+        assertThat(this.<List<String>>read(cohortList, "$.items[0].mentors[*].id"))
+                .isEmpty();
+        assertThat(this.<Integer>read(cohortList, "$.items[0].enrollmentCount")).isZero();
         assertThat(actions("/api/v1/tracks/" + track + "/history"))
                 .filteredOn("TRACK_COHORT_MENTOR_REMOVED"::equals)
                 .hasSize(1);

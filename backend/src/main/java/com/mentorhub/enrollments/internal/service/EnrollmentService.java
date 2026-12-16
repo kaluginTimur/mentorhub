@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -46,13 +47,15 @@ import org.springframework.transaction.annotation.Transactional;
  * Enrollments (ENR). The controller checks the permission; this service checks, in order, the request, the track or the
  * enrollment (404), the relation for a caller who may enroll only on the tracks they coordinate (403), then the
  * conflicts (409). The mentors of an enrollment are managed under the same relation to the enrollment's track. The
- * mentors who lead an enrollment are its own and those of its cohort (COH-9), derived at each read; for an ended
- * enrollment they are those who led it (ENR-16).
+ * mentors who lead an active enrollment are its own and those of its cohort (COH-9), derived at each read; an ended
+ * enrollment has none (ENR-16): its end removes its own, and the cohort's when the cohort finishes, and names them in
+ * the histories.
  *
  * <p>Enrolling, ending and returning an enrollment and changing its mentors lock the track's row first
  * ({@link TrackDirectory#lockForEnrollment}), the lock that archiving, the changes of the track's mentors and of its
- * cohorts take too, and only then read the enrollment. So these changes of one track run one after another (TRK-5.6,
- * ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.5, ENR-17.6). Enrolling, ending and returning then lock the student's row
+ * cohorts, their mentors included, take too, and only then read the enrollment. So these changes of one track run one
+ * after another (TRK-5.6, ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.6, COH-9.8, COH-9.9). Enrolling, ending and returning
+ * then lock the student's row
  * ({@link StudyAccess}), so that these changes of one student on different tracks run one after another too
  * (ENR-18.5); no other lock is taken. One active enrollment per student is decided by the unique index that the
  * insert and the return rely on (ENR-2.6, ENR-17.4).
@@ -168,8 +171,7 @@ public class EnrollmentService {
 
     /**
      * Enrolls the student on the track from the start date, into the cohort if one is given, recorded in the track's
-     * and the student's history. The cohort's mentors who are no longer mentors of the track, which only a finished
-     * cohort has, are removed from it (COH-9). A former student is given their access back (ENR-18).
+     * and the student's history. A former student is given their access back (ENR-18).
      *
      * @param cohortId a cohort of the track; {@code null} for none
      * @throws AccessDeniedException when the caller may enroll only on tracks they coordinate, and does not coordinate
@@ -211,9 +213,6 @@ public class EnrollmentService {
                 startDate,
                 historyCohort);
         study.started(caller.id(), studentId);
-        if (cohort != null) {
-            removals.removeFromOutsideTrack(caller, track, cohort);
-        }
         return item(enrollment);
     }
 
@@ -283,8 +282,9 @@ public class EnrollmentService {
     }
 
     /**
-     * Ends the active enrollment with the end date and the outcome, recorded in the track's and the student's history
-     * (ENR-16). It keeps its cohort and its mentors. A student left without an active enrollment loses access (ENR-18).
+     * Ends the active enrollment with the end date and the outcome, recorded in the track's, the student's and each of
+     * its mentors' history (ENR-16, ENR-6.4). It keeps its cohort and loses its mentors, and the cohort loses its own when
+     * it finishes (COH-9). A student left without an active enrollment loses access (ENR-18).
      *
      * @param endDate not after the center's current date, and not before the start date or, when the start date is
      *     still ahead, the current date
@@ -334,9 +334,11 @@ public class EnrollmentService {
     }
 
     /**
-     * Stores the end of the active enrollment, checked by {@link #checkEndDate}, and records it in the track's and the
-     * student's history (ENR-16, ENR-6.4), then closes the student's access when they have no active enrollment left
-     * (ENR-18). The caller holds the track's lock and the student's ({@link StudyAccess#lock}).
+     * Stores the end of the active enrollment, checked by {@link #checkEndDate}, removes its mentors and records the end
+     * in the track's, the student's and each mentor's history, naming the mentors of the enrollment and of its cohort,
+     * marked ones included (ENR-16, ENR-6.4). When the cohort has finished, its mentors are removed after the end is
+     * recorded (COH-9). Then the student's access is closed when they have no active enrollment left (ENR-18). The
+     * caller holds the track's lock and the student's ({@link StudyAccess#lock}).
      */
     void storeEnd(
             CurrentUser caller,
@@ -345,17 +347,32 @@ public class EnrollmentService {
             LocalDate endDate,
             EnrollmentOutcome outcome) {
         enrollments.end(enrollment.id(), endDate, outcome, caller.id());
-        trackHistory.recordEnrollmentEnded(caller.id(), track.id(), enrollment.studentId(), endDate, outcome.name());
+        Set<UUID> mentorIds = new TreeSet<>(enrollments.deleteMentors(enrollment.id()));
+        UUID cohortId = enrollment.cohortId();
+        @Nullable StoredCohort cohort = cohortId == null ? null : storedCohort(cohortId);
+        if (cohort != null) {
+            mentorIds.addAll(cohorts.mentorIds(List.of(cohort.id())).getOrDefault(cohort.id(), Set.of()));
+        }
+        trackHistory.recordEnrollmentEnded(
+                caller.id(), track.id(), enrollment.studentId(), endDate, outcome.name(), mentorIds);
         userHistory.recordEnrollmentEnded(
-                caller.id(), enrollment.studentId(), historyTrack(track), endDate, outcome.name());
+                caller.id(),
+                enrollment.studentId(),
+                historyTrack(track),
+                cohort == null ? null : new HistoryCohort(cohort.id(), cohort.name()),
+                endDate,
+                outcome.name(),
+                mentorIds);
+        if (cohort != null) {
+            removals.removeIfFinished(caller, track, cohort);
+        }
         study.ended(caller.id(), enrollment.studentId(), outcome);
     }
 
     /**
      * Returns the ended enrollment to active, whatever the student's status or roles, recorded in the track's and the
-     * student's history (ENR-17). Its mentors who are no longer mentors of the track are removed from it, each removal
-     * recorded as {@link #removeMentor} records it, and so are those of its cohort (COH-9). The student is given their
-     * access back (ENR-18). An active enrollment changes and records nothing.
+     * student's history (ENR-17). It comes back in its cohort, without mentors of its own, which its end removed
+     * (ENR-16). The student is given their access back (ENR-18). An active enrollment changes and records nothing.
      *
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
@@ -380,24 +397,9 @@ public class EnrollmentService {
             throw new ConflictException(
                     EnrollmentProblems.STUDENT_ALREADY_ENROLLED, "The student already has an active enrollment.");
         }
-        HistoryTrack historyTrack = historyTrack(track);
         trackHistory.recordEnrollmentReturned(caller.id(), track.id(), enrollment.studentId());
-        userHistory.recordEnrollmentReturned(caller.id(), enrollment.studentId(), historyTrack);
+        userHistory.recordEnrollmentReturned(caller.id(), enrollment.studentId(), historyTrack(track));
         study.started(caller.id(), enrollment.studentId());
-        Set<UUID> ofTrack = tracks.mentorIds(track.id());
-        for (UUID mentorId : enrollments.mentorIds(List.of(enrollmentId)).getOrDefault(enrollmentId, Set.of())) {
-            if (!ofTrack.contains(mentorId) && enrollments.deleteMentor(enrollmentId, mentorId)) {
-                trackHistory.recordMentorRemoved(caller.id(), track.id(), enrollment.studentId(), mentorId);
-                userHistory.recordMentorRemoved(caller.id(), enrollment.studentId(), mentorId, historyTrack);
-            }
-        }
-        UUID cohortId = enrollment.cohortId();
-        if (cohortId != null) {
-            removals.removeFromOutsideTrack(
-                    caller,
-                    track,
-                    Objects.requireNonNull(cohorts.findAll(List.of(cohortId)).get(cohortId)));
-        }
         return item(reread(enrollmentId));
     }
 
@@ -428,7 +430,8 @@ public class EnrollmentService {
 
     /**
      * The caller's own enrollments, in any status, the active one first, then the ended ones, latest end first, with
-     * the coordinators and the mentors to contact: those of the enrollment and of its cohort, each once.
+     * the coordinators and, for the active one, the mentors to contact: those of the enrollment and of its cohort, each
+     * once.
      */
     @Transactional(readOnly = true)
     public List<OwnEnrollment> mine() {
@@ -510,10 +513,13 @@ public class EnrollmentService {
     }
 
     /**
-     * The mentors who lead each enrollment or, ended, led it (ENR-16), in the directory's order: by name, then email,
-     * then id. An enrollment without one is left out.
+     * The mentors who lead each active enrollment, in the directory's order: by name, then email, then id. An enrollment
+     * without one is left out, and so is an ended one, which has none (ENR-16), even in a cohort that still has mentors.
      */
-    private Map<UUID, List<LeadingMentor>> leadingMentors(List<StoredEnrollment> list) {
+    private Map<UUID, List<LeadingMentor>> leadingMentors(List<StoredEnrollment> enrollmentList) {
+        List<StoredEnrollment> list = enrollmentList.stream()
+                .filter(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE)
+                .toList();
         Map<UUID, Set<UUID>> direct =
                 enrollments.mentorIds(list.stream().map(StoredEnrollment::id).toList());
         Map<UUID, Set<UUID>> ofCohort = cohorts.mentorIds(list.stream()
@@ -551,6 +557,15 @@ public class EnrollmentService {
         StoredEnrollment unlocked = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
         tracks.lockForEnrollment(unlocked.trackId());
         return reread(enrollmentId);
+    }
+
+    // An enrollment's cohort is a stored cohort: the foreign key keeps it from being deleted.
+    private StoredCohort storedCohort(UUID cohortId) {
+        StoredCohort cohort = cohorts.findAll(List.of(cohortId)).get(cohortId);
+        if (cohort == null) {
+            throw new IllegalStateException("Enrollment cohort " + cohortId + " is not a stored cohort");
+        }
+        return cohort;
     }
 
     // Enrollments are never deleted.

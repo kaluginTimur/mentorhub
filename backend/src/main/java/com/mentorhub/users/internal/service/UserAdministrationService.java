@@ -17,6 +17,7 @@ import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;
 import com.mentorhub.web.ValidationException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -113,7 +114,9 @@ public class UserAdministrationService {
         }
         UserChangePage changes = auditTrail.find(userId, page, size);
         Map<UUID, UserName> names = users.findNames(changes.items().stream()
-                .flatMap(change -> Stream.of(change.actorUserId(), inviter(change.change()), person(change.change())))
+                .flatMap(change -> Stream.concat(
+                        Stream.of(change.actorUserId(), inviter(change.change()), person(change.change())),
+                        mentors(change.change()).stream()))
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList());
@@ -124,7 +127,12 @@ public class UserAdministrationService {
                         actor(change.actorUserId(), names),
                         withKnownRoles(change.change()),
                         invitedBy(change.change(), names),
-                        named(person(change.change()), names)))
+                        named(person(change.change()), names),
+                        mentors(change.change()).stream()
+                                .map(mentorId -> named(mentorId, names))
+                                .filter(Objects::nonNull)
+                                .sorted(BY_NAME)
+                                .toList()))
                 .toList();
         return new ResultPage<>(items, page, size, changes.totalItems());
     }
@@ -276,6 +284,15 @@ public class UserAdministrationService {
 
     private static @Nullable UUID inviter(UserChange change) {
         return change instanceof UserChange.InvitationAccepted accepted ? accepted.invitedBy() : null;
+    }
+
+    private static final Comparator<HistoryActor> BY_NAME = Comparator.comparing(
+                    HistoryActor::name, String.CASE_INSENSITIVE_ORDER)
+            .thenComparing(HistoryActor::id);
+
+    /** The mentors an end names in the student's entry. */
+    private static List<UUID> mentors(UserChange change) {
+        return change instanceof UserChange.EnrollmentEnded ended ? ended.mentorIds() : List.of();
     }
 
     /** The mentor in a student's entry, or the student in a mentor's. */

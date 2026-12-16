@@ -48,8 +48,8 @@ For the code:
 |---|---|---|---|
 | 1. Contract: COH-9 409 `cohort-not-active` on a finished cohort's mentor operations and candidates, the mentors in the end entries' details, `USER_STUDENT_ENROLLMENT_ENDED`, the changed descriptions; stubs keep the build green | COH-9.7, ENR-6.4, AUD-7 | backend-dev | done |
 | 2. Red tests for every new or changed scenario; removed ENR-13.11 and ENR-17.5 lose their tests | all in Requirements | test-engineer | done |
-| 3. Backend: an end removes the enrollment's mentors and, when the cohort finishes, the cohort's; a take-out or move that finishes a cohort, and COH-11, too; 409 on an ended enrollment and a finished cohort; the audit entries; the serialization of one cohort's changes; ENR-4, 5, 7, 15 show ended enrollments without mentors | ENR-4, 5, 6, 7, 9, 13, 15, 16, 17; COH-3, 7, 8, 9, 10, 11; AUD-7 | backend-dev | pending |
-| 4. Sample center: no mentor on an ended enrollment or a finished cohort, with the entries the application would have written (checkpoint: backend green, owner waived the stop) | screens of ENR-6, COH-9 | backend-dev | pending |
+| 3. Backend: an end removes the enrollment's mentors and, when the cohort finishes, the cohort's; a take-out or move that finishes a cohort, and COH-11, too; 409 on an ended enrollment and a finished cohort; the audit entries; the serialization of one cohort's changes; ENR-4, 5, 7, 15 show ended enrollments without mentors | ENR-4, 5, 6, 7, 9, 13, 15, 16, 17; COH-3, 7, 8, 9, 10, 11; AUD-7 | backend-dev | done |
+| 4. Sample center: no mentor on an ended enrollment or a finished cohort, with the entries the application would have written (checkpoint: backend green, owner waived the stop) | screens of ENR-6, COH-9 | backend-dev | done |
 | 5. Frontend: history texts of the end entries and `USER_STUDENT_ENROLLMENT_ENDED`; no mentor controls on a finished cohort or an ended enrollment | ENR-6.4, COH-9.7, ENR-9.6 | frontend-dev | pending |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
@@ -66,9 +66,15 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
   - `USER_STUDENT_ENROLLMENT_ENDED` with a cohort: `The enrollment of Sam Student on QA · Quality Assurance, in the cohort Spring 2026, ended on 29 Jun 2026: Graduated`; without: `The enrollment of Sam Student on QA · Quality Assurance ended on 29 Jun 2026: Withdrawn`
 - Task 2: no frontend test of the hidden mentor controls of a finished cohort or an ended enrollment, since no scenario covers them; task 5 gives them ordinary tests if it changes them.
 
+- Task 3: serialization of one cohort's changes uses the existing lock on the track's row (`TrackDirectory.lockForEnrollment`), taken by every operation involved; no new lock. Mentors are stored in the audit details as `mentorIds` (sorted by id), names resolved at read time; an entry without `mentorIds` reads as empty. The end entries are written before the cohort removals. `CohortRepository` dropped its `NOT_FINISHED` filter from `isMentorOnTrack` and `countMentoredCohorts`.
+- Task 3, details chosen by the developer (for the owner's list at the end): the `detail` of 409 `cohort-not-active` on a cohort's mentor operations is "The cohort has finished; add an active enrollment to it to change its mentors."; when one move empties several cohorts, their removal entries come in no fixed order between cohorts.
+- Task 3: a COH-9.9 assertion read a single value as a list (ClassCastException on every run); fixed by test-engineer as a test defect against an unambiguous requirement, then a formatting fix in the same file. `spotless:apply` reformats test files too: check that a test diff is whitespace only.
+- Task 4, for frontend-dev: the sample center shows every new history text: end entries naming several mentors (Lily Barnes: 4), one (Henry Ellis: Daniel Kim), two (Owen Fisher: Mark Mentor, Milo Mentor-Coordinator), none (Rosa Delgado); `USER_STUDENT_ENROLLMENT_ENDED` with and without a cohort; the cohort mentor removals at a finish (Evening Intake). Look at those people, Mark Mentor, Milo Mentor-Coordinator and the Software Engineering track history.
+- Task 4, details chosen by the developer: Noah Bennett's earlier end names Mark Mentor and Paul Becker and removes them; after his return he is led through Intake A only. The removals from the Evening Intake come microseconds after Owen Fisher's end. The sample's `mentorIds` sort by uuid in SQL, which matches Java's order only because all user ids share one prefix.
+
 ## Red tests
 
-Commit:
+Commit: 2b67b59 (requirements, contract, plan, red tests: backend 39 red, frontend 4 red, trace 351 of 351).
 
 ## Decisions
 
@@ -106,3 +112,6 @@ Commit:
 | reviewer | definition | a64666beac06d5b36 | spec |
 | backend-dev | definition | aa2f07b3ee7eb7d69 | plan (task 1) |
 | test-engineer | definition | a77cc1d3e9c92be12 | tests (task 2) |
+| backend-dev | definition | a260eb04437ce4a40 | implementation (task 3) |
+| test-engineer | definition | a9791f022e3e864f5, a38af3164a26efef4 | implementation (COH-9.9 test fixes) |
+| backend-dev | definition | a7cbd968775f19cdc | implementation (task 4) |

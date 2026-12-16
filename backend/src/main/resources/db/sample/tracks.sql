@@ -173,9 +173,9 @@ where removed_at is not null;
 -- role afterwards, so Quality Assurance marks them, and Software Engineering marks Paul Becker, since disabled, and
 -- Thomas Grant; Daniel Kim was removed from Quality Assurance after his last student there; Victor Novak leads no
 -- student on Software Engineering; Frontend Development keeps its mentor archived; QA Automation has none. Milo
--- Mentor-Coordinator was a mentor of Software Engineering for the Evening Intake and was removed after it finished
--- (enrollments.sql). Helen Park and Milo Mentor-Coordinator are mentors of no track now, so every active track offers
--- candidates.
+-- Mentor-Coordinator was a mentor of Software Engineering for the Evening Intake and was removed after it finished and
+-- lost its mentors (enrollments.sql). Helen Park and Milo Mentor-Coordinator are mentors of no track now, so every
+-- active track offers candidates.
 with assignment (n, track, mentor, named_by, named_ago, removed_by, removed_ago) as (
     values (1, 1, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '136 days', null, null::interval),
            (2, 1, 'paul.becker@mentorhub.local', 'coordinator@mentorhub.local', interval '136 days', null, null),

@@ -105,7 +105,6 @@ final class TracksMapper {
                 historyActor(item.actor()));
         // The generated list starts empty; null leaves it out of the JSON when it does not apply.
         dto.setChanges(null);
-        // TODO(mentors-leave-track-records T3): the end's entry carries its mentors.
         dto.setMentors(null);
         switch (change) {
             case com.mentorhub.tracks.internal.domain.TrackChange.Created(var code, var name) -> {
@@ -131,10 +130,17 @@ final class TracksMapper {
                 dto.setStartDate(startDate);
                 dto.setCohort(cohortReference(cohort));
             }
-            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentEnded(var _, var endDate, var outcome) -> {
+            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentEnded(
+                    var _,
+                    var endDate,
+                    var outcome,
+                    var _) -> {
                 dto.setUser(historyActor(item.user()));
                 dto.setEndDate(endDate);
                 dto.setOutcome(EnrollmentOutcome.valueOf(outcome));
+                dto.setMentors(item.mentors().stream()
+                        .map(mentor -> new HistoryActor(mentor.id(), mentor.name()))
+                        .toList());
             }
             case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentReturned _ ->
                 dto.setUser(historyActor(item.user()));

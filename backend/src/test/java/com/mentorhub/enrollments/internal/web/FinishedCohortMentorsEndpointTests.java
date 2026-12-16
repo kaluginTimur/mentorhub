@@ -186,8 +186,8 @@ class FinishedCohortMentorsEndpointTests {
                         "{\"enrollmentIds\": [\"%s\"]}".formatted(newcomer),
                         "admin"))
                 .hasStatusOk();
-        MvcTestResult assigned = send(
-                HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
+        MvcTestResult assigned =
+                send(HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
         assertThat(assigned).hasStatusOk();
         assertThat(cohortMentors(track, cohort)).containsExactly(candidate.toString());
     }
@@ -195,8 +195,8 @@ class FinishedCohortMentorsEndpointTests {
     private void assertRefused(String base, UUID candidate, UUID former, String type) {
         String problem = "urn:mentorhub:problem:" + type;
         MvcTestResult candidates = send(HttpMethod.GET, base + "/mentor-candidates", "", "admin");
-        MvcTestResult assigned = send(
-                HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
+        MvcTestResult assigned =
+                send(HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
         MvcTestResult removed = send(HttpMethod.DELETE, base + "/mentors/" + former, "", "admin");
         for (MvcTestResult result : List.of(candidates, assigned, removed)) {
             assertThat(result).hasStatus(HttpStatus.CONFLICT);

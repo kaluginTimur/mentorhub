@@ -48,8 +48,10 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Every change first locks the track's row ({@link TrackDirectory#lockForEnrollment}), the lock that archiving and
  * enrolling take too, and only then reads the cohort and the enrollments it checks. So changes of the cohorts of one
- * track, deletions, ends and enrolling into a cohort included, the changes of the mentors of its cohorts and of the
- * track, and its archiving run one after another (COH-3.3, COH-4.2, COH-4.4, COH-11.4, COH-11.5, ENR-13.9, TRK-5.4).
+ * track, deletions, ends and enrolling into a cohort included, the ends of its enrollments, the changes of the mentors
+ * of its cohorts and of the track, and its archiving run one after another (COH-3.3, COH-4.2, COH-4.4, COH-9.8, COH-9.9,
+ * COH-11.4, COH-11.5, ENR-13.9, TRK-5.4). A change that finishes a cohort removes its mentors under that lock
+ * ({@link CohortMentorRemovals}).
  * The end of a cohort then locks the rows of its students ({@link StudyAccess}); no other lock is taken.
  */
 @Service
@@ -228,8 +230,7 @@ public class CohortService {
 
     /**
      * Adds the enrollments to the cohort, all or nothing: one in another cohort of the track is moved, one already in
-     * this cohort or given twice changes nothing. The cohort's mentors who are no longer mentors of the track, which
-     * only a finished cohort has, are removed from it (COH-9).
+     * this cohort or given twice changes nothing. A cohort a move leaves finished loses its mentors (COH-9).
      *
      * @return the cohort after the change
      * @throws ValidationException for {@code enrollmentIds}
@@ -258,7 +259,8 @@ public class CohortService {
 
     /**
      * Takes the active enrollment out of the cohort, leaving it in no cohort. An enrollment that is not in the cohort,
-     * or an id no enrollment has, changes nothing; an ended one stays in its cohort.
+     * or an id no enrollment has, changes nothing; an ended one stays in its cohort. A cohort left finished loses its
+     * mentors (COH-9).
      *
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
@@ -284,6 +286,7 @@ public class CohortService {
         }
         enrollments.setCohort(enrollmentId, null);
         recordChange(caller, track, enrollment.studentId(), historyCohort(cohort), null);
+        removals.removeIfFinished(caller, track, cohort);
     }
 
     /**
@@ -342,8 +345,8 @@ public class CohortService {
      * @throws ValidationException for {@code userIds}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE},
-     *     in this order
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}, {@link EnrollmentProblems#COHORT_NOT_ACTIVE}
+     *     or {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}, in this order
      */
     @Transactional
     public CohortItem assignMentors(UUID trackId, UUID cohortId, Collection<? extends @Nullable UUID> userIds) {
@@ -359,6 +362,7 @@ public class CohortService {
         if (track.archived()) {
             throw trackArchived();
         }
+        checkNotFinished(cohortId);
         Set<UUID> current = cohorts.mentorIds(List.of(cohortId)).getOrDefault(cohortId, Set.of());
         List<UUID> added = new LinkedHashSet<>(ids)
                 .stream().filter(id -> !current.contains(id)).toList();
@@ -391,7 +395,8 @@ public class CohortService {
      * @return the cohort after the change
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#COHORT_NOT_ACTIVE}, in this order
      */
     @Transactional
     public CohortItem removeMentor(UUID trackId, UUID cohortId, UUID userId) {
@@ -402,6 +407,7 @@ public class CohortService {
         if (track.archived()) {
             throw trackArchived();
         }
+        checkNotFinished(cohortId);
         if (cohorts.deleteMentor(cohortId, userId)) {
             removals.recordRemoved(caller, track, historyCohort(cohort), userId);
         }
@@ -416,7 +422,8 @@ public class CohortService {
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     *     {@link EnrollmentProblems#COHORT_NOT_ACTIVE}, in this order
      */
     @Transactional(readOnly = true)
     public EnrollmentPage<MentorCandidateItem> mentorCandidates(
@@ -430,6 +437,7 @@ public class CohortService {
         if (track.archived()) {
             throw trackArchived();
         }
+        checkNotFinished(cohortId);
         DirectoryPage candidates = users.findActiveUsersWithRoleAmong(
                 tracks.mentorIds(trackId),
                 Role.MENTOR,
@@ -438,6 +446,15 @@ public class CohortService {
                 page,
                 size);
         return loads.page(trackId, candidates, page, size);
+    }
+
+    /** A finished cohort has no mentors and gets none (COH-9). */
+    private void checkNotFinished(UUID cohortId) {
+        if (cohorts.isFinished(cohortId)) {
+            throw new ConflictException(
+                    EnrollmentProblems.COHORT_NOT_ACTIVE,
+                    "The cohort has finished; add an active enrollment to it to change its mentors.");
+        }
     }
 
     /** Each id once, in the order given; every one must be an active enrollment of the track. */
@@ -478,8 +495,10 @@ public class CohortService {
                     from == null ? null : historyCohort(stored(previous, from)),
                     historyCohort(cohort));
         }
-        if (!members.isEmpty()) {
-            removals.removeFromOutsideTrack(caller, track, cohort);
+        for (StoredCohort left : previous.values()) {
+            if (!left.id().equals(cohort.id())) {
+                removals.removeIfFinished(caller, track, left);
+            }
         }
     }
 
