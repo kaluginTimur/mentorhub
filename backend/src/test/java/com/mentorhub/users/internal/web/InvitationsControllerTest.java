@@ -9,6 +9,7 @@ import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.mentorhub.shared.ResultPage;
 import com.mentorhub.support.ControllerSliceTest;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.Role;
@@ -27,7 +28,6 @@ import com.mentorhub.users.internal.invitation.PreviewedInvitation;
 import com.mentorhub.users.internal.security.TestAuthentications;
 import com.mentorhub.users.internal.service.HistoryActor;
 import com.mentorhub.users.internal.service.MeDetails;
-import com.mentorhub.users.internal.service.ResultPage;
 import com.mentorhub.users.internal.service.UserProfile;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.NotFoundException;

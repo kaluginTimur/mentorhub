@@ -1,5 +1,6 @@
 package com.mentorhub.enrollments.internal.persistence;
 
+import com.mentorhub.shared.UuidArray;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;

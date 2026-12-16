@@ -23,12 +23,12 @@ import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.api.model.TrackReference;
 import com.mentorhub.enrollments.internal.service.CohortCandidateItem;
 import com.mentorhub.enrollments.internal.service.CohortItem;
-import com.mentorhub.enrollments.internal.service.EnrollmentPage;
 import com.mentorhub.enrollments.internal.service.MentorCandidateItem;
 import com.mentorhub.enrollments.internal.service.MentoredEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.NamedCohort;
 import com.mentorhub.enrollments.internal.service.OwnEnrollment;
 import com.mentorhub.enrollments.internal.service.TrackEnrollmentItem;
+import com.mentorhub.shared.ResultPage;
 import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
@@ -41,7 +41,7 @@ final class EnrollmentsMapper {
 
     private EnrollmentsMapper() {}
 
-    static TrackEnrollmentPage trackEnrollmentPage(EnrollmentPage<TrackEnrollmentItem> page) {
+    static TrackEnrollmentPage trackEnrollmentPage(ResultPage<TrackEnrollmentItem> page) {
         return new TrackEnrollmentPage(
                 page.items().stream().map(EnrollmentsMapper::trackEnrollment).toList(),
                 page.page(),
@@ -70,7 +70,7 @@ final class EnrollmentsMapper {
         return enrollment;
     }
 
-    static MentorAssignmentCandidatePage mentorCandidatePage(EnrollmentPage<MentorCandidateItem> page) {
+    static MentorAssignmentCandidatePage mentorCandidatePage(ResultPage<MentorCandidateItem> page) {
         return new MentorAssignmentCandidatePage(
                 page.items().stream()
                         .map(item -> new MentorAssignmentCandidate(
@@ -85,7 +85,7 @@ final class EnrollmentsMapper {
                 page.totalItems());
     }
 
-    static EnrollmentCandidatePage candidatePage(EnrollmentPage<DirectoryUser> page) {
+    static EnrollmentCandidatePage candidatePage(ResultPage<DirectoryUser> page) {
         return new EnrollmentCandidatePage(
                 page.items().stream()
                         .map(user -> new EnrollmentCandidate(
@@ -117,7 +117,7 @@ final class EnrollmentsMapper {
                 .toList());
     }
 
-    static MentoredEnrollmentPage mentoredEnrollmentPage(EnrollmentPage<MentoredEnrollmentItem> page) {
+    static MentoredEnrollmentPage mentoredEnrollmentPage(ResultPage<MentoredEnrollmentItem> page) {
         return new MentoredEnrollmentPage(
                 page.items().stream()
                         .map(item -> new MentoredEnrollment(
@@ -151,7 +151,7 @@ final class EnrollmentsMapper {
                         .toList());
     }
 
-    static CohortCandidatePage cohortCandidatePage(EnrollmentPage<CohortCandidateItem> page) {
+    static CohortCandidatePage cohortCandidatePage(ResultPage<CohortCandidateItem> page) {
         return new CohortCandidatePage(
                 page.items().stream()
                         .map(item -> new CohortCandidate(

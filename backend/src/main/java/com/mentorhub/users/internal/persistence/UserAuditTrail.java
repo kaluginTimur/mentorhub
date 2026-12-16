@@ -2,8 +2,8 @@ package com.mentorhub.users.internal.persistence;
 
 import com.mentorhub.audit.AuditEntry;
 import com.mentorhub.audit.AuditLog;
-import com.mentorhub.audit.AuditPage;
 import com.mentorhub.audit.RecordedAuditEntry;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.users.internal.domain.UserAuditAction;
 import com.mentorhub.users.internal.domain.UserChange;
 import java.util.Arrays;
@@ -59,13 +59,18 @@ public class UserAuditTrail {
                 jsonMapper.convertValue(change, DETAILS)));
     }
 
-    public UserChangePage find(UUID userId, int page, int size) {
-        AuditPage entries = auditLog.findBySubject(UserAuditAction.SUBJECT_TYPE, userId, page, size);
+    /**
+     * A page of the subject's entries, newest first. Entries the code cannot read are left out of {@code items} but
+     * counted in {@code totalItems}, so a page can hold fewer items than its size.
+     */
+    public CountedItems<RecordedUserChange> find(UUID userId, int page, int size) {
+        CountedItems<RecordedAuditEntry> entries =
+                auditLog.findBySubject(UserAuditAction.SUBJECT_TYPE, userId, page, size);
         List<RecordedUserChange> items = entries.items().stream()
                 .map(this::read)
                 .filter(Objects::nonNull)
                 .toList();
-        return new UserChangePage(items, entries.totalItems());
+        return new CountedItems<>(items, entries.totalItems());
     }
 
     private @Nullable RecordedUserChange read(RecordedAuditEntry entry) {

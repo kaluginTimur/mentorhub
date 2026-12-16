@@ -1,20 +1,21 @@
 package com.mentorhub.tracks.internal.service;
 
+import com.mentorhub.shared.CountedItems;
+import com.mentorhub.shared.SearchText;
 import com.mentorhub.tracks.ActiveEnrollments;
 import com.mentorhub.tracks.internal.TrackProblems;
 import com.mentorhub.tracks.internal.domain.TrackChange;
 import com.mentorhub.tracks.internal.domain.TrackField;
 import com.mentorhub.tracks.internal.domain.TrackStatus;
+import com.mentorhub.tracks.internal.persistence.RecordedTrackChange;
 import com.mentorhub.tracks.internal.persistence.StoredTrack;
 import com.mentorhub.tracks.internal.persistence.TrackAuditTrail;
-import com.mentorhub.tracks.internal.persistence.TrackChangePage;
 import com.mentorhub.tracks.internal.persistence.TrackCoordinator;
 import com.mentorhub.tracks.internal.persistence.TrackMentor;
 import com.mentorhub.tracks.internal.persistence.TrackRepository;
 import com.mentorhub.users.CoordinatorHistory;
 import com.mentorhub.users.CurrentUser;
 import com.mentorhub.users.CurrentUserProvider;
-import com.mentorhub.users.DirectoryPage;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.HistoryTrack;
 import com.mentorhub.users.Permission;
@@ -24,6 +25,7 @@ import com.mentorhub.users.UserDirectory;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;
+import com.mentorhub.web.Problems;
 import com.mentorhub.web.ValidationException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -113,7 +115,7 @@ public class TrackService {
      * Sets the code and the name independently; a value sent unchanged stays, and no change records nothing.
      *
      * @throws ValidationException for {@code code} or {@code name}
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}
      */
     @Transactional
     public TrackDetails update(UUID trackId, String code, String name) {
@@ -159,7 +161,7 @@ public class TrackService {
         if (tracks.find(trackId).isEmpty()) {
             throw new NotFoundException();
         }
-        TrackChangePage changes = auditTrail.find(trackId, page, size);
+        CountedItems<RecordedTrackChange> changes = auditTrail.find(trackId, page, size);
         Map<UUID, NamedUser> names = names(changes.items().stream()
                 .flatMap(change -> Stream.concat(
                         Stream.of(change.actorUserId(), namedUser(change.change()), mentor(change.change())),
@@ -186,7 +188,7 @@ public class TrackService {
     /**
      * The active users with the coordinator role who are not coordinators of the track.
      *
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}
      */
     @Transactional(readOnly = true)
     public List<DirectoryUser> candidates(UUID trackId) {
@@ -204,7 +206,7 @@ public class TrackService {
      * Names the user a coordinator of the track; naming a coordinator again changes and records nothing, even one no
      * longer eligible (TRK-6.3), so eligibility is checked only for a user not yet named.
      *
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED} or {@link TrackProblems#COORDINATOR_NOT_ELIGIBLE}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or {@link TrackProblems#COORDINATOR_NOT_ELIGIBLE}
      */
     @Transactional
     public TrackDetails addCoordinator(UUID trackId, UUID userId) {
@@ -229,7 +231,7 @@ public class TrackService {
      * Removes the user as a coordinator of the track; removing a user who is not one, or an unknown id, changes and
      * records nothing.
      *
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}
      */
     @Transactional
     public TrackDetails removeCoordinator(UUID trackId, UUID userId) {
@@ -248,11 +250,11 @@ public class TrackService {
      * @param q searched in the email, first and last name after trimming; blank means no search
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may not enroll on the track (ENR-1)
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}
      */
     @Transactional(readOnly = true)
-    public DirectoryPage mentorCandidates(UUID trackId, @Nullable String q, int page, int size) {
-        String text = searchText(q);
+    public CountedItems<DirectoryUser> mentorCandidates(UUID trackId, @Nullable String q, int page, int size) {
+        String text = SearchText.check(q, MAX_QUERY_LENGTH);
         StoredTrack track = tracks.find(trackId).orElseThrow(NotFoundException::new);
         checkMayEnroll(trackId);
         if (track.status() == TrackStatus.ARCHIVED) {
@@ -266,7 +268,7 @@ public class TrackService {
      * eligible (ENR-13.3), so eligibility is checked only for a user not yet named.
      *
      * @throws AccessDeniedException when the caller may not enroll on the track (ENR-1)
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED} or {@link TrackProblems#MENTOR_NOT_ELIGIBLE}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or {@link Problems#MENTOR_NOT_ELIGIBLE}
      */
     @Transactional
     public TrackDetails addMentor(UUID trackId, UUID userId) {
@@ -276,8 +278,7 @@ public class TrackService {
         }
         if (!userDirectory.isActiveWithRole(userId, Role.MENTOR)) {
             throw new ConflictException(
-                    TrackProblems.MENTOR_NOT_ELIGIBLE,
-                    "Only an active user with the mentor role can be named a mentor.");
+                    Problems.MENTOR_NOT_ELIGIBLE, "Only an active user with the mentor role can be named a mentor.");
         }
         if (tracks.addMentorIfAbsent(trackId, userId) > 0) {
             UUID actor = actor();
@@ -292,7 +293,7 @@ public class TrackService {
      * nothing.
      *
      * @throws AccessDeniedException when the caller may not enroll on the track (ENR-1)
-     * @throws ConflictException {@link TrackProblems#TRACK_ARCHIVED}, {@link TrackProblems#MENTOR_LEADS_ENROLLMENTS} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link TrackProblems#MENTOR_LEADS_ENROLLMENTS} or
      *     {@link TrackProblems#MENTOR_LEADS_COHORTS}, in this order
      */
     @Transactional
@@ -483,22 +484,7 @@ public class TrackService {
     }
 
     private static ConflictException trackArchived() {
-        return new ConflictException(TrackProblems.TRACK_ARCHIVED, "The track is archived; restore it to change it.");
-    }
-
-    private static @Nullable String searchText(@Nullable String q) {
-        if (q == null) {
-            return null;
-        }
-        String text = q.strip();
-        if (text.isEmpty()) {
-            return null;
-        }
-        if (text.codePointCount(0, text.length()) > MAX_QUERY_LENGTH) {
-            throw new ValidationException(
-                    List.of(new FieldViolation("q", "must be at most " + MAX_QUERY_LENGTH + " characters")));
-        }
-        return text;
+        return new ConflictException(Problems.TRACK_ARCHIVED, "The track is archived; restore it to change it.");
     }
 
     private static TrackValues validate(String code, String name) {

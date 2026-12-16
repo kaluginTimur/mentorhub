@@ -1,6 +1,6 @@
 package com.mentorhub.users.internal.service;
 
-import com.mentorhub.users.DirectoryPage;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.UserContact;
@@ -44,17 +44,17 @@ class UserDirectoryService implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
-    public DirectoryPage findUsers(Collection<UUID> userIds, int page, int size) {
+    public CountedItems<DirectoryUser> findUsers(Collection<UUID> userIds, int page, int size) {
         return findUsers(userIds, null, page, size);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public DirectoryPage findUsers(Collection<UUID> userIds, @Nullable String text, int page, int size) {
+    public CountedItems<DirectoryUser> findUsers(Collection<UUID> userIds, @Nullable String text, int page, int size) {
         if (userIds.isEmpty()) {
-            return new DirectoryPage(List.of(), 0);
+            return new CountedItems<>(List.of(), 0);
         }
-        return new DirectoryPage(
+        return new CountedItems<>(
                 users.findSummaryPage(userIds, text, size, offset(page, size)).stream()
                         .map(this::directoryUser)
                         .toList(),
@@ -69,9 +69,9 @@ class UserDirectoryService implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
-    public DirectoryPage findActiveUsersWithRole(
+    public CountedItems<DirectoryUser> findActiveUsersWithRole(
             Role role, @Nullable String text, Collection<UUID> excludedUserIds, int page, int size) {
-        return new DirectoryPage(
+        return new CountedItems<>(
                 users.findActiveWithRolePage(role, text, null, excludedUserIds, size, offset(page, size)).stream()
                         .map(this::directoryUser)
                         .toList(),
@@ -80,7 +80,7 @@ class UserDirectoryService implements UserDirectory {
 
     @Override
     @Transactional(readOnly = true)
-    public DirectoryPage findActiveUsersWithRoleAmong(
+    public CountedItems<DirectoryUser> findActiveUsersWithRoleAmong(
             Collection<UUID> userIds,
             Role role,
             @Nullable String text,
@@ -88,9 +88,9 @@ class UserDirectoryService implements UserDirectory {
             int page,
             int size) {
         if (userIds.isEmpty()) {
-            return new DirectoryPage(List.of(), 0);
+            return new CountedItems<>(List.of(), 0);
         }
-        return new DirectoryPage(
+        return new CountedItems<>(
                 users.findActiveWithRolePage(role, text, userIds, excludedUserIds, size, offset(page, size)).stream()
                         .map(this::directoryUser)
                         .toList(),

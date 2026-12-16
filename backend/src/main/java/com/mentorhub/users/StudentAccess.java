@@ -1,5 +1,6 @@
 package com.mentorhub.users;
 
+import com.mentorhub.shared.CountedItems;
 import java.util.Collection;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -63,7 +64,7 @@ public interface StudentAccess {
      * @param excludedUserIds the users with an active enrollment; bounded by the number of users
      * @param page zero-based
      */
-    DirectoryPage findEnrollmentCandidates(
+    CountedItems<DirectoryUser> findEnrollmentCandidates(
             @Nullable String text,
             Collection<UUID> formerStudentIds,
             Collection<UUID> excludedUserIds,

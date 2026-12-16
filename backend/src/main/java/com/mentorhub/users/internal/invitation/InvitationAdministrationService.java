@@ -1,6 +1,8 @@
 package com.mentorhub.users.internal.invitation;
 
 import com.mentorhub.mail.MailDelivery;
+import com.mentorhub.shared.ResultPage;
+import com.mentorhub.shared.SearchText;
 import com.mentorhub.users.CurrentUserProvider;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.Role;
@@ -16,7 +18,6 @@ import com.mentorhub.users.internal.persistence.StoredInvitationLink;
 import com.mentorhub.users.internal.persistence.UserName;
 import com.mentorhub.users.internal.persistence.UserRepository;
 import com.mentorhub.users.internal.service.HistoryActor;
-import com.mentorhub.users.internal.service.ResultPage;
 import com.mentorhub.users.internal.service.TextInput;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
@@ -148,10 +149,7 @@ public class InvitationAdministrationService {
     @Transactional(readOnly = true)
     public ResultPage<InvitationDetails> list(InvitationQuery query) {
         List<FieldViolation> errors = new ArrayList<>();
-        String text = TextInput.trimToNull(query.text());
-        if (text != null && TextInput.length(text) > MAX_QUERY_LENGTH) {
-            errors.add(new FieldViolation("q", "must be at most " + MAX_QUERY_LENGTH + " characters"));
-        }
+        String text = SearchText.check(query.text(), MAX_QUERY_LENGTH, errors);
         if (query.page() < 0) {
             errors.add(new FieldViolation("page", "must be greater than or equal to 0"));
         }

@@ -1,14 +1,17 @@
 package com.mentorhub.users.internal.service;
 
+import com.mentorhub.shared.CountedItems;
+import com.mentorhub.shared.ResultPage;
+import com.mentorhub.shared.SearchText;
 import com.mentorhub.users.CurrentUserProvider;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.internal.domain.DisableReason;
 import com.mentorhub.users.internal.domain.StoredRoles;
 import com.mentorhub.users.internal.domain.UserChange;
 import com.mentorhub.users.internal.domain.UserStatus;
+import com.mentorhub.users.internal.persistence.RecordedUserChange;
 import com.mentorhub.users.internal.persistence.StoredUser;
 import com.mentorhub.users.internal.persistence.UserAuditTrail;
-import com.mentorhub.users.internal.persistence.UserChangePage;
 import com.mentorhub.users.internal.persistence.UserName;
 import com.mentorhub.users.internal.persistence.UserRepository;
 import com.mentorhub.users.internal.persistence.UserSearch;
@@ -75,10 +78,7 @@ public class UserAdministrationService {
     @Transactional(readOnly = true)
     public ResultPage<UserListEntry> list(UserQuery query) {
         List<FieldViolation> errors = new ArrayList<>();
-        String text = TextInput.trimToNull(query.text());
-        if (text != null && TextInput.length(text) > MAX_QUERY_LENGTH) {
-            errors.add(new FieldViolation("q", "must be at most " + MAX_QUERY_LENGTH + " characters"));
-        }
+        String text = SearchText.check(query.text(), MAX_QUERY_LENGTH, errors);
         validatePage(query.page(), query.size(), errors);
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
@@ -112,7 +112,7 @@ public class UserAdministrationService {
         if (!users.exists(userId)) {
             throw new NotFoundException();
         }
-        UserChangePage changes = auditTrail.find(userId, page, size);
+        CountedItems<RecordedUserChange> changes = auditTrail.find(userId, page, size);
         Map<UUID, UserName> names = users.findNames(changes.items().stream()
                 .flatMap(change -> Stream.concat(
                         Stream.of(change.actorUserId(), inviter(change.change()), person(change.change())),

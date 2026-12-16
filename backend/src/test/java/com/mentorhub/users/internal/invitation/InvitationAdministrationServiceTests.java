@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.within;
 
+import com.mentorhub.shared.ResultPage;
 import com.mentorhub.support.IntegrationTest;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.Role;
@@ -19,7 +20,6 @@ import com.mentorhub.users.internal.persistence.InvitationEmailRepository;
 import com.mentorhub.users.internal.security.TestAuthentications;
 import com.mentorhub.users.internal.security.TestUsers;
 import com.mentorhub.users.internal.service.HistoryActor;
-import com.mentorhub.users.internal.service.ResultPage;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;

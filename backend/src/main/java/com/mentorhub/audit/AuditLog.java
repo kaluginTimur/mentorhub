@@ -1,5 +1,6 @@
 package com.mentorhub.audit;
 
+import com.mentorhub.shared.CountedItems;
 import java.util.UUID;
 
 /**
@@ -16,5 +17,5 @@ public interface AuditLog {
     void record(AuditEntry entry);
 
     /** The subject's entries, newest first. {@code page} is zero-based. */
-    AuditPage findBySubject(String subjectType, UUID subjectId, int page, int size);
+    CountedItems<RecordedAuditEntry> findBySubject(String subjectType, UUID subjectId, int page, int size);
 }
