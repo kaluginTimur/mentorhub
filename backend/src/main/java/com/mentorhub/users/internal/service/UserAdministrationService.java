@@ -285,6 +285,7 @@ public class UserAdministrationService {
             case UserChange.MentorRemoved(var mentorId, var _) -> mentorId;
             case UserChange.StudentAssigned(var studentId, var _) -> studentId;
             case UserChange.StudentRemoved(var studentId, var _) -> studentId;
+            case UserChange.StudentEnrollmentEnded ended -> ended.studentId();
             default -> null;
         };
     }

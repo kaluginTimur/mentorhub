@@ -136,6 +136,8 @@ final class UsersMapper {
         dto.setRolesAdded(null);
         dto.setRolesRemoved(null);
         dto.setChanges(null);
+        // TODO(mentors-leave-track-records T3): the end's entry carries its mentors.
+        dto.setMentors(null);
         switch (change) {
             case UserChange.Disabled(var reason, var comment) -> {
                 dto.setReason(disableReason(reason));
@@ -198,6 +200,13 @@ final class UsersMapper {
             case UserChange.StudentAssigned(var _, var track) -> {
                 dto.setUser(historyActor(entry.person()));
                 dto.setTrack(trackReference(track));
+            }
+            case UserChange.StudentEnrollmentEnded ended -> {
+                dto.setUser(historyActor(entry.person()));
+                dto.setTrack(trackReference(ended.track()));
+                dto.setCohort(cohortReference(ended.cohort()));
+                dto.setEndDate(ended.endDate());
+                dto.setOutcome(EnrollmentOutcome.valueOf(ended.outcome()));
             }
             case UserChange.StudentRemoved(var _, var track) -> {
                 dto.setUser(historyActor(entry.person()));

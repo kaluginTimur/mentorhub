@@ -105,6 +105,9 @@ export function describeEntry(entry: HistoryEntry): string {
         ? `Taken out of the cohort ${from.name} on ${trackName(entry)}`
         : `Cohort changed on ${trackName(entry)}`;
     }
+    case 'USER_STUDENT_ENROLLMENT_ENDED':
+      // Stub until task 5 writes the text.
+      return '';
     default: {
       const unreachable: never = entry.action;
       return unreachable;

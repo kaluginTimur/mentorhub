@@ -169,4 +169,26 @@ describe('describeTrackEntry', () => {
       'Returned the enrollment of Sam Student to active',
     );
   });
+
+  it('ENR-6.4 names the mentors who led the ended enrollment', () => {
+    const sam = { id: 'u1', name: 'Sam Student' };
+    const entry: TrackHistoryEntry = {
+      ...base,
+      action: 'TRACK_ENROLLMENT_ENDED',
+      user: sam,
+      endDate: '2026-06-29',
+      outcome: 'WITHDRAWN',
+      mentors: [
+        { id: 'm1', name: 'Mia Mentor' },
+        { id: 'm2', name: 'Max Mentor' },
+      ],
+    };
+
+    expect(describeTrackEntry(entry)).toBe(
+      'Ended the enrollment of Sam Student on 29 Jun 2026: Withdrawn; mentors: Mia Mentor, Max Mentor',
+    );
+    expect(describeTrackEntry({ ...entry, mentors: [] })).toBe(
+      'Ended the enrollment of Sam Student on 29 Jun 2026: Withdrawn',
+    );
+  });
 });

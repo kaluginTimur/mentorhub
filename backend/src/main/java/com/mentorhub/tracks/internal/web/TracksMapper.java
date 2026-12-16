@@ -105,6 +105,8 @@ final class TracksMapper {
                 historyActor(item.actor()));
         // The generated list starts empty; null leaves it out of the JSON when it does not apply.
         dto.setChanges(null);
+        // TODO(mentors-leave-track-records T3): the end's entry carries its mentors.
+        dto.setMentors(null);
         switch (change) {
             case com.mentorhub.tracks.internal.domain.TrackChange.Created(var code, var name) -> {
                 dto.setCode(code);

@@ -344,8 +344,13 @@ class CohortMentorsEndpointTests {
         cohorts.addMentor(foreignCohort, busy, admin);
         UUID ended = enrollments.enroll(student("s5@x.test", "Five"), track, admin, START);
         cohorts.put(ended, finishedCohort);
-        enrollments.end(ended, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
         cohorts.addMentor(finishedCohort, busy, admin);
+        assertThat(send(
+                        HttpMethod.POST,
+                        "/api/v1/enrollments/" + ended + "/end",
+                        "{\"endDate\": \"2026-11-01\", \"outcome\": \"GRADUATED\"}",
+                        "admin"))
+                .hasStatusOk();
 
         MvcTestResult result = send(
                 HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts/" + target + "/mentor-candidates", "", "admin");

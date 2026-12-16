@@ -19,6 +19,7 @@ Audited changes need a record: disabling and enabling users, role changes, profi
   - The details are what a reader needs to understand the change (a reason, added and removed roles, old and new values of changed fields). Content that has its own visibility rules (a note's body) is not copied into the details; the entry references the subject instead.
 - **Append-only in the database.** A trigger rejects `UPDATE` and `DELETE` on `audit_log`. The application has no code path that changes an entry.
 - **Referential integrity:** `actor_user_id` references `users` (users are never deleted). Foreign keys between tables of different modules are allowed: Spring Modulith verifies code dependencies, not the schema, and a foreign key only couples the schemas (a module extracted later would have to replace it). `subject_id` has no foreign key because it is polymorphic: depending on `subject_type` it points at different tables, and a foreign key references exactly one. The subject's module writes the entry in the same transaction as the change, so the subject exists.
+- **A record for people, not a source of data.** Entries are read by people, in a history; no behavior of the system reads them back (what a list shows, what a filter selects, who may access what). A past the product relies on, such as who led a student, is kept as data of the module that owns it.
 - **No global read endpoint.** The log is read only through per-subject views that the subject's module serves under the subject's own access rules: a user's history behind `USERS_READ` in `users`, later an enrollment's history in its own module with the enrollment's access checks. Each view maps the actions it knows into a typed contract and skips actions it does not know, with a warning, instead of failing (as decision 0004 does for unknown roles). A new action shown in a history extends that contract in the same change.
 
 ## Why
@@ -26,6 +27,7 @@ Audited changes need a record: disabling and enabling users, role changes, profi
 - A change without its entry cannot be committed, and a stored entry cannot be changed or deleted by the application.
 - Every module that writes audited changes depends on `audit`'s public API; `audit` depends on nothing.
 - Cost: a slow audit insert slows the change. The table has one insert per audited change, which is negligible at MentorHub's scale.
+- Behavior built on entries would break with a renamed action or a reshaped detail, entries cannot be corrected afterwards, and a history reads one subject at a time; data of the owning module has none of these limits.
 - A global audit view, retention and export are not possible without a later decision on their visibility rules.
 
 ## Rejected alternatives

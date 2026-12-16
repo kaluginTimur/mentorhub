@@ -120,16 +120,33 @@ class CohortEndEndpointTests {
             assertThat(read(narrowed, item(changed) + ".endDate")).containsExactly("2026-12-08");
             assertThat(read(narrowed, item(changed) + ".outcome")).containsExactly("GRADUATED");
         }
-        assertThat(read(narrowed, item(earlier) + ".mentors[*].id")).containsExactly(cohortMentor.toString());
-        assertThat(read(narrowed, item(active) + ".mentors[*].id"))
-                .containsExactlyInAnyOrder(cohortMentor.toString(), ownMentor.toString());
-        assertThat(read(narrowed, item(disabled) + ".mentors[*].id")).containsExactly(cohortMentor.toString());
+        assertThat(read(narrowed, "$.items[*].mentors[*].id")).isEmpty();
         MvcTestResult list = send(HttpMethod.GET, base + "/cohorts", "", "clara");
         assertThat(readInts(list, "$.items[?(@.id == '" + cohort + "')].enrollmentCount"))
                 .containsExactly(0);
         assertThat(readInts(list, "$.items[?(@.id == '" + cohort + "')].endedEnrollmentCount"))
                 .containsExactly(3);
-        assertThat(actions(base + "/history")).containsExactly("TRACK_ENROLLMENT_ENDED", "TRACK_ENROLLMENT_ENDED");
+        assertThat(read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id")).isEmpty();
+        assertThat(actions(base + "/history"))
+                .containsExactlyInAnyOrder(
+                        "TRACK_ENROLLMENT_ENDED", "TRACK_ENROLLMENT_ENDED", "TRACK_COHORT_MENTOR_REMOVED");
+        MvcTestResult trackHistory = send(HttpMethod.GET, base + "/history", "", "admin");
+        assertThat(read(
+                        trackHistory,
+                        "$.items[?(@.action == 'TRACK_ENROLLMENT_ENDED' && @.user.id == '" + activeStudent
+                                + "')].mentors[*].id"))
+                .containsExactlyInAnyOrder(cohortMentor.toString(), ownMentor.toString());
+        assertThat(read(
+                        trackHistory,
+                        "$.items[?(@.action == 'TRACK_ENROLLMENT_ENDED' && @.user.id == '" + disabledStudent
+                                + "')].mentors[*].id"))
+                .containsExactly(cohortMentor.toString());
+        assertThat(actions("/api/v1/users/" + cohortMentor + "/history"))
+                .containsExactlyInAnyOrder(
+                        "USER_STUDENT_ENROLLMENT_ENDED",
+                        "USER_STUDENT_ENROLLMENT_ENDED",
+                        "USER_COHORT_MENTOR_REMOVED");
+        assertThat(actions("/api/v1/users/" + ownMentor + "/history")).containsExactly("USER_STUDENT_ENROLLMENT_ENDED");
         assertThat(actions("/api/v1/users/" + activeStudent + "/history"))
                 .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");
         assertThat(actions("/api/v1/users/" + disabledStudent + "/history"))
@@ -142,7 +159,7 @@ class CohortEndEndpointTests {
         assertThat(disabled2).bodyJson().extractingPath("$.disabledReason").isEqualTo("SECURITY");
         assertThat(disabled2).bodyJson().extractingPath("$.roles").asArray().isEmpty();
         assertThat(actions("/api/v1/users/" + earlierStudent + "/history")).isEmpty();
-        assertThat(users.count("audit_log")).isEqualTo(7);
+        assertThat(users.count("audit_log")).isEqualTo(12);
         for (String mentor : List.of("cora", "olga")) {
             MvcTestResult students = send(HttpMethod.GET, "/api/v1/me/students", "", mentor);
             assertThat(students).hasStatusOk();

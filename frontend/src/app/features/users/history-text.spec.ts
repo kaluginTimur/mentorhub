@@ -231,4 +231,69 @@ describe('describeEntry', () => {
       'Enrollment on QA · Quality Assurance returned to active',
     );
   });
+  // ENR-6.4: the end names the mentors who led the enrollment, and each of them has the end in their own history.
+  describe('ENR-6.4 the end of an enrollment names its mentors', () => {
+    const track = { id: 't1', code: 'QA', name: 'Quality Assurance' };
+    const mia = { id: 'm1', name: 'Mia Mentor' };
+    const max = { id: 'm2', name: 'Max Mentor' };
+
+    it('ENR-6.4 names the mentors in the end of the student\'s own enrollment', () => {
+      expect(
+        describeEntry({
+          ...base,
+          action: 'USER_ENROLLMENT_ENDED',
+          track,
+          endDate: '2026-06-29',
+          outcome: 'EXPELLED',
+          mentors: [mia, max],
+        }),
+      ).toBe(
+        'Ended the enrollment on QA · Quality Assurance on 29 Jun 2026: Expelled; mentors: Mia Mentor, Max Mentor',
+      );
+    });
+
+    it('ENR-6.4 adds nothing for an end without mentors', () => {
+      expect(
+        describeEntry({
+          ...base,
+          action: 'USER_ENROLLMENT_ENDED',
+          track,
+          endDate: '2026-06-29',
+          outcome: 'EXPELLED',
+          mentors: [],
+        }),
+      ).toBe('Ended the enrollment on QA · Quality Assurance on 29 Jun 2026: Expelled');
+    });
+
+    it('ENR-6.4 tells a mentor that the enrollment of a student they led ended, with its cohort', () => {
+      expect(
+        describeEntry({
+          ...base,
+          action: 'USER_STUDENT_ENROLLMENT_ENDED',
+          track,
+          user: { id: 's1', name: 'Sam Student' },
+          cohort: { id: 'c1', name: 'Spring 2026' },
+          endDate: '2026-06-29',
+          outcome: 'GRADUATED',
+        }),
+      ).toBe(
+        'The enrollment of Sam Student on QA · Quality Assurance, in the cohort Spring 2026, ended on 29 Jun 2026: Graduated',
+      );
+    });
+
+    it('ENR-6.4 leaves the cohort out of an end of an enrollment in none', () => {
+      expect(
+        describeEntry({
+          ...base,
+          action: 'USER_STUDENT_ENROLLMENT_ENDED',
+          track,
+          user: { id: 's1', name: 'Sam Student' },
+          endDate: '2026-06-29',
+          outcome: 'WITHDRAWN',
+        }),
+      ).toBe(
+        'The enrollment of Sam Student on QA · Quality Assurance ended on 29 Jun 2026: Withdrawn',
+      );
+    });
+  });
 });

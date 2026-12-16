@@ -111,11 +111,11 @@ class EnrollmentEndEndpointTests {
         assertThat(list).bodyJson().extractingPath("$.items[0].endDate").isEqualTo("2026-12-08");
         assertThat(list).bodyJson().extractingPath("$.items[0].outcome").isEqualTo("GRADUATED");
         assertThat(list).bodyJson().extractingPath("$.items[0].cohort.id").isEqualTo(cohort.toString());
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[0].mentors[*].id")
-                .asArray()
-                .containsExactly(mentor.toString());
+        assertThat(list).bodyJson().extractingPath("$.items[0].mentors").asArray().isEmpty();
+        MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "clara");
+        List<Map<String, Object>> trackEnded = entries(history, "TRACK_ENROLLMENT_ENDED");
+        assertThat(trackEnded).hasSize(1);
+        assertThat(mentorIds(trackEnded.get(0))).containsExactly(mentor.toString());
         MvcTestResult candidates =
                 send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollment-candidates", "", "clara");
         assertThat(candidates)
@@ -229,20 +229,24 @@ class EnrollmentEndEndpointTests {
         UUID clara = coordinator("clara@x.test", "clara");
         UUID track = tracks.active("QA", "Quality Assurance");
         tracks.addCoordinator(track, clara);
-        UUID kept = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
-        users.link(kept, "mia");
-        UUID gone = person("zed@x.test", "Zed", "Gone", UserStatus.ACTIVE, Role.MENTOR);
+        UUID own = person("zed@x.test", "Zed", "Own", UserStatus.ACTIVE, Role.MENTOR);
+        users.link(own, "zed");
         UUID viaCohort = person("cora@x.test", "Cora", "Cohort", UserStatus.ACTIVE, Role.MENTOR);
-        tracks.addMentor(track, kept);
+        users.link(viaCohort, "cora");
+        tracks.addMentor(track, own);
         tracks.addMentor(track, viaCohort);
-        UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
         UUID cohort = cohorts.create(track, "Spring", START);
         cohorts.addMentor(cohort, viaCohort, admin);
-        UUID enrollment = enrollments.enroll(student, track, admin, START);
+        UUID enrollment = enrollments.enroll(
+                person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        UUID other = enrollments.enroll(
+                person("bo@x.test", "Bo", "Other", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
         cohorts.put(enrollment, cohort);
-        enrollments.addMentor(enrollment, kept, admin);
-        enrollments.addMentor(enrollment, gone, admin);
-        enrollments.end(enrollment, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        cohorts.put(other, cohort);
+        assertThat(send(HttpMethod.PUT, "/api/v1/enrollments/" + enrollment + "/mentors/" + own, "", "admin"))
+                .hasStatusOk();
+        assertThat(end(enrollment, LocalDate.of(2026, 11, 1), "GRADUATED", "clara"))
+                .hasStatusOk();
 
         MvcTestResult returned = giveBack(enrollment, "clara");
 
@@ -253,19 +257,17 @@ class EnrollmentEndEndpointTests {
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "clara");
         assertThat(list)
                 .bodyJson()
-                .extractingPath("$.items[0].mentors[*].id")
+                .extractingPath("$.items[?(@.id == '" + enrollment + "')].mentors[*].id")
                 .asArray()
-                .containsExactly(viaCohort.toString(), kept.toString());
-        MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "clara");
-        List<Map<String, Object>> removals = entries(history, "TRACK_ENROLLMENT_MENTOR_REMOVED");
-        assertThat(removals).hasSize(1);
-        assertThat(path(removals.get(0), "mentor", "id")).isEqualTo(gone.toString());
-        MvcTestResult students = send(HttpMethod.GET, "/api/v1/me/students", "", "mia");
-        assertThat(students)
+                .containsExactly(viaCohort.toString());
+        MvcTestResult ofCohortMentor = send(HttpMethod.GET, "/api/v1/me/students", "", "cora");
+        assertThat(ofCohortMentor)
                 .bodyJson()
                 .extractingPath("$.items[*].id")
                 .asArray()
-                .containsExactly(enrollment.toString());
+                .contains(enrollment.toString());
+        MvcTestResult ofFormerMentor = send(HttpMethod.GET, "/api/v1/me/students", "", "zed");
+        assertThat(ofFormerMentor).bodyJson().extractingPath("$.items").asArray().isEmpty();
     }
 
     @Test
@@ -347,13 +349,19 @@ class EnrollmentEndEndpointTests {
         UUID track = tracks.active("QA", "Quality Assurance");
         tracks.addCoordinator(track, clara);
         UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
-        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
-        tracks.addMentor(track, mentor);
+        UUID own = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        UUID viaCohort = person("cora@x.test", "Cora", "Cohort", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(track, own);
+        tracks.addMentor(track, viaCohort);
+        UUID cohort = cohorts.create(track, "Spring", START);
+        cohorts.addMentor(cohort, viaCohort, admin);
         UUID enrollment = enrollments.enroll(student, track, admin, START);
-        enrollments.addMentor(enrollment, mentor, admin);
+        UUID other = enrollments.enroll(
+                person("bo@x.test", "Bo", "Other", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        cohorts.put(enrollment, cohort);
+        cohorts.put(other, cohort);
+        enrollments.addMentor(enrollment, own, admin);
         assertThat(end(enrollment, TODAY, "GRADUATED", "clara")).hasStatusOk();
-        assertThat(send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + mentor, "", "admin"))
-                .hasStatusOk();
         assertThat(giveBack(enrollment, "admin")).hasStatusOk();
         assertThat(send(
                         HttpMethod.PUT,
@@ -364,13 +372,15 @@ class EnrollmentEndEndpointTests {
 
         MvcTestResult onTrack = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "admin");
         MvcTestResult onStudent = send(HttpMethod.GET, "/api/v1/users/" + student + "/history", "", "admin");
-        MvcTestResult onMentor = send(HttpMethod.GET, "/api/v1/users/" + mentor + "/history", "", "admin");
+        MvcTestResult onOwn = send(HttpMethod.GET, "/api/v1/users/" + own + "/history", "", "admin");
+        MvcTestResult onViaCohort = send(HttpMethod.GET, "/api/v1/users/" + viaCohort + "/history", "", "admin");
 
         List<Map<String, Object>> trackEnded = entries(onTrack, "TRACK_ENROLLMENT_ENDED");
         assertThat(trackEnded).hasSize(1);
         assertThat(path(trackEnded.get(0), "actor", "id")).isEqualTo(clara.toString());
         assertThat(path(trackEnded.get(0), "user", "id")).isEqualTo(student.toString());
         assertThat(trackEnded.get(0)).containsEntry("endDate", "2026-12-08").containsEntry("outcome", "GRADUATED");
+        assertThat(mentorIds(trackEnded.get(0))).containsExactlyInAnyOrder(own.toString(), viaCohort.toString());
         List<Map<String, Object>> trackReturned = entries(onTrack, "TRACK_ENROLLMENT_RETURNED");
         assertThat(trackReturned).hasSize(1);
         assertThat(path(trackReturned.get(0), "actor", "id")).isEqualTo(admin.toString());
@@ -380,25 +390,35 @@ class EnrollmentEndEndpointTests {
         assertThat(userEnded).hasSize(1);
         assertThat(path(userEnded.get(0), "actor", "id")).isEqualTo(clara.toString());
         assertThat(userEnded.get(0)).containsEntry("endDate", "2026-12-08").containsEntry("outcome", "GRADUATED");
+        assertThat(mentorIds(userEnded.get(0))).containsExactlyInAnyOrder(own.toString(), viaCohort.toString());
         assertOldTrack(userEnded.get(0), track);
         List<Map<String, Object>> userReturned = entries(onStudent, "USER_ENROLLMENT_RETURNED");
         assertThat(userReturned).hasSize(1);
         assertThat(path(userReturned.get(0), "actor", "id")).isEqualTo(admin.toString());
         assertOldTrack(userReturned.get(0), track);
 
-        List<Map<String, Object>> trackRemoved = entries(onTrack, "TRACK_ENROLLMENT_MENTOR_REMOVED");
-        assertThat(trackRemoved).hasSize(1);
-        assertThat(path(trackRemoved.get(0), "actor", "id")).isEqualTo(admin.toString());
-        assertThat(path(trackRemoved.get(0), "user", "id")).isEqualTo(student.toString());
-        assertThat(path(trackRemoved.get(0), "mentor", "id")).isEqualTo(mentor.toString());
-        List<Map<String, Object>> studentRemoved = entries(onStudent, "USER_MENTOR_REMOVED");
-        assertThat(studentRemoved).hasSize(1);
-        assertThat(path(studentRemoved.get(0), "actor", "id")).isEqualTo(admin.toString());
-        assertThat(path(studentRemoved.get(0), "mentor", "id")).isEqualTo(mentor.toString());
-        List<Map<String, Object>> mentorRemoved = entries(onMentor, "USER_STUDENT_REMOVED");
-        assertThat(mentorRemoved).hasSize(1);
-        assertThat(path(mentorRemoved.get(0), "actor", "id")).isEqualTo(admin.toString());
-        assertThat(path(mentorRemoved.get(0), "user", "id")).isEqualTo(student.toString());
+        for (MvcTestResult onMentor : List.of(onOwn, onViaCohort)) {
+            List<Map<String, Object>> mentorEnded = entries(onMentor, "USER_STUDENT_ENROLLMENT_ENDED");
+            assertThat(mentorEnded).hasSize(1);
+            Map<String, Object> entry = mentorEnded.get(0);
+            assertThat(path(entry, "actor", "id")).isEqualTo(clara.toString());
+            assertThat(path(entry, "user", "id")).isEqualTo(student.toString());
+            assertOldTrack(entry, track);
+            assertThat(path(entry, "cohort", "id")).isEqualTo(cohort.toString());
+            assertThat(path(entry, "cohort", "name")).isEqualTo("Spring");
+            assertThat(entry).containsEntry("endDate", "2026-12-08").containsEntry("outcome", "GRADUATED");
+            assertThat(entries(onMentor, "USER_ENROLLMENT_RETURNED")).isEmpty();
+            assertThat(entries(onMentor, "USER_STUDENT_REMOVED")).isEmpty();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> mentorIds(Map<String, Object> entry) {
+        List<Map<String, Object>> mentors = (List<Map<String, Object>>) entry.get("mentors");
+        if (mentors == null) {
+            return List.of();
+        }
+        return mentors.stream().map(m -> (String) m.get("id")).toList();
     }
 
     private static void assertOldTrack(Map<String, Object> entry, UUID track) {

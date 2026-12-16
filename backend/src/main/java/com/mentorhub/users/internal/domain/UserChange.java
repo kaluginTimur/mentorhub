@@ -267,6 +267,31 @@ public sealed interface UserChange {
     }
 
     /**
+     * The student's enrollment on the track, which the user led as a mentor of it or of its cohort, was ended; the
+     * track and the cohort are given with their names at that moment.
+     *
+     * @param studentId {@code users.id} of the student
+     * @param cohort the enrollment's cohort; {@code null} for none
+     * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record StudentEnrollmentEnded(
+            UUID studentId, HistoryTrack track, @Nullable CohortRef cohort, LocalDate endDate, String outcome)
+            implements UserChange {
+        public StudentEnrollmentEnded {
+            Objects.requireNonNull(studentId, "studentId");
+            Objects.requireNonNull(track, "track");
+            Objects.requireNonNull(endDate, "endDate");
+            Objects.requireNonNull(outcome, "outcome");
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_STUDENT_ENROLLMENT_ENDED;
+        }
+    }
+
+    /**
      * The user was removed as a mentor of the student's enrollment on the track, given with its code and name at that
      * moment.
      *
