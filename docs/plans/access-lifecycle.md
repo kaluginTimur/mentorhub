@@ -56,8 +56,8 @@ Size: about 8 to 10 scenarios expected; if `/spec` finds more, split into closin
 |---|---|---|---|
 | 1. Contract: `EnrollmentCandidate` marks and the descriptions above | ENR-3.1, ENR-18.4 | backend-dev | done |
 | 2. Red tests, backend and frontend | all below | test-engineer | done |
-| 3. Backend: ENR-18 on end, cohort end, return and enrollment; candidates; per-student ordering; audit; sample center (no checkpoint, by the owner's decision) | ENR-18.1 to ENR-18.5, ENR-2.3, ENR-3.1, ENR-17.7, COH-11.1, and existing end and return scenarios that now see access entries | backend-dev | in progress |
-| 4. Frontend: candidate marks, end-dialog warnings, student marks only on active enrollments; after task 3 | ENR-7, COH-8 | frontend-dev | pending |
+| 3. Backend: ENR-18 on end, cohort end, return and enrollment; candidates; per-student ordering; audit; sample center (no checkpoint, by the owner's decision) | ENR-18.1 to ENR-18.5, ENR-2.3, ENR-3.1, ENR-17.7, COH-11.1, and existing end and return scenarios that now see access entries | backend-dev | done |
+| 4. Frontend: candidate marks, end-dialog warnings, student marks only on active enrollments; after task 3 | ENR-7, COH-8 | frontend-dev | in progress |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -70,6 +70,9 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 2 → task 3: new tests in `AccessLifecycleEndpointTests`; ENR-16.5 and COH-11.4 now expect `USER_ENROLLMENT_ENDED`, `USER_ROLES_CHANGED`, `USER_DISABLED` (order unpinned); `TestUsers.disable(userId, reason)` added. ENR-2.3 and ENR-3.1 already pass (regression guards); ENR-18.5 is a race and may pass by chance before the code.
 - Task 2 → task 4: frontend client regenerated (git-ignored); 5 red specs: end-dialog warnings (enrollment, COH-8.3 cohort), candidate marks in the enroll dialog, student marks only on active enrollments (track list, mentor's students).
 - Test engineer's doubt, read by the coordinator against ENR-18: a return gives the student role to the enrollment's student who lacks it, whatever other roles they hold ("gives the student role back to a student who lacks it"; decision of 2026-12-16 on returns). The old half of ENR-17.7 that returned a mentor-only user is dropped; no scenario covers that case. To mention to the owner at the final stop.
+- Task 3: ENR-18 lives in `users` (`StudentAccess`, `StudentAccessService`, `StudyEnd`) and in `enrollments` (`StudyAccess`, the one place applying it); lock order: track row, then the students' user rows (`for no key update`) in id order; cohort end locks all its active students. Sample center: Henry Ellis (`GRADUATED`), Lily Barnes (`EXPELLED`), Owen Fisher (`LEFT_PROGRAM`) are former students without roles, disabled by their ends, candidates with a mark; the Student persona ended Frontend Development and is enrolled on Quality Assurance. Lily Barnes's and Noah Bennett's disable comments are gone (an end leaves no comment). Refusal detail of `student-not-eligible`: "Only an active user with the student role or a former student can be enrolled."
+- Task 3 → task 4: a former student candidate comes with `disabled=true`, `studentRole=false`.
+- ENR-18.1 test fixed by the test engineer, as `docs/process.md` Tests says for an unambiguous requirement: it called `GET /api/v1/me`, which IDN-3.2 exempts; it now calls `GET /api/v1/me/enrollments`. No other test changed after the red commit.
 - The contract says "holds no other role", leaving "a role the running version knows" to ENR-18 and decision 0004.
 
 ## Red tests
@@ -95,10 +98,10 @@ Commit: see `git log` (the commit after the plan gate: requirements, contract, p
 
 ## Handover
 
-- Waiting for: `backend-dev` on task 3; then task 4, screen runs, review and verification without stops (owner's decision); final stop for the owner.
-- To read: this plan; `git log` for the red commit.
-- Documents changed (since the last stop): `docs/plans/access-lifecycle.md` (decisions, tasks, notes); the red commit holds requirements, contract and tests.
-- State: tasks 1 and 2 done and committed with the red tests; task 3 in progress.
+- Waiting for: `frontend-dev` on task 4; then screen runs, review and verification without stops (owner's decision); final stop for the owner.
+- To read: this plan; `git log` for the red and backend commits.
+- Documents changed (since the last stop): `docs/plans/access-lifecycle.md`; backend code and sample data in the backend commit.
+- State: tasks 1 to 3 done and committed; backend verify green (1033 tests).
 - Open questions: none.
 
 ## Agents
@@ -106,5 +109,6 @@ Commit: see `git log` (the commit after the plan gate: requirements, contract, p
 | Agent | Model | Id | Phase |
 |---|---|---|---|
 | reviewer | opus | accebd1dc013f8d29 | spec: requirements review |
-| backend-dev | default | a669ab1ff5bb8d683 | plan: task 1, contract; implementation: task 3 |
+| backend-dev | default | a669ab1ff5bb8d683 | plan: task 1, contract; implementation: task 3 (151k, done) |
 | test-engineer | default | a0963cedbb014172a | implementation: task 2 (151k, done) |
+| test-engineer | default | a81b91814f9b4fe74 | implementation: ENR-18.1 test fix |

@@ -88,9 +88,12 @@ final class EnrollmentsMapper {
     static EnrollmentCandidatePage candidatePage(EnrollmentPage<DirectoryUser> page) {
         return new EnrollmentCandidatePage(
                 page.items().stream()
-                        // Placeholder marks until task 3 lists former students: today every candidate is an
-                        // active user with the student role.
-                        .map(user -> new EnrollmentCandidate(user.id(), user.name(), user.email(), false, true))
+                        .map(user -> new EnrollmentCandidate(
+                                user.id(),
+                                user.name(),
+                                user.email(),
+                                user.disabled(),
+                                user.roles().contains(Role.STUDENT)))
                         .toList(),
                 page.page(),
                 page.size(),

@@ -132,6 +132,10 @@ class UserDirectoryService implements UserDirectory {
     }
 
     private DirectoryUser directoryUser(StoredUserSummary user) {
+        return directoryUser(user, storedRoles);
+    }
+
+    static DirectoryUser directoryUser(StoredUserSummary user, StoredRoles storedRoles) {
         return new DirectoryUser(
                 user.id(),
                 name(user.id(), user.email(), user.firstName(), user.lastName()),

@@ -100,7 +100,9 @@ class AccessLifecycleEndpointTests {
             assertThat(user).bodyJson().extractingPath("$.disabledReason").isEqualTo(reasons[i]);
             assertThat(user).bodyJson().extractingPath("$.roles").asArray().isEmpty();
             assertProblem(
-                    send(HttpMethod.GET, "/api/v1/me", "", "student" + i), HttpStatus.FORBIDDEN, Problems.ACCESS_ENDED);
+                    send(HttpMethod.GET, "/api/v1/me/enrollments", "", "student" + i),
+                    HttpStatus.FORBIDDEN,
+                    Problems.ACCESS_ENDED);
             List<Map<String, Object>> removed = entries(student, "USER_ROLES_CHANGED");
             assertThat(removed).hasSize(1);
             assertThat(removed.get(0)).containsEntry("rolesRemoved", List.of("STUDENT"));

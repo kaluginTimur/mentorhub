@@ -249,6 +249,25 @@ public class EnrollmentRepository {
                 .list();
     }
 
+    /** The students who have an ended enrollment and no active one, on any track. */
+    public List<UUID> findFormerStudentIds() {
+        return jdbc.sql("""
+                        select student_id from enrollments
+                        group by student_id
+                        having bool_and(status = 'ENDED')
+                        """)
+                .query((rs, rowNum) -> rs.getObject("student_id", UUID.class))
+                .list();
+    }
+
+    /** Whether the student has an ended enrollment and no active one, on any track. */
+    public boolean isFormerStudent(UUID studentId) {
+        return jdbc.sql("""
+                        select coalesce(bool_and(status = 'ENDED'), false)
+                        from enrollments where student_id = :studentId
+                        """).param("studentId", studentId).query(Boolean.class).single();
+    }
+
     public boolean existActiveOnTrack(UUID trackId) {
         return jdbc.sql("select exists (select 1 from enrollments where track_id = :trackId and status = 'ACTIVE')")
                 .param("trackId", trackId)

@@ -292,6 +292,41 @@ public class UserRepository {
                 .single();
     }
 
+    /**
+     * A page of the users who may be enrolled, sorted by name ({@link #NAME_ORDER}): the active users with the student
+     * role, and those among {@code formerIds} who hold no known role other than the student role and are active or
+     * disabled with one of {@code studyEndReasons}; except the excluded ids.
+     *
+     * @param text as {@link UserSearch#text()}, or {@code null} for no search
+     */
+    public List<StoredUserSummary> findEnrollmentCandidatePage(
+            @Nullable String text,
+            Collection<UUID> formerIds,
+            Collection<DisableReason> studyEndReasons,
+            Collection<UUID> excludedUserIds,
+            int limit,
+            long offset) {
+        Map<String, Object> params = candidateParams(text, formerIds, studyEndReasons, excludedUserIds);
+        params.put("limit", limit);
+        params.put("offset", offset);
+        return withRoleNames(
+                jdbc.sql(SUMMARY_SELECT + candidateWhere(text) + NAME_ORDER + "limit :limit offset :offset")
+                        .params(params)
+                        .query(UserRepository::summaryWithoutRoles)
+                        .list());
+    }
+
+    public long countEnrollmentCandidates(
+            @Nullable String text,
+            Collection<UUID> formerIds,
+            Collection<DisableReason> studyEndReasons,
+            Collection<UUID> excludedUserIds) {
+        return jdbc.sql("select count(*) from users u\n" + candidateWhere(text))
+                .params(candidateParams(text, formerIds, studyEndReasons, excludedUserIds))
+                .query(Long.class)
+                .single();
+    }
+
     /** The contacts of the users with the given ids who are active and hold the role. */
     public List<StoredContact> findActiveContactsWithRole(Collection<UUID> userIds, Role role) {
         return jdbc.sql("""
@@ -580,6 +615,42 @@ public class UserRepository {
         if (amongUserIds != null) {
             params.put("among", UuidArray.of(amongUserIds));
         }
+        if (text != null) {
+            params.put("pattern", LikePatterns.contains(text));
+        }
+        return params;
+    }
+
+    private static String candidateWhere(@Nullable String text) {
+        String where = """
+                where u.id <> all(:excluded)
+                  and ((u.status = 'ACTIVE'
+                        and exists (select 1 from user_roles ur where ur.user_id = u.id and ur.role = :student))
+                       or (u.id = any(:former)
+                           and not exists (select 1 from user_roles ur where ur.user_id = u.id and ur.role in (:others))
+                           and (u.status = 'ACTIVE' or u.disabled_reason in (:reasons))))
+                """;
+        return text == null ? where : where + """
+                          and (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
+                               or u.last_name ilike :pattern escape '\\')
+                        """;
+    }
+
+    private static Map<String, Object> candidateParams(
+            @Nullable String text,
+            Collection<UUID> formerIds,
+            Collection<DisableReason> studyEndReasons,
+            Collection<UUID> excludedUserIds) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("excluded", UuidArray.of(excludedUserIds));
+        params.put("former", UuidArray.of(formerIds));
+        params.put("student", Role.STUDENT.name());
+        params.put(
+                "others",
+                KNOWN_ROLES.stream()
+                        .filter(role -> !role.equals(Role.STUDENT.name()))
+                        .toList());
+        params.put("reasons", studyEndReasons.stream().map(DisableReason::name).toList());
         if (text != null) {
             params.put("pattern", LikePatterns.contains(text));
         }

@@ -13,7 +13,10 @@
 --                                              9e00 and 9f00 a mentor of a cohort assigned, 9e01 and 9f01 removed,
 --                                              about the track and the mentor, with the number of the assignment;
 --                                              9101 and 9201 an enrollment ended, 9102 and 9202 returned, about the
---                                              track and the student, with the number of the enrollment
+--                                              track and the student, with the number of the enrollment; the
+--                                              student's access that followed (ENR-18), with the number of the
+--                                              enrollment: 9203 and 9204 the roles and the status after an end, 9205
+--                                              and 9206 after a return, 9207 and 9208 after an enrollment
 --   cohorts      00000000-0000-4000-9900-...   1 to 99
 --
 -- Every enrollment is one the application could have recorded: the student was active with the student role, the
@@ -22,9 +25,10 @@
 -- restored before), Frontend Development and the enrollments all agree. Software Engineering has more than one page;
 -- Quality Assurance holds the Student persona, Ruby Hughes since disabled and Helen Park, who lost the student role
 -- when she came back as a mentor; QA Automation has one student and no coordinator to contact; DevOps has none. James
--- Porter, Mason Ward and the students who joined in the last two weeks are the candidates. Ended enrollments of each
--- outcome are among them: the Student persona has an ended one on Frontend Development besides her
--- active one, and Henry Ellis has only an ended one.
+-- Porter, Mason Ward and the students who joined in the last two weeks are the candidates, and so are the former
+-- students Henry Ellis, Lily Barnes and Owen Fisher, disabled by the end of their study (ENR-18). Ended enrollments of
+-- each outcome are among them: the Student persona has an ended one on Frontend Development besides her active one,
+-- on which she was enrolled again, and Henry Ellis has only an ended one.
 --
 -- The cohorts (COH). Software Engineering has four: Intake A and Intake B with students, the Evening Intake whose only
 -- enrollment has ended, and Intake C starting in about seven weeks, still empty; a misspelled Intake B was deleted at
@@ -136,7 +140,7 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
      -- The enrollments that have ended (ENR-16), each after every other change of it below, by a coordinator of its
      -- track while the track was active, with an end date not before the start date nor after the day it was
      -- recorded. Lily Barnes was expelled from Intake A and Owen Fisher withdrew from the Evening Intake, whose
-     -- enrollments have thus all ended, each a day before being disabled (users.sql); Henry Ellis graduated from
+     -- enrollments have thus all ended, each disabled by the end (ENR-18, below); Henry Ellis graduated from
      -- Quality Assurance, recorded two days later; the Student persona withdrew from Frontend Development, before it
      -- was archived, and moved to Quality Assurance.
      ended (n, outcome, end_ago, ended_by, ended_ago) as (
@@ -524,7 +528,7 @@ from event c
                                      limit 1), created.details ->> 'name')) as reference) track;
 
 -- The ends of the enrollments (ENR-16) and the returns (ENR-17). The ended enrollments are ended above; Noah
--- Bennett's enrollment was ended when he left and returned when he came back (users.sql), by a coordinator of the
+-- Bennett's enrollment was ended when he left and returned when he came back, by a coordinator of the
 -- track, its mentors still mentors of the track, so that the return removed none.
 with returned (enrollment, outcome, end_ago, ended_by, ended_ago, returned_by, returned_ago) as (
     values (3, 'WITHDRAWN', interval '121 days', 'coordinator@mentorhub.local', interval '121 days',
@@ -591,3 +595,33 @@ from event c
                                        and u.occurred_at < c.occurred_at
                                      order by u.occurred_at desc
                                      limit 1), created.details ->> 'name')) as reference) track;
+
+-- The student's access that followed each end, return and enrollment (ENR-18), in the student's history right after
+-- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Henry Ellis
+-- and Owen Fisher were left without an active enrollment and disabled with the reason of the outcome; Noah Bennett too,
+-- until his return gave his access back; the Student persona until she was enrolled on Quality Assurance.
+insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
+select ('00000000-0000-4000-920' || s.kind || '-' || lpad(s.n::text, 12, '0'))::uuid,
+       change.occurred_at + s.step * interval '1 millisecond',
+       change.actor_user_id,
+       s.action,
+       'USER',
+       change.subject_id,
+       s.details::jsonb
+from (values (6, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (6, '1', 4, 2, 'USER_DISABLED', '{"reason": "EXPELLED"}'),
+             (35, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (35, '1', 4, 2, 'USER_DISABLED', '{"reason": "GRADUATED"}'),
+             (37, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (37, '1', 4, 2, 'USER_DISABLED', '{"reason": "LEFT_PROGRAM"}'),
+             (36, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (36, '1', 4, 2, 'USER_DISABLED', '{"reason": "LEFT_PROGRAM"}'),
+             (29, '0', 7, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": ["STUDENT"], "rolesRemoved": []}'),
+             (29, '0', 8, 2, 'USER_ENABLED', '{"reason": "LEFT_PROGRAM"}'),
+             (3, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (3, '1', 4, 2, 'USER_DISABLED', '{"reason": "LEFT_PROGRAM"}'),
+             (3, '2', 5, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": ["STUDENT"], "rolesRemoved": []}'),
+             (3, '2', 6, 2, 'USER_ENABLED', '{"reason": "LEFT_PROGRAM"}'))
+         as s (n, base, kind, step, action, details)
+         join audit_log change
+              on change.id = ('00000000-0000-4000-920' || s.base || '-' || lpad(s.n::text, 12, '0'))::uuid;
