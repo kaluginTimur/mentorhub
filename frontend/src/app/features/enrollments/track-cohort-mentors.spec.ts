@@ -156,6 +156,16 @@ describe('the mentors of a cohort on the track page', () => {
     expect(text).toContain('Disabled');
   });
 
+  it('does not say "No mentors" on a finished cohort', async () => {
+    api.resolve(listTrackCohorts, {
+      items: [cohort({ enrollmentCount: 0, endedEnrollmentCount: 2, mentors: [] })],
+    });
+    const { element } = await open();
+
+    await vi.waitFor(() => expect(buttonNamed(cohorts(element), /^Spring 2026\b/)).toBeDefined());
+    expect(cohorts(element).textContent).not.toContain('No mentors');
+  });
+
   it('offers the removal of a mentor of a cohort after a confirmation', async () => {
     api.handle(removeCohortMentor, () => {
       api.resolve(listTrackCohorts, { items: [cohort({ mentors: [dora()] }), emptyCohort()] });

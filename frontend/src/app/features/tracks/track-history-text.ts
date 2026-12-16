@@ -26,7 +26,7 @@ export function describeTrackEntry(entry: TrackHistoryEntry): string {
     case 'TRACK_STUDENT_ENROLLED':
       return `Enrolled ${user}${entry.startDate ? ` from ${formatCalendarDate(entry.startDate)}` : ''}${entry.cohort ? `, into the cohort ${entry.cohort.name}` : ''}`;
     case 'TRACK_ENROLLMENT_ENDED':
-      return `Ended the enrollment of ${user}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+      return `Ended the enrollment of ${user}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}${entry.mentors && entry.mentors.length > 0 ? `; mentors: ${entry.mentors.map((m) => m.name).join(', ')}` : ''}`;
     case 'TRACK_ENROLLMENT_RETURNED':
       return `Returned the enrollment of ${user} to active`;
     case 'TRACK_ENROLLMENT_MENTOR_ASSIGNED':

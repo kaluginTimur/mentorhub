@@ -50,7 +50,7 @@ For the code:
 | 2. Red tests for every new or changed scenario; removed ENR-13.11 and ENR-17.5 lose their tests | all in Requirements | test-engineer | done |
 | 3. Backend: an end removes the enrollment's mentors and, when the cohort finishes, the cohort's; a take-out or move that finishes a cohort, and COH-11, too; 409 on an ended enrollment and a finished cohort; the audit entries; the serialization of one cohort's changes; ENR-4, 5, 7, 15 show ended enrollments without mentors | ENR-4, 5, 6, 7, 9, 13, 15, 16, 17; COH-3, 7, 8, 9, 10, 11; AUD-7 | backend-dev | done |
 | 4. Sample center: no mentor on an ended enrollment or a finished cohort, with the entries the application would have written (checkpoint: backend green, owner waived the stop) | screens of ENR-6, COH-9 | backend-dev | done |
-| 5. Frontend: history texts of the end entries and `USER_STUDENT_ENROLLMENT_ENDED`; no mentor controls on a finished cohort or an ended enrollment | ENR-6.4, COH-9.7, ENR-9.6 | frontend-dev | pending |
+| 5. Frontend: history texts of the end entries and `USER_STUDENT_ENROLLMENT_ENDED`; no mentor controls on a finished cohort or an ended enrollment | ENR-6.4, COH-9.7, ENR-9.6 | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -72,6 +72,8 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 4, for frontend-dev: the sample center shows every new history text: end entries naming several mentors (Lily Barnes: 4), one (Henry Ellis: Daniel Kim), two (Owen Fisher: Mark Mentor, Milo Mentor-Coordinator), none (Rosa Delgado); `USER_STUDENT_ENROLLMENT_ENDED` with and without a cohort; the cohort mentor removals at a finish (Evening Intake). Look at those people, Mark Mentor, Milo Mentor-Coordinator and the Software Engineering track history.
 - Task 4, details chosen by the developer: Noah Bennett's earlier end names Mark Mentor and Paul Becker and removes them; after his return he is led through Intake A only. The removals from the Evening Intake come microseconds after Owen Fisher's end. The sample's `mentorIds` sort by uuid in SQL, which matches Java's order only because all user ids share one prefix.
 
+- Task 5, details chosen by the developer: the end texts join the mentors with ", " after "; mentors: ", no ending when none; a finished cohort's menu keeps "Add students" and loses "Assign mentors"; an ended enrollment on My enrollment reads "No mentors on this enrollment" where an active one without mentors keeps "You have no mentor to contact yet"; a finished cohort shows no "No mentors" label (COH-8).
+
 ## Red tests
 
 Commit: 2b67b59 (requirements, contract, plan, red tests: backend 39 red, frontend 4 red, trace 351 of 351).
@@ -90,20 +92,30 @@ Commit: 2b67b59 (requirements, contract, plan, red tests: backend 39 red, fronte
 - 2026-12-16: one entry per enrollment in the mentor's history also when a whole cohort ends ("Пусть будет запись на каждое зачисление"); the entry names the enrollment's cohort, if any ("Да").
 - 2026-12-16: removing a former mentor from a finished cohort stays 409 `cohort-not-active`, like an ended enrollment (explained; no objection).
 
+- 2026-12-16 (coordinator, under the owner's waiver of the stops): the COH-9.9 assertion that read one value as a list was fixed by the test engineer as **Tests** in `docs/process.md` says for an unambiguous requirement, without the owner; the reviewer flagged it as a blocker for lack of the owner's approval, and it goes to the owner in the final report.
+- 2026-12-16 (coordinator, under the waiver): review findings accepted as recommended: the "No mentors" label only on a cohort that has not finished, the duplicated menu spec folded into `track-cohort-end.spec.ts`; screen-run findings: the ended enrollment's mentor text without "yet", the README count of Mark Mentor's students (30 to 29).
+
+## Review
+
+- Screen run (manual-tester): all four developer steps PASS (Lily Barnes's history, Milo's history, Evening Intake menu, Intake A menu); findings: "yet" on an ended enrollment (fixed, re-check PASS), README count (fixed); the coordinator cannot open `/users/<id>` (existing admin-only route, not this change).
+- Interaction run (8 runs, `.bombadil/runs/2026-12-16T17-27-48/`), not checked by hand: `label-content-name-mismatch` on `.py-1` in 6 of 8 runs, on screens this change did not touch too; `target-size` of "Students of Alma Admin-Mentor" in 3 of 8; one 400 `validation-failed` on an enrollment end in 2 of 8 (a random invalid end form, refused by the server); single-run focus, tooltip and popover-scroll findings. 23 refused 409 `mentor-leads-enrollments` on removing a track mentor. The run changed the dev data: the backend needs a restart before the owner looks.
+- Review (reviewer): blocker (the COH-9.9 test change, see Decisions), major ("No mentors" on finished cohorts, fixed), minors (duplicated spec, fixed; plan state, fixed here). Serialization, the dropped filter, the audit entries, the contract, decision 0005 and the sample center checked with no issue.
+- Verification (verifier, all): backend verify 1033 tests PASS; frontend format, lint, 667 tests, build PASS; check-docs, requirements tests and trace (351 of 351) PASS.
+
 ## Handover
 
-- Waiting for: the owner reads the requirements and approves them or sends remarks.
-- To read: in full, `docs/requirements/enrollments.md` (ENR-4, 5, 6, 7, 9, 13, 15, 16, 17 and the known limitations) and `docs/requirements/cohorts.md` (COH-3, 7, 8, 9, 11 and the known limitations); the diff of `docs/requirements/audit.md`, `docs/architecture/decisions/0005-audit-log.md` and `docs/roadmap.md`.
+- Waiting for: the owner reads the final report and the branch (the owner waived the stops of stages 3 to 6).
+- To read: `git diff main...feature/mentors-leave-track-records`; the open items in Review above.
 - Documents changed:
-  - changed `docs/requirements/enrollments.md`: an enrollment loses its mentors when it ends (ENR-16), gets none after (ENR-9), shows none (ENR-4, 5, 7, 15); the end's entry names the mentors and goes into their histories (ENR-6); a return comes without mentors of its own (ENR-17); no special rule for leaving the track (ENR-13); ENR-13.11 and ENR-17.5 removed.
-  - changed `docs/requirements/cohorts.md`: a cohort that finishes loses its mentors, a finished cohort gets none (409 `cohort-not-active`), the changes that finish a cohort are serialized (COH-9, COH-9.6 to 9.9); COH-3, 7, 8, 11 follow.
-  - changed `docs/requirements/audit.md`: AUD-7, the end's details, the new `USER_STUDENT_ENROLLMENT_ENDED`, the triggers of the mentor removals.
+  - changed `docs/requirements/enrollments.md`, `docs/requirements/cohorts.md`, `docs/requirements/audit.md`: mentors leave an enrollment at its end and a cohort when it finishes; the end entries name them.
   - changed `docs/architecture/decisions/0005-audit-log.md`: the log is a record for people, not a source of data.
   - changed `docs/roadmap.md`: the item leaves Next; "Former students of a mentor" rests on a history of mentorship.
-- State: requirements reworked for the third option and reviewed twice; `requirements.mjs validate` passes. Nothing committed.
-- Open questions: none.
-- On approval: record it in `Requirements approved:`, then `/feature mentors-leave-track-records`.
-- On remarks: `/spec mentors-leave-track-records`.
+  - changed `api/openapi.yaml`: 409 `cohort-not-active` on a finished cohort's mentor operations, `mentors` on end entries, `USER_STUDENT_ENROLLMENT_ENDED`.
+  - changed `README.md`: Mark Mentor leads 29 students in the sample center.
+- State: all tasks done, reviewed, verification green. Stage 7 follows: no new decision, no guide passage, the roadmap item is already gone; the plan and `.screens/mentors-leave-track-records/` are deleted.
+- Open questions: the COH-9.9 test change (Decisions); the interaction run's unchecked findings.
+- On approval: `/pr`, then `/usage-review`.
+- On remarks: `/feature mentors-leave-track-records` from this commit's plan (restore it from git).
 
 ## Agents
 
@@ -115,3 +127,7 @@ Commit: 2b67b59 (requirements, contract, plan, red tests: backend 39 red, fronte
 | backend-dev | definition | a260eb04437ce4a40 | implementation (task 3) |
 | test-engineer | definition | a9791f022e3e864f5, a38af3164a26efef4 | implementation (COH-9.9 test fixes) |
 | backend-dev | definition | a7cbd968775f19cdc | implementation (task 4) |
+| frontend-dev | definition | ace2b04014f17a886 | implementation (task 5), review fixes |
+| manual-tester | definition, haiku | a3a17f147ff2b4269, a265c414e07739834, a7d70143d3b32d5a0 | implementation (screen run, re-check, interaction run) |
+| reviewer | definition | a3f498815a5c204a8 | review |
+| verifier | definition | ac3703bfda36e5697 | review |

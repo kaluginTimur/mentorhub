@@ -104,10 +104,16 @@ const HEADER_ITEMS: ActionMenuItem[] = [
   { key: 'create', label: 'Create cohort', testId: 'track-actions-create-cohort' },
   { key: 'enroll', label: 'Enroll student', testId: 'track-actions-enroll' },
 ];
-const COHORT_ITEMS: ActionMenuItem[] = [
-  { key: 'add', label: 'Add students', testId: 'cohort-menu-add-students' },
-  { key: 'mentors', label: 'Assign mentors', testId: 'cohort-menu-assign-mentors' },
-];
+const ADD_STUDENTS_ITEM: ActionMenuItem = {
+  key: 'add',
+  label: 'Add students',
+  testId: 'cohort-menu-add-students',
+};
+const ASSIGN_MENTORS_ITEM: ActionMenuItem = {
+  key: 'mentors',
+  label: 'Assign mentors',
+  testId: 'cohort-menu-assign-mentors',
+};
 const END_COHORT_ITEM: ActionMenuItem = {
   key: 'end',
   label: 'End cohort',
@@ -321,7 +327,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                         [canRemove]="canChange()"
                         (remove)="removeCohortMentorDialog(c, $event)"
                       />
-                    } @else {
+                    } @else if (c.enrollmentCount > 0 || c.endedEnrollmentCount === 0) {
                       <span class="block px-3.5 pb-2 text-xs" [class]="subtle(on)">No mentors</span>
                     }
                   </li>
@@ -1000,9 +1006,12 @@ export class TrackEnrollments {
 
   protected cohortMenuItems(cohort: Cohort): ActionMenuItem[] {
     if (cohort.enrollmentCount === 0 && cohort.endedEnrollmentCount === 0) {
-      return [...COHORT_ITEMS, DELETE_ITEM];
+      return [ADD_STUDENTS_ITEM, ASSIGN_MENTORS_ITEM, DELETE_ITEM];
     }
-    return cohort.enrollmentCount > 0 ? [...COHORT_ITEMS, END_COHORT_ITEM] : COHORT_ITEMS;
+    // A finished cohort (no active enrollment) takes no mentors: the server answers 409 (COH-9).
+    return cohort.enrollmentCount > 0
+      ? [ADD_STUDENTS_ITEM, ASSIGN_MENTORS_ITEM, END_COHORT_ITEM]
+      : [ADD_STUDENTS_ITEM];
   }
 
   protected onCohortAction(cohort: Cohort, key: string): void {

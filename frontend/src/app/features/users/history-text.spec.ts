@@ -237,7 +237,7 @@ describe('describeEntry', () => {
     const mia = { id: 'm1', name: 'Mia Mentor' };
     const max = { id: 'm2', name: 'Max Mentor' };
 
-    it('ENR-6.4 names the mentors in the end of the student\'s own enrollment', () => {
+    it("ENR-6.4 names the mentors in the end of the student's own enrollment", () => {
       expect(
         describeEntry({
           ...base,
