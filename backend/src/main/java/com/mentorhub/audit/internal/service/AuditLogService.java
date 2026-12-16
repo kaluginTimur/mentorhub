@@ -2,8 +2,9 @@ package com.mentorhub.audit.internal.service;
 
 import com.mentorhub.audit.AuditEntry;
 import com.mentorhub.audit.AuditLog;
-import com.mentorhub.audit.AuditPage;
+import com.mentorhub.audit.RecordedAuditEntry;
 import com.mentorhub.audit.internal.persistence.AuditLogRepository;
+import com.mentorhub.shared.CountedItems;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -26,11 +27,11 @@ class AuditLogService implements AuditLog {
 
     @Override
     @Transactional(readOnly = true)
-    public AuditPage findBySubject(String subjectType, UUID subjectId, int page, int size) {
+    public CountedItems<RecordedAuditEntry> findBySubject(String subjectType, UUID subjectId, int page, int size) {
         if (page < 0 || size < 1) {
             throw new IllegalArgumentException("page must be at least 0 and size at least 1");
         }
-        return new AuditPage(
+        return new CountedItems<>(
                 repository.findBySubject(subjectType, subjectId, size, (long) page * size),
                 repository.countBySubject(subjectType, subjectId));
     }

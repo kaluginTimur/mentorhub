@@ -19,11 +19,11 @@ import com.mentorhub.api.model.TrackList;
 import com.mentorhub.api.model.TrackMentor;
 import com.mentorhub.api.model.TrackStatus;
 import com.mentorhub.api.model.TrackStatusFilter;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.tracks.internal.service.NamedUser;
 import com.mentorhub.tracks.internal.service.TrackDetails;
 import com.mentorhub.tracks.internal.service.TrackHistory;
 import com.mentorhub.tracks.internal.service.TrackHistoryItem;
-import com.mentorhub.users.DirectoryPage;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
 import java.time.ZoneOffset;
@@ -78,7 +78,7 @@ final class TracksMapper {
                 .toList());
     }
 
-    static MentorCandidatePage mentorCandidatePage(DirectoryPage candidates, int page, int size) {
+    static MentorCandidatePage mentorCandidatePage(CountedItems<DirectoryUser> candidates, int page, int size) {
         return new MentorCandidatePage(
                 candidates.items().stream()
                         .map(user -> new MentorCandidate(user.id(), user.name(), user.email()))

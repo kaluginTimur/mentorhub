@@ -2,7 +2,8 @@ package com.mentorhub.enrollments.internal.service;
 
 import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.persistence.EnrollmentRepository;
-import com.mentorhub.users.DirectoryPage;
+import com.mentorhub.shared.CountedItems;
+import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.StudentAccess;
 import com.mentorhub.users.StudyEnd;
 import java.util.Collection;
@@ -46,7 +47,7 @@ class StudyAccess {
      * A page of the users who may be enrolled (ENR-3): the active users with the student role and no active enrollment,
      * and the former students.
      */
-    DirectoryPage candidates(@Nullable String text, int page, int size) {
+    CountedItems<DirectoryUser> candidates(@Nullable String text, int page, int size) {
         return students.findEnrollmentCandidates(
                 text, enrollments.findFormerStudentIds(), enrollments.findActiveStudentIds(), page, size);
     }

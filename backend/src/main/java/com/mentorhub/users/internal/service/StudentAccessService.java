@@ -1,6 +1,6 @@
 package com.mentorhub.users.internal.service;
 
-import com.mentorhub.users.DirectoryPage;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.StudentAccess;
@@ -103,7 +103,7 @@ class StudentAccessService implements StudentAccess {
 
     @Override
     @Transactional(readOnly = true)
-    public DirectoryPage findEnrollmentCandidates(
+    public CountedItems<DirectoryUser> findEnrollmentCandidates(
             @Nullable String text,
             Collection<UUID> formerStudentIds,
             Collection<UUID> excludedUserIds,
@@ -115,7 +115,7 @@ class StudentAccessService implements StudentAccess {
                 .stream()
                 .map(user -> UserDirectoryService.directoryUser(user, storedRoles))
                 .toList();
-        return new DirectoryPage(
+        return new CountedItems<>(
                 items, users.countEnrollmentCandidates(text, formerStudentIds, STUDY_END_REASONS, excludedUserIds));
     }
 

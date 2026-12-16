@@ -2,6 +2,7 @@ package com.mentorhub.enrollments.internal.persistence;
 
 import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
+import com.mentorhub.shared.UuidArray;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;

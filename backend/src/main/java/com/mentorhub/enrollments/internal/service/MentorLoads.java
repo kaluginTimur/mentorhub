@@ -2,7 +2,9 @@ package com.mentorhub.enrollments.internal.service;
 
 import com.mentorhub.enrollments.internal.persistence.CohortRepository;
 import com.mentorhub.enrollments.internal.persistence.EnrollmentRepository;
-import com.mentorhub.users.DirectoryPage;
+import com.mentorhub.shared.CountedItems;
+import com.mentorhub.shared.ResultPage;
+import com.mentorhub.users.DirectoryUser;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -20,7 +22,7 @@ class MentorLoads {
         this.cohorts = cohorts;
     }
 
-    EnrollmentPage<MentorCandidateItem> page(UUID trackId, DirectoryPage candidates, int page, int size) {
+    ResultPage<MentorCandidateItem> page(UUID trackId, CountedItems<DirectoryUser> candidates, int page, int size) {
         Map<UUID, Integer> students =
                 enrollments.countActiveLed(List.of(trackId)).getOrDefault(trackId, Map.of());
         Map<UUID, Integer> cohortCounts = cohorts.countMentoredCohorts(trackId);
@@ -28,6 +30,6 @@ class MentorLoads {
                 .map(user -> new MentorCandidateItem(
                         user, students.getOrDefault(user.id(), 0), cohortCounts.getOrDefault(user.id(), 0)))
                 .toList();
-        return new EnrollmentPage<>(items, page, size, candidates.totalItems());
+        return new ResultPage<>(items, page, size, candidates.totalItems());
     }
 }

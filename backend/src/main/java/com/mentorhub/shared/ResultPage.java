@@ -1,4 +1,4 @@
-package com.mentorhub.users.internal.service;
+package com.mentorhub.shared;
 
 import java.util.List;
 

@@ -1,5 +1,6 @@
 package com.mentorhub.users.internal.persistence;
 
+import com.mentorhub.shared.UuidArray;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.internal.domain.DisableReason;
 import com.mentorhub.users.internal.domain.RoleFilter;

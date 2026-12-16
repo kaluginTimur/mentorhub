@@ -8,12 +8,14 @@ import com.mentorhub.enrollments.internal.persistence.CountedCohort;
 import com.mentorhub.enrollments.internal.persistence.EnrollmentRepository;
 import com.mentorhub.enrollments.internal.persistence.StoredCohort;
 import com.mentorhub.enrollments.internal.persistence.StoredEnrollment;
+import com.mentorhub.shared.CountedItems;
+import com.mentorhub.shared.ResultPage;
+import com.mentorhub.shared.SearchText;
 import com.mentorhub.tracks.TrackDirectory;
 import com.mentorhub.tracks.TrackEnrollmentHistory;
 import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.CurrentUser;
 import com.mentorhub.users.CurrentUserProvider;
-import com.mentorhub.users.DirectoryPage;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.HistoryCohort;
 import com.mentorhub.users.HistoryTrack;
@@ -23,6 +25,7 @@ import com.mentorhub.users.UserEnrollmentHistory;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;
+import com.mentorhub.web.Problems;
 import com.mentorhub.web.ValidationException;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -136,7 +139,7 @@ public class CohortService {
      * @throws ValidationException for {@code name} and {@code enrollmentIds}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     this one
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or
      *     {@link EnrollmentProblems#ENROLLMENT_NOT_ELIGIBLE}, in this order
      */
     @Transactional
@@ -167,7 +170,7 @@ public class CohortService {
      *
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or {@link EnrollmentProblems#COHORT_NOT_EMPTY},
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or {@link EnrollmentProblems#COHORT_NOT_EMPTY},
      *     in this order
      */
     @Transactional
@@ -201,7 +204,7 @@ public class CohortService {
      * @return the cohort after the change
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or {@link EnrollmentProblems#COHORT_NOT_ACTIVE},
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or {@link EnrollmentProblems#COHORT_NOT_ACTIVE},
      *     in this order
      * @throws ValidationException for {@code endDate}, after the conflicts, when it does not suit every active enrollment
      */
@@ -236,7 +239,7 @@ public class CohortService {
      * @throws ValidationException for {@code enrollmentIds}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or
      *     {@link EnrollmentProblems#ENROLLMENT_NOT_ELIGIBLE}, in this order
      */
     @Transactional
@@ -264,7 +267,7 @@ public class CohortService {
      *
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or
      *     {@link EnrollmentProblems#ENROLLMENT_NOT_ELIGIBLE}, in this order
      */
     @Transactional
@@ -299,12 +302,12 @@ public class CohortService {
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}
      */
     @Transactional(readOnly = true)
-    public EnrollmentPage<CohortCandidateItem> candidates(
+    public ResultPage<CohortCandidateItem> candidates(
             UUID trackId, @Nullable UUID cohortId, @Nullable String q, boolean withoutCohort, int page, int size) {
-        String text = EnrollmentRules.searchText(q);
+        String text = SearchText.check(q, EnrollmentRules.MAX_QUERY_LENGTH);
         TrackSummary track = tracks.find(trackId).orElseThrow(NotFoundException::new);
         if (cohortId != null && cohorts.findOnTrack(trackId, cohortId).isEmpty()) {
             throw new NotFoundException();
@@ -317,7 +320,7 @@ public class CohortService {
         Map<UUID, StoredEnrollment> byStudent =
                 enrollments.findActiveByTrackOutside(trackId, cohortId, withoutCohort).stream()
                         .collect(Collectors.toMap(StoredEnrollment::studentId, Function.identity()));
-        DirectoryPage students = users.findUsers(byStudent.keySet(), text, page, size);
+        CountedItems<DirectoryUser> students = users.findUsers(byStudent.keySet(), text, page, size);
         List<StoredEnrollment> onPage = students.items().stream()
                 .map(student -> Objects.requireNonNull(byStudent.get(student.id())))
                 .toList();
@@ -332,7 +335,7 @@ public class CohortService {
                             enrollment.id(), student, namedCohort(cohortById, enrollment.cohortId()));
                 })
                 .toList();
-        return new EnrollmentPage<>(items, page, size, students.totalItems());
+        return new ResultPage<>(items, page, size, students.totalItems());
     }
 
     /**
@@ -345,8 +348,8 @@ public class CohortService {
      * @throws ValidationException for {@code userIds}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED}, {@link EnrollmentProblems#COHORT_NOT_ACTIVE}
-     *     or {@link EnrollmentProblems#MENTOR_NOT_ELIGIBLE}, in this order
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link EnrollmentProblems#COHORT_NOT_ACTIVE}
+     *     or {@link Problems#MENTOR_NOT_ELIGIBLE}, in this order
      */
     @Transactional
     public CohortItem assignMentors(UUID trackId, UUID cohortId, Collection<? extends @Nullable UUID> userIds) {
@@ -368,7 +371,7 @@ public class CohortService {
                 .stream().filter(id -> !current.contains(id)).toList();
         if (!added.isEmpty() && !allEligibleMentors(trackId, added)) {
             throw new ConflictException(
-                    EnrollmentProblems.MENTOR_NOT_ELIGIBLE,
+                    Problems.MENTOR_NOT_ELIGIBLE,
                     "Only active users with the mentor role who are mentors of the track can be assigned.");
         }
         HistoryCohort named = historyCohort(cohort);
@@ -395,7 +398,7 @@ public class CohortService {
      * @return the cohort after the change
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or
      *     {@link EnrollmentProblems#COHORT_NOT_ACTIVE}, in this order
      */
     @Transactional
@@ -422,13 +425,13 @@ public class CohortService {
      * @throws ValidationException for {@code q}
      * @throws AccessDeniedException when the caller may change only the tracks they coordinate, and does not coordinate
      *     the track
-     * @throws ConflictException {@link EnrollmentProblems#TRACK_ARCHIVED} or
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED} or
      *     {@link EnrollmentProblems#COHORT_NOT_ACTIVE}, in this order
      */
     @Transactional(readOnly = true)
-    public EnrollmentPage<MentorCandidateItem> mentorCandidates(
+    public ResultPage<MentorCandidateItem> mentorCandidates(
             UUID trackId, UUID cohortId, @Nullable String q, int page, int size) {
-        String text = EnrollmentRules.searchText(q);
+        String text = SearchText.check(q, EnrollmentRules.MAX_QUERY_LENGTH);
         TrackSummary track = tracks.find(trackId).orElseThrow(NotFoundException::new);
         if (cohorts.findOnTrack(trackId, cohortId).isEmpty()) {
             throw new NotFoundException();
@@ -438,7 +441,7 @@ public class CohortService {
             throw trackArchived();
         }
         checkNotFinished(cohortId);
-        DirectoryPage candidates = users.findActiveUsersWithRoleAmong(
+        CountedItems<DirectoryUser> candidates = users.findActiveUsersWithRoleAmong(
                 tracks.mentorIds(trackId),
                 Role.MENTOR,
                 text,

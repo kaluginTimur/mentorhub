@@ -17,6 +17,10 @@ public final class Problems {
     public static final URI VALIDATION_FAILED = URI.create("urn:mentorhub:problem:validation-failed");
     public static final URI ABOUT_BLANK = URI.create("about:blank");
 
+    // Conflicts that several modules refuse with.
+    public static final URI TRACK_ARCHIVED = URI.create("urn:mentorhub:problem:track-archived");
+    public static final URI MENTOR_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:mentor-not-eligible");
+
     private Problems() {}
 
     public static ProblemDetail create(HttpStatus status, URI type, String title, @Nullable String detail) {

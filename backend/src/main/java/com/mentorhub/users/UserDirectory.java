@@ -1,5 +1,6 @@
 package com.mentorhub.users;
 
+import com.mentorhub.shared.CountedItems;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +21,7 @@ public interface UserDirectory {
      *
      * @param page zero-based
      */
-    DirectoryPage findUsers(Collection<UUID> userIds, int page, int size);
+    CountedItems<DirectoryUser> findUsers(Collection<UUID> userIds, int page, int size);
 
     /**
      * A page of the users with the given ids, in any status, narrowed by a search; ids no user has are left out.
@@ -30,7 +31,7 @@ public interface UserDirectory {
      * @param userIds bounded by the number of users of the center
      * @param page zero-based
      */
-    DirectoryPage findUsers(Collection<UUID> userIds, @Nullable String text, int page, int size);
+    CountedItems<DirectoryUser> findUsers(Collection<UUID> userIds, @Nullable String text, int page, int size);
 
     /** The active users who hold the role. */
     List<DirectoryUser> findActiveUsersWithRole(Role role);
@@ -43,7 +44,7 @@ public interface UserDirectory {
      * @param excludedUserIds bounded by the number of users of the center
      * @param page zero-based
      */
-    DirectoryPage findActiveUsersWithRole(
+    CountedItems<DirectoryUser> findActiveUsersWithRole(
             Role role, @Nullable String text, Collection<UUID> excludedUserIds, int page, int size);
 
     /**
@@ -52,7 +53,7 @@ public interface UserDirectory {
      *
      * @param userIds bounded by the number of users of the center
      */
-    DirectoryPage findActiveUsersWithRoleAmong(
+    CountedItems<DirectoryUser> findActiveUsersWithRoleAmong(
             Collection<UUID> userIds,
             Role role,
             @Nullable String text,

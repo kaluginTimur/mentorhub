@@ -2,8 +2,8 @@ package com.mentorhub.tracks.internal.persistence;
 
 import com.mentorhub.audit.AuditEntry;
 import com.mentorhub.audit.AuditLog;
-import com.mentorhub.audit.AuditPage;
 import com.mentorhub.audit.RecordedAuditEntry;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.tracks.internal.domain.TrackAuditAction;
 import com.mentorhub.tracks.internal.domain.TrackChange;
 import java.util.Arrays;
@@ -50,13 +50,18 @@ public class TrackAuditTrail {
                 actorUserId, change.action().name(), TrackAuditAction.SUBJECT_TYPE, trackId, details(change)));
     }
 
-    public TrackChangePage find(UUID trackId, int page, int size) {
-        AuditPage entries = auditLog.findBySubject(TrackAuditAction.SUBJECT_TYPE, trackId, page, size);
+    /**
+     * A page of the subject's entries, newest first. Entries the code cannot read are left out of {@code items} but
+     * counted in {@code totalItems}, so a page can hold fewer items than its size.
+     */
+    public CountedItems<RecordedTrackChange> find(UUID trackId, int page, int size) {
+        CountedItems<RecordedAuditEntry> entries =
+                auditLog.findBySubject(TrackAuditAction.SUBJECT_TYPE, trackId, page, size);
         List<RecordedTrackChange> items = entries.items().stream()
                 .map(this::read)
                 .filter(Objects::nonNull)
                 .toList();
-        return new TrackChangePage(items, entries.totalItems());
+        return new CountedItems<>(items, entries.totalItems());
     }
 
     // Changes without details are not serialized: Jackson refuses a record without properties.

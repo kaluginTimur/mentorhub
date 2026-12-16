@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.mentorhub.audit.AuditEntry;
 import com.mentorhub.audit.AuditLog;
-import com.mentorhub.audit.AuditPage;
 import com.mentorhub.audit.RecordedAuditEntry;
+import com.mentorhub.shared.CountedItems;
 import com.mentorhub.support.IntegrationTest;
 import java.util.List;
 import java.util.Map;
@@ -57,8 +57,8 @@ class AuditLogServiceTests {
         transactions.executeWithoutResult(
                 status -> auditLog.record(new AuditEntry(null, "OTHER_SUBJECT", "TEST", UUID.randomUUID(), Map.of())));
 
-        AuditPage first = auditLog.findBySubject("TEST", subject, 0, 2);
-        AuditPage second = auditLog.findBySubject("TEST", subject, 1, 2);
+        CountedItems<RecordedAuditEntry> first = auditLog.findBySubject("TEST", subject, 0, 2);
+        CountedItems<RecordedAuditEntry> second = auditLog.findBySubject("TEST", subject, 1, 2);
 
         assertThat(first.items()).extracting(RecordedAuditEntry::action).containsExactly("THIRD", "SECOND");
         assertThat(second.items()).extracting(RecordedAuditEntry::action).containsExactly("FIRST");
@@ -74,7 +74,7 @@ class AuditLogServiceTests {
         transactions.executeWithoutResult(
                 status -> auditLog.record(new AuditEntry(null, "OTHER_SUBJECT", "TEST", UUID.randomUUID(), Map.of())));
 
-        AuditPage all = auditLog.findBySubject("TEST", subject, 0, 10);
+        CountedItems<RecordedAuditEntry> all = auditLog.findBySubject("TEST", subject, 0, 10);
 
         assertThat(all.items())
                 .extracting(RecordedAuditEntry::action)

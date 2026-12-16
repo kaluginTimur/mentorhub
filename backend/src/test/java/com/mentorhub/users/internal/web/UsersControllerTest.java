@@ -7,6 +7,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.mentorhub.shared.ResultPage;
 import com.mentorhub.support.ControllerSliceTest;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.Role;
@@ -24,7 +25,6 @@ import com.mentorhub.users.internal.service.MeDetails;
 import com.mentorhub.users.internal.service.MeService;
 import com.mentorhub.users.internal.service.ProfileInput;
 import com.mentorhub.users.internal.service.ProfileService;
-import com.mentorhub.users.internal.service.ResultPage;
 import com.mentorhub.users.internal.service.UserAdministrationService;
 import com.mentorhub.users.internal.service.UserHistoryEntry;
 import com.mentorhub.users.internal.service.UserListEntry;
