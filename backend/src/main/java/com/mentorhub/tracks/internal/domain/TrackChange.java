@@ -130,12 +130,17 @@ public sealed interface TrackChange {
     /**
      * @param userId {@code users.id} of the student of the enrollment
      * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     * @param mentorIds {@code users.id} of the mentors of the enrollment and of its cohort at the end; empty in entries
+     *     written before the end named them
      */
-    record EnrollmentEnded(UUID userId, LocalDate endDate, String outcome) implements TrackChange {
+    record EnrollmentEnded(UUID userId, LocalDate endDate, String outcome, List<UUID> mentorIds)
+            implements TrackChange {
         public EnrollmentEnded {
             Objects.requireNonNull(userId, "userId");
             Objects.requireNonNull(endDate, "endDate");
             Objects.requireNonNull(outcome, "outcome");
+            // Read from details written before the end named its mentors, the list is missing.
+            mentorIds = mentorIds == null ? List.of() : List.copyOf(mentorIds);
         }
 
         @Override

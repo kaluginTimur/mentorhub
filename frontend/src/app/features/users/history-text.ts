@@ -13,6 +13,11 @@ const FIELD_LABELS: Record<ProfileField, string> = {
 
 const value = (v: string | null): string => (v ? v : '(empty)');
 
+const mentorsSuffix = (entry: { mentors?: { name: string }[] | null }): string =>
+  entry.mentors && entry.mentors.length > 0
+    ? `; mentors: ${entry.mentors.map((m) => m.name).join(', ')}`
+    : '';
+
 const trackName = (entry: HistoryEntry): string =>
   entry.track ? trackLabel(entry.track) : 'a track';
 
@@ -78,7 +83,7 @@ export function describeEntry(entry: HistoryEntry): string {
     case 'USER_ENROLLED':
       return `Enrolled on ${trackName(entry)}${entry.startDate ? ` from ${formatCalendarDate(entry.startDate)}` : ''}${entry.cohort ? `, into the cohort ${entry.cohort.name}` : ''}`;
     case 'USER_ENROLLMENT_ENDED':
-      return `Ended the enrollment on ${trackName(entry)}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+      return `Ended the enrollment on ${trackName(entry)}${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}${mentorsSuffix(entry)}`;
     case 'USER_ENROLLMENT_RETURNED':
       return `Enrollment on ${trackName(entry)} returned to active`;
     case 'USER_MENTOR_ASSIGNED':
@@ -105,6 +110,8 @@ export function describeEntry(entry: HistoryEntry): string {
         ? `Taken out of the cohort ${from.name} on ${trackName(entry)}`
         : `Cohort changed on ${trackName(entry)}`;
     }
+    case 'USER_STUDENT_ENROLLMENT_ENDED':
+      return `The enrollment of ${entry.user?.name ?? 'a student'} on ${trackName(entry)}${entry.cohort ? `, in the cohort ${entry.cohort.name},` : ''} ended${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
     default: {
       const unreachable: never = entry.action;
       return unreachable;

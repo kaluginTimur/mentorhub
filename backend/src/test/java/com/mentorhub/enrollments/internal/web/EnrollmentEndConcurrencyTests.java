@@ -124,14 +124,18 @@ class EnrollmentEndConcurrencyTests {
         List<String> mentors = read(list, "$.items[0].mentors[*].id");
         List<String> onTrack = actions("/api/v1/tracks/" + track + "/history");
         List<String> onStudent = actions("/api/v1/users/" + student + "/history");
+        MvcTestResult trackHistory = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "anna");
+        List<String> namedInTheEnd =
+                read(trackHistory, "$.items[?(@.action == 'TRACK_ENROLLMENT_ENDED')].mentors[*].id");
+        assertThat(mentors).isEmpty();
         if (assigned == 200) {
-            assertThat(mentors).containsExactly(mentor.toString());
             assertThat(onTrack).containsOnlyOnce("TRACK_ENROLLMENT_MENTOR_ASSIGNED");
             assertThat(onStudent).containsOnlyOnce("USER_MENTOR_ASSIGNED");
+            assertThat(namedInTheEnd).containsExactly(mentor.toString());
         } else {
-            assertThat(mentors).isEmpty();
             assertThat(onTrack).doesNotContain("TRACK_ENROLLMENT_MENTOR_ASSIGNED");
             assertThat(onStudent).doesNotContain("USER_MENTOR_ASSIGNED");
+            assertThat(namedInTheEnd).isEmpty();
         }
     }
 
@@ -170,30 +174,6 @@ class EnrollmentEndConcurrencyTests {
                     .size();
         }
         assertThat(active).isEqualTo(1);
-    }
-
-    @RepeatedTest(10)
-    @DisplayName("ENR-17.5 A return at the moment of a removal from the track never leaves an active enrollment with a"
-            + " mentor from outside the track")
-    void aReturnAtTheMomentOfARemovalNeverLeavesAMentorFromOutsideTheTrack() throws Exception {
-        UUID mentor = users.create("mia@x.test", UserStatus.ACTIVE, Role.MENTOR);
-        tracks.addMentor(track, mentor);
-        UUID enrollment = enrollments.enroll(student, track, admin, START);
-        enrollments.addMentor(enrollment, mentor, admin);
-        enrollments.end(enrollment, LocalDate.of(2026, 11, 1), "GRADUATED", admin);
-
-        List<MvcTestResult> results = inParallel(
-                () -> send(HttpMethod.POST, "/api/v1/enrollments/" + enrollment + "/return", "", "anna"),
-                () -> send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + mentor, "", "boris"));
-
-        for (MvcTestResult result : results) {
-            assertThat(result.getResponse().getStatus()).isLessThan(500);
-        }
-        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "anna");
-        assertThat(list).bodyJson().extractingPath("$.items[0].status").isEqualTo("ACTIVE");
-        List<String> onEnrollment = read(list, "$.items[0].mentors[*].id");
-        List<String> onTrack = read(send(HttpMethod.GET, "/api/v1/tracks/" + track, "", "anna"), "$.mentors[*].id");
-        assertThat(onTrack).isEqualTo(onEnrollment);
     }
 
     @RepeatedTest(10)

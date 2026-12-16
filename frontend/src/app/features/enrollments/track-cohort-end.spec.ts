@@ -222,6 +222,7 @@ describe('ending a cohort from the track page', () => {
 
     await vi.waitFor(() => expect(byId('cohort-menu-add-students')).not.toBeNull());
     expect(byId('cohort-menu-end')).toBeNull();
+    expect(byId('cohort-menu-assign-mentors'), 'mentors on an empty cohort').not.toBeNull();
 
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await settle();
@@ -230,6 +231,7 @@ describe('ending a cohort from the track page', () => {
 
     await vi.waitFor(() => expect(byId('cohort-menu-add-students')).not.toBeNull());
     expect(byId('cohort-menu-end'), 'no end on a finished cohort').toBeNull();
+    expect(byId('cohort-menu-assign-mentors'), 'no mentors on a finished cohort').toBeNull();
     expect(byId('cohort-menu-delete'), 'no delete on a finished cohort').toBeNull();
   });
 

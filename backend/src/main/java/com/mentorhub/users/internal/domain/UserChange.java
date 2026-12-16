@@ -188,12 +188,17 @@ public sealed interface UserChange {
      * The user's enrollment on the track, given with its code and name at that moment, was ended.
      *
      * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     * @param mentorIds {@code users.id} of the mentors of the enrollment and of its cohort at the end; empty in entries
+     *     written before the end named them
      */
-    record EnrollmentEnded(HistoryTrack track, LocalDate endDate, String outcome) implements UserChange {
+    record EnrollmentEnded(HistoryTrack track, LocalDate endDate, String outcome, List<UUID> mentorIds)
+            implements UserChange {
         public EnrollmentEnded {
             Objects.requireNonNull(track, "track");
             Objects.requireNonNull(endDate, "endDate");
             Objects.requireNonNull(outcome, "outcome");
+            // Read from details written before the end named its mentors, the list is missing.
+            mentorIds = mentorIds == null ? List.of() : List.copyOf(mentorIds);
         }
 
         @Override
@@ -263,6 +268,31 @@ public sealed interface UserChange {
         @Override
         public UserAuditAction action() {
             return UserAuditAction.USER_STUDENT_ASSIGNED;
+        }
+    }
+
+    /**
+     * The student's enrollment on the track, which the user led as a mentor of it or of its cohort, was ended; the
+     * track and the cohort are given with their names at that moment.
+     *
+     * @param studentId {@code users.id} of the student
+     * @param cohort the enrollment's cohort; {@code null} for none
+     * @param outcome the name of the contract's {@code EnrollmentOutcome}
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record StudentEnrollmentEnded(
+            UUID studentId, HistoryTrack track, @Nullable CohortRef cohort, LocalDate endDate, String outcome)
+            implements UserChange {
+        public StudentEnrollmentEnded {
+            Objects.requireNonNull(studentId, "studentId");
+            Objects.requireNonNull(track, "track");
+            Objects.requireNonNull(endDate, "endDate");
+            Objects.requireNonNull(outcome, "outcome");
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_STUDENT_ENROLLMENT_ENDED;
         }
     }
 

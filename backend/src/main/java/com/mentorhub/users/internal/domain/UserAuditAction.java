@@ -21,6 +21,7 @@ public enum UserAuditAction {
     USER_MENTOR_ASSIGNED(UserChange.MentorAssigned.class),
     USER_MENTOR_REMOVED(UserChange.MentorRemoved.class),
     USER_STUDENT_ASSIGNED(UserChange.StudentAssigned.class),
+    USER_STUDENT_ENROLLMENT_ENDED(UserChange.StudentEnrollmentEnded.class),
     USER_STUDENT_REMOVED(UserChange.StudentRemoved.class),
     USER_COHORT_CHANGED(UserChange.CohortChanged.class),
     USER_COHORT_MENTOR_ASSIGNED(UserChange.CohortMentorAssigned.class),

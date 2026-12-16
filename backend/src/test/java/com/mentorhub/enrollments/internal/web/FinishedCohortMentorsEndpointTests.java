@@ -63,101 +63,150 @@ class FinishedCohortMentorsEndpointTests {
     }
 
     @Test
-    @DisplayName("ENR-13.11 A mentor of a finished cohort leaves the track and stays recorded as its mentor")
-    void aMentorOfAFinishedCohortLeavesTheTrackAndStaysRecordedAsItsMentor() {
-        UUID track = tracks.active("QA", "Quality Assurance");
-        UUID cohort = cohorts.create(track, "Spring", START);
-        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
-        tracks.addMentor(track, mentor);
-        cohorts.addMentor(cohort, mentor, admin);
-        UUID enrollment = enrollments.enroll(
-                person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        cohorts.put(enrollment, cohort);
-        enrollments.end(enrollment, ENDED_ON, "GRADUATED", admin);
-
-        MvcTestResult removed = send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + mentor, "", "admin");
-
-        assertThat(removed).hasStatusOk();
-        MvcTestResult view = send(HttpMethod.GET, "/api/v1/tracks/" + track, "", "admin");
-        assertThat(this.<List<String>>read(view, "$.mentors[*].id")).isEmpty();
-        MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "admin");
-        assertThat(this.<List<String>>read(history, "$.items[*].action")).containsExactly("TRACK_MENTOR_REMOVED");
-        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "admin");
-        assertThat(this.<List<String>>read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id"))
-                .containsExactly(mentor.toString());
-        MvcTestResult led =
-                send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments?mentor=" + mentor, "", "admin");
-        assertThat(led).hasStatusOk();
-        assertThat(this.<List<String>>read(led, "$.items[*].id")).containsExactly(enrollment.toString());
-        assertThat(this.<List<String>>read(led, "$.items[*].status")).containsExactly("ENDED");
-    }
-
-    @Test
-    @DisplayName("COH-9.6 A finished cohort with an active enrollment again loses its mentors from outside the track")
-    void aFinishedCohortWithAnActiveEnrollmentAgainLosesItsMentorsFromOutsideTheTrack() {
+    @DisplayName("COH-9.6 A cohort that finishes loses its mentors")
+    void aCohortThatFinishesLosesItsMentors() {
         UUID clara = person("clara@x.test", "Clara", "Coordinator", UserStatus.ACTIVE, Role.COORDINATOR);
         users.link(clara, "clara");
         UUID track = tracks.active("QA", "Quality Assurance");
         tracks.addCoordinator(track, clara);
-        UUID kept = person("kate@x.test", "Kate", "Kept", UserStatus.ACTIVE, Role.MENTOR);
-        UUID gone = person("gus@x.test", "Gus", "Gone", UserStatus.ACTIVE, Role.MENTOR);
-        tracks.addMentor(track, kept);
-        UUID first = cohorts.create(track, "First", START);
-        UUID second = cohorts.create(track, "Second", START);
-        UUID third = cohorts.create(track, "Third", START);
-        List<UUID> all = List.of(first, second, third);
+        UUID[] cohortIds = new UUID[4];
+        UUID[] mentorIds = new UUID[4];
+        UUID[] active = new UUID[4];
         UUID[] ended = new UUID[3];
-        for (int i = 0; i < 3; i++) {
-            cohorts.addMentor(all.get(i), kept, admin);
-            cohorts.addMentor(all.get(i), gone, admin);
-            ended[i] = enrollments.enroll(
-                    person("e" + i + "@x.test", "Ended", "Student" + i, UserStatus.ACTIVE, Role.STUDENT),
+        for (int i = 0; i < 4; i++) {
+            cohortIds[i] = cohorts.create(track, "Cohort" + i, START);
+            mentorIds[i] = person("m" + i + "@x.test", "Mentor", "Number" + i, UserStatus.ACTIVE, Role.MENTOR);
+            tracks.addMentor(track, mentorIds[i]);
+            cohorts.addMentor(cohortIds[i], mentorIds[i], admin);
+            active[i] = enrollments.enroll(
+                    person("a" + i + "@x.test", "Active", "Student" + i, UserStatus.ACTIVE, Role.STUDENT),
                     track,
                     admin,
                     START);
-            cohorts.put(ended[i], all.get(i));
-            enrollments.end(ended[i], ENDED_ON, "GRADUATED", admin);
+            cohorts.put(active[i], cohortIds[i]);
+            if (i < 3) {
+                ended[i] = enrollments.enroll(
+                        person("e" + i + "@x.test", "Ended", "Student" + i, UserStatus.ACTIVE, Role.STUDENT),
+                        track,
+                        admin,
+                        START);
+                cohorts.put(ended[i], cohortIds[i]);
+                enrollments.end(ended[i], ENDED_ON, "GRADUATED", admin);
+            }
         }
-        UUID free = enrollments.enroll(
-                person("free@x.test", "Free", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        UUID newcomer = person("new@x.test", "New", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID ownMentor = person("own@x.test", "Own", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(track, ownMentor);
+        enrollments.addMentor(active[0], ownMentor, admin);
+        String base = "/api/v1/tracks/" + track;
 
-        MvcTestResult added = send(
+        MvcTestResult ending = send(
                 HttpMethod.POST,
-                "/api/v1/tracks/" + track + "/cohorts/" + first + "/enrollments",
-                "{\"enrollmentIds\": [\"%s\"]}".formatted(free),
+                "/api/v1/enrollments/" + active[0] + "/end",
+                "{\"endDate\": \"2026-12-01\", \"outcome\": \"GRADUATED\"}",
                 "clara");
-        MvcTestResult enrolled = send(
+        MvcTestResult takenOut =
+                send(HttpMethod.DELETE, base + "/cohorts/" + cohortIds[1] + "/enrollments/" + active[1], "", "clara");
+        MvcTestResult moved = send(
                 HttpMethod.POST,
-                "/api/v1/tracks/" + track + "/enrollments",
-                "{\"studentId\": \"%s\", \"startDate\": \"2026-12-01\", \"cohortId\": \"%s\"}"
-                        .formatted(newcomer, second),
+                base + "/cohorts/" + cohortIds[3] + "/enrollments",
+                "{\"enrollmentIds\": [\"%s\"]}".formatted(active[2]),
                 "clara");
-        MvcTestResult returned = send(HttpMethod.POST, "/api/v1/enrollments/" + ended[2] + "/return", "", "clara");
 
-        assertThat(added).hasStatusOk();
-        assertThat(enrolled).hasStatus(HttpStatus.CREATED);
-        assertThat(returned).hasStatusOk();
-        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "clara");
-        for (UUID cohort : all) {
-            assertThat(this.<List<String>>read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id"))
-                    .containsExactly(kept.toString());
+        assertThat(ending).hasStatusOk();
+        assertThat(takenOut).hasStatus(HttpStatus.NO_CONTENT);
+        assertThat(moved).hasStatusOk();
+        MvcTestResult list = send(HttpMethod.GET, base + "/cohorts", "", "clara");
+        for (int i = 0; i < 3; i++) {
+            assertThat(this.<List<String>>read(list, "$.items[?(@.id == '" + cohortIds[i] + "')].mentors[*].id"))
+                    .isEmpty();
+            assertThat(this.<List<Integer>>read(list, "$.items[?(@.id == '" + cohortIds[i] + "')].enrollmentCount"))
+                    .containsExactly(0);
         }
-        MvcTestResult onTrack = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "clara");
+        assertThat(this.<List<String>>read(list, "$.items[?(@.id == '" + cohortIds[3] + "')].mentors[*].id"))
+                .containsExactly(mentorIds[3].toString());
+        MvcTestResult enrollmentList = send(HttpMethod.GET, base + "/enrollments", "", "clara");
+        assertThat(this.<List<String>>read(enrollmentList, "$.items[?(@.status == 'ENDED')].mentors[*].id"))
+                .isEmpty();
+        MvcTestResult onTrack = send(HttpMethod.GET, base + "/history", "", "clara");
         List<Map<String, Object>> trackRemovals = entries(onTrack, "TRACK_COHORT_MENTOR_REMOVED");
         assertThat(trackRemovals).hasSize(3);
         assertThat(trackRemovals)
-                .extracting(entry -> inner(entry, "cohort", "name"))
-                .containsExactlyInAnyOrder("First", "Second", "Third");
-        MvcTestResult onUser = send(HttpMethod.GET, "/api/v1/users/" + gone + "/history", "", "admin");
-        List<Map<String, Object>> userRemovals = entries(onUser, "USER_COHORT_MENTOR_REMOVED");
-        assertThat(userRemovals).hasSize(3);
-        for (List<Map<String, Object>> removals : List.of(trackRemovals, userRemovals)) {
-            assertThat(removals)
-                    .allSatisfy(entry -> assertThat(inner(entry, "actor", "id")).isEqualTo(clara.toString()));
-        }
+                .extracting(entry -> inner(entry, "mentor", "id"))
+                .containsExactlyInAnyOrder(mentorIds[0].toString(), mentorIds[1].toString(), mentorIds[2].toString());
         assertThat(trackRemovals)
-                .allSatisfy(entry -> assertThat(inner(entry, "mentor", "id")).isEqualTo(gone.toString()));
+                .allSatisfy(entry -> assertThat(inner(entry, "actor", "id")).isEqualTo(clara.toString()));
+        for (int i = 0; i < 3; i++) {
+            MvcTestResult onMentor = send(HttpMethod.GET, "/api/v1/users/" + mentorIds[i] + "/history", "", "admin");
+            List<Map<String, Object>> removals = entries(onMentor, "USER_COHORT_MENTOR_REMOVED");
+            assertThat(removals).hasSize(1);
+            assertThat(inner(removals.get(0), "actor", "id")).isEqualTo(clara.toString());
+            assertThat(inner(removals.get(0), "cohort", "name")).isEqualTo("Cohort" + i);
+        }
+        MvcTestResult onKept = send(HttpMethod.GET, "/api/v1/users/" + mentorIds[3] + "/history", "", "admin");
+        assertThat(entries(onKept, "USER_COHORT_MENTOR_REMOVED")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("COH-9.7 A finished cohort gets no mentor")
+    void aFinishedCohortGetsNoMentor() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID cohort = cohorts.create(track, "Spring", START);
+        UUID former = person("fred@x.test", "Fred", "Former", UserStatus.ACTIVE, Role.MENTOR);
+        UUID candidate = person("cand@x.test", "Cand", "Idate", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(track, former);
+        tracks.addMentor(track, candidate);
+        cohorts.addMentor(cohort, former, admin);
+        UUID enrollment = enrollments.enroll(
+                person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        UUID newcomer = enrollments.enroll(
+                person("new@x.test", "New", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        cohorts.put(enrollment, cohort);
+        assertThat(send(
+                        HttpMethod.POST,
+                        "/api/v1/enrollments/" + enrollment + "/end",
+                        "{\"endDate\": \"2026-11-01\", \"outcome\": \"GRADUATED\"}",
+                        "admin"))
+                .hasStatusOk();
+        int recorded = users.count("audit_log");
+        String base = "/api/v1/tracks/" + track + "/cohorts/" + cohort;
+
+        assertRefused(base, candidate, former, "cohort-not-active");
+
+        assertThat(cohortMentors(track, cohort)).isEmpty();
+        assertThat(users.count("audit_log")).isEqualTo(recorded);
+        jdbc.sql("update tracks set status = 'ARCHIVED' where id = :id")
+                .param("id", track)
+                .update();
+        assertRefused(base, candidate, former, "track-archived");
+        assertThat(send(HttpMethod.POST, "/api/v1/tracks/" + track + "/restore", "", "admin"))
+                .hasStatusOk();
+        assertThat(send(
+                        HttpMethod.POST,
+                        base + "/enrollments",
+                        "{\"enrollmentIds\": [\"%s\"]}".formatted(newcomer),
+                        "admin"))
+                .hasStatusOk();
+        MvcTestResult assigned =
+                send(HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
+        assertThat(assigned).hasStatusOk();
+        assertThat(cohortMentors(track, cohort)).containsExactly(candidate.toString());
+    }
+
+    private void assertRefused(String base, UUID candidate, UUID former, String type) {
+        String problem = "urn:mentorhub:problem:" + type;
+        MvcTestResult candidates = send(HttpMethod.GET, base + "/mentor-candidates", "", "admin");
+        MvcTestResult assigned =
+                send(HttpMethod.POST, base + "/mentors", "{\"userIds\": [\"%s\"]}".formatted(candidate), "admin");
+        MvcTestResult removed = send(HttpMethod.DELETE, base + "/mentors/" + former, "", "admin");
+        for (MvcTestResult result : List.of(candidates, assigned, removed)) {
+            assertThat(result).hasStatus(HttpStatus.CONFLICT);
+            assertThat(result).bodyJson().extractingPath("$.type").isEqualTo(problem);
+        }
+    }
+
+    private List<String> cohortMentors(UUID track, UUID cohort) {
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "admin");
+        return read(list, "$.items[?(@.id == '" + cohort + "')].mentors[*].id");
     }
 
     private UUID person(String email, String firstName, String lastName, UserStatus status, Role... roles) {

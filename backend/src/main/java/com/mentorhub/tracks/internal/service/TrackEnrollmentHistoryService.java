@@ -5,6 +5,8 @@ import com.mentorhub.tracks.internal.domain.TrackChange;
 import com.mentorhub.tracks.internal.persistence.TrackAuditTrail;
 import com.mentorhub.users.HistoryCohort;
 import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -31,8 +33,16 @@ class TrackEnrollmentHistoryService implements TrackEnrollmentHistory {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordEnrollmentEnded(
-            UUID actorUserId, UUID trackId, UUID studentId, LocalDate endDate, String outcome) {
-        auditTrail.record(actorUserId, trackId, new TrackChange.EnrollmentEnded(studentId, endDate, outcome));
+            UUID actorUserId,
+            UUID trackId,
+            UUID studentId,
+            LocalDate endDate,
+            String outcome,
+            Collection<UUID> mentorIds) {
+        auditTrail.record(
+                actorUserId,
+                trackId,
+                new TrackChange.EnrollmentEnded(studentId, endDate, outcome, List.copyOf(mentorIds)));
     }
 
     @Override

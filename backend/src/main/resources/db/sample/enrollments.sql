@@ -13,7 +13,9 @@
 --                                              9e00 and 9f00 a mentor of a cohort assigned, 9e01 and 9f01 removed,
 --                                              about the track and the mentor, with the number of the assignment;
 --                                              9101 and 9201 an enrollment ended, 9102 and 9202 returned, about the
---                                              track and the student, with the number of the enrollment; the
+--                                              track and the student, with the number of the enrollment; 9103 the
+--                                              end in the history of each mentor it names, with the number of the
+--                                              enrollment times 100 plus the mentor's place in the end's list; the
 --                                              student's access that followed (ENR-18), with the number of the
 --                                              enrollment: 9203 and 9204 the roles and the status after an end, 9205
 --                                              and 9206 after a return, 9207 and 9208 after an enrollment
@@ -227,11 +229,12 @@ from enrollments e
 -- The mentors of the enrollments (ENR-9 to ENR-12). An assignment is one period in which a user was a mentor of an
 -- enrollment: assigned, then removed unless still a mentor. It is numbered in the order of the enrollment, then the
 -- mentor's email. Every mentor was assigned while active with the mentor role, after the enrollment, by an
--- administrator or a coordinator of the track at that moment, before the enrollment ended. Mark Mentor leads every
--- active Software Engineering student but Alexandra Konstantinopoulou, and three of Quality Assurance, more than one
--- page, among them Zoe Palmer and Ruby Hughes since disabled and Helen Park without the student role; he led Lily
--- Barnes, Owen Fisher and the Student persona on Frontend Development, all ended, and was removed from Mia Foster.
--- Daniel Kim led Henry Ellis, ended. Alma
+-- administrator or a coordinator of the track at that moment, before the enrollment ended; the end removed the
+-- enrollment's mentors (ENR-16, below), so an ended enrollment has none. Mark Mentor leads every active Software
+-- Engineering student but Alexandra Konstantinopoulou, Noah Bennett only through Intake A since his end and return,
+-- and three of Quality Assurance, more than one page, among them Zoe Palmer and Ruby Hughes since disabled and Helen
+-- Park without the student role; he led Lily Barnes, Owen Fisher and the Student persona on Frontend Development until
+-- their ends, and was removed from Mia Foster. Daniel Kim led Henry Ellis until his end. Alma
 -- Admin-Mentor leads four, Milo Mentor-Coordinator none. The Student persona has four mentors and is shown two: Dan
 -- Disabled was disabled and Thomas Grant lost the mentor role afterwards, so they are marked on the track page. Paul
 -- Becker was disabled afterwards too. On Software Engineering every count of students shows, with the students of the
@@ -444,10 +447,11 @@ from resolved c
 -- students both directly and through the cohort. Intake B has two: Sarah Lopez, who also leads five of its students
 -- directly, and Alma Admin-Mentor, who leads most of her students only through Intake A and Intake B, Ethan Reed among
 -- them, and Penelope Ross and Rafael Santos both ways; Daniel Kim was assigned to it and removed a week later. Intake
--- C and the cohort of Frontend Development have none. The Evening Intake, finished (COH-11), has two: Mark Mentor, and
--- Milo Mentor-Coordinator, who was removed from Software Engineering after it finished (tracks.sql, ENR-13.11) and is
--- listed with it without the track; Intake A, with Lily Barnes ended and the others active, is the cohort to end.
--- Daniel Kim and Victor Novak are mentors of no cohort, so the students they lead stay two and none.
+-- C and the cohort of Frontend Development have none. The Evening Intake had two, Mark Mentor and Milo
+-- Mentor-Coordinator, and lost them when it finished with the end of its last enrollment (COH-9), removed right after
+-- the end was recorded by the one who ended it; Milo Mentor-Coordinator was removed from Software Engineering after
+-- that (tracks.sql). Intake A, with Lily Barnes ended and the others active, is the cohort to end. Daniel Kim and Victor
+-- Novak are mentors of no cohort, so the students they lead stay two and none.
 with assignment (n, cohort, mentor, assigned_by, assigned_ago, removed_by, removed_ago) as (
     values (1, 1, 'admin.mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '97 days', null,
             null::interval),
@@ -473,13 +477,23 @@ with assignment (n, cohort, mentor, assigned_by, assigned_ago, removed_by, remov
                 mentor.id               as mentor_id,
                 assigned_by.id          as assigned_by,
                 now() - a.assigned_ago  as assigned_at,
-                removed_by.id           as removed_by,
-                now() - a.removed_ago   as removed_at
+                coalesce(removed_by.id, finished.ended_by) as removed_by,
+                coalesce(now() - a.removed_ago,
+                         finished.ended_at + row_number() over (partition by c.id, a.removed_ago is null
+                             order by mentor.id) * interval '1 microsecond') as removed_at
          from assignment a
                   join cohorts c on c.id = ('00000000-0000-4000-9900-' || lpad(a.cohort::text, 12, '0'))::uuid
                   join users mentor on mentor.email = a.mentor
                   join users assigned_by on assigned_by.email = a.assigned_by
-                  left join users removed_by on removed_by.email = a.removed_by),
+                  left join users removed_by on removed_by.email = a.removed_by
+                  -- The last end of a cohort that has finished: ended enrollments and no active one.
+                  left join lateral (
+             select e.ended_by, e.ended_at
+             from enrollments e
+             where e.cohort_id = c.id and e.status = 'ENDED' and a.removed_ago is null
+               and not exists (select 1 from enrollments o where o.cohort_id = c.id and o.status = 'ACTIVE')
+             order by e.ended_at desc
+             limit 1) finished on true),
      mentors as (
          insert into cohort_mentors (cohort_id, mentor_id, assigned_at, assigned_by)
              select cohort_id, mentor_id, assigned_at, assigned_by
@@ -535,14 +549,17 @@ from event c
                                      limit 1), created.details ->> 'name')) as reference) track;
 
 -- The ends of the enrollments (ENR-16) and the returns (ENR-17). The ended enrollments are ended above; Noah
--- Bennett's enrollment was ended when he left and returned when he came back, by a coordinator of the
--- track, its mentors still mentors of the track, so that the return removed none.
+-- Bennett's enrollment was ended when he left and returned when he came back, by a coordinator of the track: the end
+-- removed his own mentors, Mark Mentor and Paul Becker, and he came back without them, led through Intake A. Each end
+-- names the mentors the enrollment and its cohort had then (ENR-6.4), sorted by id: its own, still rows here and
+-- removed below, and those of its cohort, from the cohort's history, the Evening Intake's included, whose removals
+-- follow its last end. An enrollment stayed in the cohort it ended in.
 with returned (enrollment, outcome, end_ago, ended_by, ended_ago, returned_by, returned_ago) as (
     values (3, 'WITHDRAWN', interval '121 days', 'coordinator@mentorhub.local', interval '121 days',
             'coordinator@mentorhub.local', interval '89 days')),
      event as (
          select right(e.id::text, 12) as n, false as returned, e.ended_at as occurred_at, e.ended_by as actor,
-                e.track_id, e.student_id, e.end_date, e.outcome
+                e.id as enrollment_id, e.cohort_id, e.track_id, e.student_id, e.end_date, e.outcome
          from enrollments e
          where e.status = 'ENDED'
          union all
@@ -550,6 +567,8 @@ with returned (enrollment, outcome, end_ago, ended_by, ended_ago, returned_by, r
                 k.returned,
                 now() - case when k.returned then r.returned_ago else r.ended_ago end,
                 case when k.returned then returned_by.id else ended_by.id end,
+                e.id,
+                e.cohort_id,
                 e.track_id,
                 e.student_id,
                 (now() - r.end_ago)::date,
@@ -574,12 +593,29 @@ select ('00000000-0000-4000-9' || (subject.k + 1)::text || '0' || case when c.re
            when subject.k = 0 and c.returned then jsonb_build_object('userId', c.student_id)
            when subject.k = 0 then jsonb_build_object('userId', c.student_id,
                                                       'endDate', to_char(c.end_date, 'YYYY-MM-DD'),
-                                                      'outcome', c.outcome)
+                                                      'outcome', c.outcome, 'mentorIds', led.mentor_ids)
            when c.returned then jsonb_build_object('track', track.reference)
            else jsonb_build_object('track', track.reference, 'endDate', to_char(c.end_date, 'YYYY-MM-DD'),
-                                   'outcome', c.outcome) end
+                                   'outcome', c.outcome, 'mentorIds', led.mentor_ids) end
 from event c
          cross join (values (0), (1)) as subject (k)
+         cross join lateral (
+    select coalesce(jsonb_agg(m.mentor_id order by m.mentor_id), '[]'::jsonb) as mentor_ids
+    from (select own.mentor_id
+          from enrollment_mentors own
+          where own.enrollment_id = c.enrollment_id and own.assigned_at < c.occurred_at
+          union
+          select (a.details ->> 'mentorId')::uuid
+          from audit_log a
+          where a.subject_type = 'TRACK' and a.subject_id = c.track_id and a.action = 'TRACK_COHORT_MENTOR_ASSIGNED'
+            and (a.details -> 'cohort' ->> 'id')::uuid = c.cohort_id and a.occurred_at < c.occurred_at
+            and not exists (select 1
+                            from audit_log r
+                            where r.subject_type = 'TRACK' and r.subject_id = c.track_id
+                              and r.action = 'TRACK_COHORT_MENTOR_REMOVED'
+                              and r.details -> 'cohort' ->> 'id' = a.details -> 'cohort' ->> 'id'
+                              and r.details ->> 'mentorId' = a.details ->> 'mentorId'
+                              and r.occurred_at > a.occurred_at and r.occurred_at < c.occurred_at)) m) led
          join audit_log created
               on created.subject_type = 'TRACK' and created.subject_id = c.track_id
                   and created.action = 'TRACK_CREATED'
@@ -602,6 +638,33 @@ from event c
                                        and u.occurred_at < c.occurred_at
                                      order by u.occurred_at desc
                                      limit 1), created.details ->> 'name')) as reference) track;
+
+-- Each end in the history of each mentor it names (ENR-6.4), at the moment of the end, with the track as the
+-- student's entry gives it and the cohort the enrollment ended in.
+insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
+select ('00000000-0000-4000-9103-' || lpad((right(ended.id::text, 12)::bigint * 100 + m.place)::text, 12, '0'))::uuid,
+       ended.occurred_at,
+       ended.actor_user_id,
+       'USER_STUDENT_ENROLLMENT_ENDED',
+       'USER',
+       m.mentor_id::uuid,
+       jsonb_build_object('studentId', ended.details -> 'userId', 'track', student.details -> 'track',
+                          'endDate', ended.details -> 'endDate', 'outcome', ended.details -> 'outcome')
+           || case when c.id is null then '{}'::jsonb
+                   else jsonb_build_object('cohort', jsonb_build_object('id', c.id, 'name', c.name)) end
+from audit_log ended
+         join audit_log student on student.id = ('00000000-0000-4000-9201-' || right(ended.id::text, 12))::uuid
+         join enrollments e on e.id = ('00000000-0000-4000-9000-' || right(ended.id::text, 12))::uuid
+         left join cohorts c on c.id = e.cohort_id
+         cross join jsonb_array_elements_text(ended.details -> 'mentorIds') with ordinality as m (mentor_id, place)
+where ended.action = 'TRACK_ENROLLMENT_ENDED';
+
+-- The end removed the enrollment's own mentors (ENR-16): those assigned before an end, so Noah Bennett's too.
+delete
+from enrollment_mentors m
+    using audit_log ended
+where ended.id = ('00000000-0000-4000-9101-' || right(m.enrollment_id::text, 12))::uuid
+  and ended.occurred_at > m.assigned_at;
 
 -- The student's access that followed each end, return and enrollment (ENR-18), in the student's history right after
 -- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Henry Ellis,

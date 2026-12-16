@@ -179,7 +179,13 @@ import { Email } from '../../shared/email/email';
             }
           </ul>
         } @else {
-          <p class="pt-2 text-sm text-muted-foreground">You have no mentor to contact yet</p>
+          <p class="pt-2 text-sm text-muted-foreground">
+            {{
+              e.status === 'ENDED'
+                ? 'No mentors on this enrollment'
+                : 'You have no mentor to contact yet'
+            }}
+          </p>
         }
       </section>
     </ng-template>

@@ -1,11 +1,12 @@
 package com.mentorhub.users;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Records in users' histories that they were enrolled on a track, that a mentor was assigned to or removed from an
+ * Records in users' histories that they were enrolled on a track, that an enrollment ended, that a mentor was assigned to or removed from an
  * enrollment or a cohort, and that an enrollment changed its cohort. The {@code users} module owns these entries and shows them in the user's history; the module that
  * enrolls calls it.
  */
@@ -23,14 +24,24 @@ public interface UserEnrollmentHistory {
             UUID actorUserId, UUID userId, HistoryTrack track, LocalDate startDate, @Nullable HistoryCohort cohort);
 
     /**
-     * Records that the user's enrollment on the track was ended, in the caller's transaction.
+     * Records that the student's enrollment on the track was ended: in the student's history, naming the mentors, and
+     * in the history of each of those mentors, in the caller's transaction.
      *
      * @param actorUserId {@code users.id} of who ended the enrollment
-     * @param track as it is at the moment of the end
+     * @param track and {@code cohort} as they are at the moment of the end
+     * @param cohort the enrollment's cohort; {@code null} for none
      * @param outcome the name of the outcome
+     * @param mentorIds {@code users.id} of the mentors of the enrollment and of its cohort at the end
      * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
      */
-    void recordEnrollmentEnded(UUID actorUserId, UUID userId, HistoryTrack track, LocalDate endDate, String outcome);
+    void recordEnrollmentEnded(
+            UUID actorUserId,
+            UUID studentId,
+            HistoryTrack track,
+            @Nullable HistoryCohort cohort,
+            LocalDate endDate,
+            String outcome,
+            Collection<UUID> mentorIds);
 
     /**
      * Records that the user's ended enrollment on the track was returned to active, in the caller's transaction.

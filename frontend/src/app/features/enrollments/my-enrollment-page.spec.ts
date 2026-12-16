@@ -121,6 +121,19 @@ describe('MyEnrollmentPage', () => {
     expect(element.textContent).not.toContain('no coordinator to contact');
   });
 
+  it('does not say "yet" about the mentors of an ended enrollment', async () => {
+    api.resolve(listMyEnrollments, {
+      items: [
+        myEnrollment({ status: 'ENDED', endDate: '2026-06-29', outcome: 'GRADUATED', mentors: [] }),
+      ],
+    });
+
+    const element = await open();
+
+    await vi.waitFor(() => expect(element.textContent).toContain('No mentors on this enrollment'));
+    expect(element.textContent).not.toContain('no mentor to contact yet');
+  });
+
   it('says when the track has no coordinator but the enrollment has a mentor', async () => {
     api.resolve(listMyEnrollments, {
       items: [myEnrollment({ coordinators: [], mentors: [contact({ name: 'Mia Mentor' })] })],

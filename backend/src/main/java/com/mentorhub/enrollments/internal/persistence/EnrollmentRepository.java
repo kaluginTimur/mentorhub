@@ -25,12 +25,13 @@ public class EnrollmentRepository {
     private static final String COLUMNS = "id, student_id, track_id, start_date, status, cohort_id, end_date, outcome";
 
     /**
-     * The enrollments {@code :mentorId} leads or, ended, led: those they are a mentor of, and those in a cohort they are
-     * a mentor of (COH-9, ENR-16). For a query over {@code enrollments} without an alias.
+     * The active enrollments {@code :mentorId} leads: those they are a mentor of, and those in a cohort they are a mentor
+     * of (COH-9); an ended one has no mentors (ENR-16). For a query over {@code enrollments} without an alias.
      */
     private static final String LED_BY = """
-            (id in (select enrollment_id from enrollment_mentors where mentor_id = :mentorId)
-             or cohort_id in (select cohort_id from cohort_mentors where mentor_id = :mentorId))""";
+            (status = 'ACTIVE'
+             and (id in (select enrollment_id from enrollment_mentors where mentor_id = :mentorId)
+                  or cohort_id in (select cohort_id from cohort_mentors where mentor_id = :mentorId)))""";
 
     private final JdbcClient jdbc;
 
@@ -123,8 +124,8 @@ public class EnrollmentRepository {
     /**
      * Every enrollment of the track, in any status.
      *
-     * @param mentorId narrows to the enrollments the user leads or, ended, led, as a mentor of the enrollment or of its
-     *     cohort; {@code null} for all
+     * @param mentorId narrows to the active enrollments the user leads, as a mentor of the enrollment or of its cohort;
+     *     {@code null} for all
      * @param cohortId narrows to the enrollments in the cohort; {@code null} for all
      */
     public List<StoredEnrollment> findByTrack(UUID trackId, @Nullable UUID mentorId, @Nullable UUID cohortId) {
@@ -236,7 +237,7 @@ public class EnrollmentRepository {
     public List<LedEnrollment> findLedBy(UUID mentorId) {
         return jdbc.sql("select " + COLUMNS + ", exists (select 1 from enrollment_mentors m"
                         + " where m.enrollment_id = enrollments.id and m.mentor_id = :mentorId) as direct"
-                        + " from enrollments where status = 'ACTIVE' and " + LED_BY)
+                        + " from enrollments where " + LED_BY)
                 .param("mentorId", mentorId)
                 .query((rs, rowNum) -> new LedEnrollment(storedEnrollment(rs, rowNum), rs.getBoolean("direct")))
                 .list();
@@ -314,6 +315,18 @@ public class EnrollmentRepository {
                         .param("mentorId", mentorId)
                         .update()
                 > 0;
+    }
+
+    /**
+     * Removes every mentor of the enrollment.
+     *
+     * @return the ids of the mentors removed
+     */
+    public List<UUID> deleteMentors(UUID enrollmentId) {
+        return jdbc.sql("delete from enrollment_mentors where enrollment_id = :enrollmentId returning mentor_id")
+                .param("enrollmentId", enrollmentId)
+                .query((rs, rowNum) -> rs.getObject("mentor_id", UUID.class))
+                .list();
     }
 
     public boolean isMentor(UUID enrollmentId, UUID userId) {

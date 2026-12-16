@@ -13,7 +13,6 @@ import com.mentorhub.users.internal.security.TestIssuer;
 import com.mentorhub.users.internal.security.TestUsers;
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -70,21 +69,27 @@ class EndedEnrollmentsEffectsTests {
     }
 
     @Test
-    @DisplayName("ENR-5.5 A student sees their ended enrollments with their mentors")
-    void aStudentSeesTheirEndedEnrollmentsWithTheirMentors() {
-        UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
+    @DisplayName("ENR-5.5 A student sees their ended enrollments without mentors")
+    void aStudentSeesTheirEndedEnrollmentsWithoutMentors() {
+        // A second role keeps the student's access when the end closes the study (ENR-18.2).
+        UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT, Role.MENTOR);
         users.link(student, "sam");
         UUID qa = tracks.active("QA", "Quality Assurance");
         UUID swe = tracks.active("SWE", "Software Engineering");
         UUID ops = tracks.active("OPS", "Operations");
         UUID viaCohort = person("cora@x.test", "Cora", "Cohort", UserStatus.ACTIVE, Role.MENTOR);
         UUID own = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        tracks.addMentor(qa, own);
         UUID cohort = cohorts.create(qa, "Spring", START);
         cohorts.addMentor(cohort, viaCohort, admin);
         UUID first = enrollments.enroll(student, qa, admin, START);
+        UUID stays = enrollments.enroll(
+                person("bo@x.test", "Bo", "Stays", UserStatus.ACTIVE, Role.STUDENT), qa, admin, START);
         cohorts.put(first, cohort);
-        enrollments.addMentor(first, own, admin);
-        enrollments.end(first, LocalDate.of(2026, 10, 1), "GRADUATED", admin);
+        cohorts.put(stays, cohort);
+        assertThat(send(HttpMethod.PUT, "/api/v1/enrollments/" + first + "/mentors/" + own, "", "admin"))
+                .hasStatusOk();
+        assertThat(endAsAdmin(first, "2026-10-01", "GRADUATED")).hasStatusOk();
         UUID second = enrollments.enroll(student, swe, admin, START);
         enrollments.end(second, LocalDate.of(2026, 11, 1), "WITHDRAWN", admin);
         UUID active = enrollments.enroll(student, ops, admin, LocalDate.of(2026, 11, 2));
@@ -108,14 +113,19 @@ class EndedEnrollmentsEffectsTests {
         assertThat(result).bodyJson().extractingPath("$.items[2].outcome").isEqualTo("GRADUATED");
         assertThat(result)
                 .bodyJson()
-                .extractingPath("$.items[2].mentors[*].email")
+                .extractingPath("$.items[1].mentors")
                 .asArray()
-                .containsExactlyInAnyOrder("cora@x.test", "mia@x.test");
+                .isEmpty();
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.items[2].mentors")
+                .asArray()
+                .isEmpty();
     }
 
     @Test
-    @DisplayName("ENR-9.6 The mentors of an ended enrollment are not changed")
-    void theMentorsOfAnEndedEnrollmentAreNotChanged() {
+    @DisplayName("ENR-9.6 An ended enrollment gets no mentor")
+    void anEndedEnrollmentGetsNoMentor() {
         UUID track = tracks.active("QA", "Quality Assurance");
         UUID student = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
         UUID own = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
@@ -124,8 +134,10 @@ class EndedEnrollmentsEffectsTests {
         tracks.addMentor(track, own);
         tracks.addMentor(track, candidate);
         UUID enrollment = enrollments.enroll(student, track, admin, START);
-        enrollments.addMentor(enrollment, own, admin);
-        enrollments.end(enrollment, ENDED_ON, "GRADUATED", admin);
+        assertThat(send(HttpMethod.PUT, "/api/v1/enrollments/" + enrollment + "/mentors/" + own, "", "admin"))
+                .hasStatusOk();
+        assertThat(endAsAdmin(enrollment, "2026-10-01", "GRADUATED")).hasStatusOk();
+        int recorded = users.count("audit_log");
         String base = "/api/v1/enrollments/" + enrollment;
 
         assertRefused(base, candidate, own, stranger, ENROLLMENT_NOT_ACTIVE);
@@ -137,10 +149,10 @@ class EndedEnrollmentsEffectsTests {
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
         assertThat(list)
                 .bodyJson()
-                .extractingPath("$.items[0].mentors[*].id")
+                .extractingPath("$.items[0].mentors")
                 .asArray()
-                .containsExactly(own.toString());
-        assertThat(users.count("audit_log")).isZero();
+                .isEmpty();
+        assertThat(users.count("audit_log")).isEqualTo(recorded);
     }
 
     @Test
@@ -175,67 +187,59 @@ class EndedEnrollmentsEffectsTests {
     }
 
     @Test
-    @DisplayName(
-            "ENR-13.10 A mentor whose students have all finished leaves the track and stays recorded as their mentor")
-    void aMentorWhoseStudentsHaveAllFinishedLeavesTheTrackAndStaysRecordedAsTheirMentor() {
+    @DisplayName("ENR-13.10 A mentor whose students have all finished leaves the track")
+    void aMentorWhoseStudentsHaveAllFinishedLeavesTheTrack() {
         UUID track = tracks.active("QA", "Quality Assurance");
         UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
         tracks.addMentor(track, mentor);
+        UUID cohort = cohorts.create(track, "Spring", START);
+        cohorts.addMentor(cohort, mentor, admin);
         UUID enrollment = enrollments.enroll(
                 person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
+        cohorts.put(enrollment, cohort);
         enrollments.addMentor(enrollment, mentor, admin);
-        enrollments.end(enrollment, ENDED_ON, "GRADUATED", admin);
+        assertThat(endAsAdmin(enrollment, "2026-10-01", "GRADUATED")).hasStatusOk();
+        int recorded = users.count("audit_log");
 
         MvcTestResult removed = send(HttpMethod.DELETE, "/api/v1/tracks/" + track + "/mentors/" + mentor, "", "admin");
 
         assertThat(removed).hasStatusOk();
         MvcTestResult view = send(HttpMethod.GET, "/api/v1/tracks/" + track, "", "admin");
         assertThat(view).bodyJson().extractingPath("$.mentors").asArray().isEmpty();
-        MvcTestResult history = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/history", "", "admin");
-        assertThat(history)
+        assertThat(users.count("audit_log")).isEqualTo(recorded + 2);
+        assertThat(jdbc.sql("select count(*) from audit_log where action in"
+                                + " ('TRACK_MENTOR_REMOVED', 'USER_TRACK_MENTOR_REMOVED')")
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(2);
+        MvcTestResult cohortList = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/cohorts", "", "admin");
+        assertThat(cohortList)
                 .bodyJson()
-                .extractingPath("$.items[*].action")
+                .extractingPath("$.items[0].mentors")
                 .asArray()
-                .containsExactly("TRACK_MENTOR_REMOVED");
-        String path = "/api/v1/tracks/" + track + "/enrollments";
-        for (String uri : List.of(path, path + "?mentor=" + mentor)) {
-            MvcTestResult list = send(HttpMethod.GET, uri, "", "admin");
-            assertThat(list).hasStatusOk();
-            assertThat(list)
-                    .bodyJson()
-                    .extractingPath("$.items[*].id")
-                    .asArray()
-                    .containsExactly(enrollment.toString());
-            assertThat(list)
-                    .bodyJson()
-                    .extractingPath("$.items[0].mentors[*].id")
-                    .asArray()
-                    .containsExactly(mentor.toString());
-        }
+                .isEmpty();
+        MvcTestResult led =
+                send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments?mentor=" + mentor, "", "admin");
+        assertThat(led).hasStatusOk();
+        assertThat(led).bodyJson().extractingPath("$.items").asArray().isEmpty();
     }
 
     @Test
-    @DisplayName("ENR-15.5 The ended enrollments of a mentor are listed but not counted")
-    void theEndedEnrollmentsOfAMentorAreListedButNotCounted() {
+    @DisplayName("ENR-15.5 The ended enrollments of a mentor are neither listed nor counted")
+    void theEndedEnrollmentsOfAMentorAreNeitherListedNorCounted() {
         UUID clara = person("clara@x.test", "Clara", "Coordinator", UserStatus.ACTIVE, Role.COORDINATOR);
         users.link(clara, "clara");
         UUID track = tracks.active("QA", "Quality Assurance");
         tracks.addCoordinator(track, clara);
         UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
         tracks.addMentor(track, mentor);
-        UUID cohort = cohorts.create(track, "Spring", START);
-        cohorts.addMentor(cohort, mentor, admin);
-        UUID endedDirect = enrollments.enroll(
+        UUID first = enrollments.enroll(
                 person("a@x.test", "Anna", "One", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        UUID active = enrollments.enroll(
+        UUID second = enrollments.enroll(
                 person("b@x.test", "Boris", "Two", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        UUID endedInCohort = enrollments.enroll(
-                person("c@x.test", "Cleo", "Three", UserStatus.ACTIVE, Role.STUDENT), track, admin, START);
-        enrollments.addMentor(endedDirect, mentor, admin);
-        enrollments.addMentor(active, mentor, admin);
-        cohorts.put(endedInCohort, cohort);
-        enrollments.end(endedDirect, ENDED_ON, "GRADUATED", admin);
-        enrollments.end(endedInCohort, ENDED_ON, "EXPELLED", admin);
+        enrollments.addMentor(first, mentor, admin);
+        enrollments.addMentor(second, mentor, admin);
+        assertThat(endAsAdmin(first, "2026-10-01", "GRADUATED")).hasStatusOk();
 
         MvcTestResult view = send(HttpMethod.GET, "/api/v1/tracks/" + track, "", "clara");
         MvcTestResult list =
@@ -244,21 +248,7 @@ class EndedEnrollmentsEffectsTests {
         assertThat(view).hasStatusOk();
         assertThat(view).bodyJson().extractingPath("$.mentors[0].students").isEqualTo(1);
         assertThat(list).hasStatusOk();
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[*].id")
-                .asArray()
-                .containsExactly(endedDirect.toString(), active.toString(), endedInCohort.toString());
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[*].status")
-                .asArray()
-                .containsExactly("ENDED", "ACTIVE", "ENDED");
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[*].outcome")
-                .asArray()
-                .contains("GRADUATED", "EXPELLED");
+        assertThat(list).bodyJson().extractingPath("$.items[*].id").asArray().containsExactly(second.toString());
     }
 
     @Test
@@ -295,6 +285,14 @@ class EndedEnrollmentsEffectsTests {
         assertProblem(send(HttpMethod.PUT, base + "/mentors/" + own, "", "admin"), HttpStatus.CONFLICT, type);
         assertProblem(send(HttpMethod.DELETE, base + "/mentors/" + own, "", "admin"), HttpStatus.CONFLICT, type);
         assertProblem(send(HttpMethod.DELETE, base + "/mentors/" + stranger, "", "admin"), HttpStatus.CONFLICT, type);
+    }
+
+    private MvcTestResult endAsAdmin(UUID enrollment, String endDate, String outcome) {
+        return send(
+                HttpMethod.POST,
+                "/api/v1/enrollments/" + enrollment + "/end",
+                "{\"endDate\": \"%s\", \"outcome\": \"%s\"}".formatted(endDate, outcome),
+                "admin");
     }
 
     private UUID person(String email, String firstName, String lastName, UserStatus status, Role... roles) {

@@ -136,6 +136,7 @@ final class UsersMapper {
         dto.setRolesAdded(null);
         dto.setRolesRemoved(null);
         dto.setChanges(null);
+        dto.setMentors(null);
         switch (change) {
             case UserChange.Disabled(var reason, var comment) -> {
                 dto.setReason(disableReason(reason));
@@ -181,10 +182,13 @@ final class UsersMapper {
                 dto.setStartDate(startDate);
                 dto.setCohort(cohortReference(cohort));
             }
-            case UserChange.EnrollmentEnded(var track, var endDate, var outcome) -> {
+            case UserChange.EnrollmentEnded(var track, var endDate, var outcome, var _) -> {
                 dto.setTrack(trackReference(track));
                 dto.setEndDate(endDate);
                 dto.setOutcome(EnrollmentOutcome.valueOf(outcome));
+                dto.setMentors(entry.mentors().stream()
+                        .map(mentor -> new HistoryActor(mentor.id(), mentor.name()))
+                        .toList());
             }
             case UserChange.EnrollmentReturned(var track) -> dto.setTrack(trackReference(track));
             case UserChange.MentorAssigned(var _, var track) -> {
@@ -198,6 +202,13 @@ final class UsersMapper {
             case UserChange.StudentAssigned(var _, var track) -> {
                 dto.setUser(historyActor(entry.person()));
                 dto.setTrack(trackReference(track));
+            }
+            case UserChange.StudentEnrollmentEnded ended -> {
+                dto.setUser(historyActor(entry.person()));
+                dto.setTrack(trackReference(ended.track()));
+                dto.setCohort(cohortReference(ended.cohort()));
+                dto.setEndDate(ended.endDate());
+                dto.setOutcome(EnrollmentOutcome.valueOf(ended.outcome()));
             }
             case UserChange.StudentRemoved(var _, var track) -> {
                 dto.setUser(historyActor(entry.person()));

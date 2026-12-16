@@ -64,6 +64,9 @@ abstract class HistoryEntryJsonMixin {
     abstract @Nullable HistoryActor getMentor();
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
+    abstract @Nullable List<HistoryActor> getMentors();
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
     abstract @Nullable CohortReference getCohort();
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
