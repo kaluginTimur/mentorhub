@@ -444,10 +444,10 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                               @if (e.outcome) {
                                 <app-outcome-badge [outcome]="e.outcome" />
                               }
-                              @if (e.student.disabled) {
+                              @if (e.status === 'ACTIVE' && e.student.disabled) {
                                 <app-assignment-mark label="Disabled" />
                               }
-                              @if (!e.student.studentRole) {
+                              @if (e.status === 'ACTIVE' && !e.student.studentRole) {
                                 <app-assignment-mark label="No student role" />
                               }
                             </div>

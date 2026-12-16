@@ -45,7 +45,7 @@ Size: about 8 to 10 scenarios expected; if `/spec` finds more, split into closin
 ## What the tests rely on
 
 - The end dialog of an enrollment says: "The student loses access unless they hold another role."
-- The end dialog of a cohort, after the number of enrollments it ends, says: "Their students lose access unless they hold another role."
+- The end dialog of a cohort, after the number of enrollments it ends, says: "Students lose access unless they hold another role." (changed at review, see Decisions)
 - A candidate in the enroll dialog carries the same marks, with the same texts, as a student in the enrollments of the track (ENR-4); an active candidate with the student role carries none.
 - An ended enrollment in the enrollments of the track and in a mentor's enrollments shows no student mark, whatever the student's status and roles; an active one shows them as before.
 - The access entries of a student's history are the existing `USER_ROLES_CHANGED`, `USER_DISABLED` and `USER_ENABLED`, in that order after the enrollment's own entry.
@@ -57,7 +57,7 @@ Size: about 8 to 10 scenarios expected; if `/spec` finds more, split into closin
 | 1. Contract: `EnrollmentCandidate` marks and the descriptions above | ENR-3.1, ENR-18.4 | backend-dev | done |
 | 2. Red tests, backend and frontend | all below | test-engineer | done |
 | 3. Backend: ENR-18 on end, cohort end, return and enrollment; candidates; per-student ordering; audit; sample center (no checkpoint, by the owner's decision) | ENR-18.1 to ENR-18.5, ENR-2.3, ENR-3.1, ENR-17.7, COH-11.1, and existing end and return scenarios that now see access entries | backend-dev | done |
-| 4. Frontend: candidate marks, end-dialog warnings, student marks only on active enrollments; after task 3 | ENR-7, COH-8 | frontend-dev | in progress |
+| 4. Frontend: candidate marks, end-dialog warnings, student marks only on active enrollments; after task 3 | ENR-7, COH-8 | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -73,6 +73,11 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Task 3: ENR-18 lives in `users` (`StudentAccess`, `StudentAccessService`, `StudyEnd`) and in `enrollments` (`StudyAccess`, the one place applying it); lock order: track row, then the students' user rows (`for no key update`) in id order; cohort end locks all its active students. Sample center: Henry Ellis (`GRADUATED`), Lily Barnes (`EXPELLED`), Owen Fisher (`LEFT_PROGRAM`) are former students without roles, disabled by their ends, candidates with a mark; the Student persona ended Frontend Development and is enrolled on Quality Assurance. Lily Barnes's and Noah Bennett's disable comments are gone (an end leaves no comment). Refusal detail of `student-not-eligible`: "Only an active user with the student role or a former student can be enrolled."
 - Task 3 → task 4: a former student candidate comes with `disabled=true`, `studentRole=false`.
 - ENR-18.1 test fixed by the test engineer, as `docs/process.md` Tests says for an unambiguous requirement: it called `GET /api/v1/me`, which IDN-3.2 exempts; it now calls `GET /api/v1/me/enrollments`. No other test changed after the red commit.
+- Task 4: frontend done, uncommitted (`end-enrollment-dialog.ts`, `enroll-student-dialog.ts`, `track-enrollments.ts`, `mentor-students.ts`); format, lint, 660 tests, build pass. The developer could not look at the screens: `stack.mjs start` reported "the process exited" though the backend started (likely `ps lstart` jitter on WSL2, not confirmed; services left running without state files, backend PIDs 568424/569104, frontend 568485/568814).
+- Screen run (`.screens/access-lifecycle/20261216-1817/`): all five states as the requirements say; the cohort warning "Their students lose access…" called clumsy, owner decides; the access-ended screen of a former student not reached (no sign-in for one). Covers every screen of the developer's manual check, so no numbered run.
+- Interaction run (`.bombadil/runs/2026-12-16T13-21-24/report.md`): `label-content-name-mismatch` (3/4), `target-size` on row hover-links (3/4), `focusKeptWhenOverlayCloses` (2/4), `tooltipOnlyOnHoverOrKeyboardFocus` (2/4), single-run `aria-valid-attr-value` on `#assign-mentor-search` and `noHttpErrorCodes`; none reproduced or compared with main. It changed backend data: restart before the owner looks.
+- Review fixes: COH-8 warning test without id, expecting "Students lose access unless they hold another role."; `throughCohort` comment restored; cross-reference comments in `StudentAccessService` and `UserRepository`; sample center: four former students — Henry Ellis (`GRADUATED`), Rosa Delgado (`EXPELLED`, new), Owen Fisher (`LEFT_PROGRAM`) disabled, Lily Barnes active without roles (enabled by an administrator later), so every disabled reason still shows (backend guide, Sample center). No re-review: the fixes were small.
+- Verifier, scope all: backend 1033 pass; frontend format, lint, build pass, tests 660 pass on the second run — the first run failed once in `users-list.spec.ts:328` (NG0205, flaky, outside this change); docs and trace pass.
 - The contract says "holds no other role", leaving "a role the running version knows" to ENR-18 and decision 0004.
 
 ## Red tests
@@ -95,14 +100,17 @@ Commit: see `git log` (the commit after the plan gate: requirements, contract, p
 - 2026-12-16: Stored roles and status, with a clarification in PERM-1 ("да, первый вариант с уточнением в PERM-1, поехали").
 - 2026-12-16: Plan gate passed: "план и контракт одобряю, переходи к тестам" (no migration, no mockup).
 - 2026-12-16: No intermediate stops after the red tests or the backend: "не останавливай после тестов или бэкенда, не буду смотреть промежуточные этапы, только финальный". The owner looks only at the final result. Stops only for a process violation, a conflict with approved requirements, a changed test with an id, a doubt about a requirement, or a broken environment (`NOT RUN`). Intermediate commits (red tests, backend) are allowed: "коммитить можешь, я подтвержу".
+- 2026-12-16: Review stop, the owner: "Подтверждаю" to the coordinator's recommendations: the ENR-18.1 test change (`/api/v1/me` → `/api/v1/me/enrollments`, per IDN-3.2) is approved; review findings 2 to 5 are fixed as recommended (drop the COH-8.3 id from the cohort warning test; restore the `throughCohort` comment; cross-reference the two copies of the former-student rule; one sample former student active without roles); the cohort warning becomes "Students lose access unless they hold another role."; the interaction-run violations are not fixed in this change (compare with main, a separate item if they reproduce there); finding 6 at stage 7.
+- 2026-12-16: Final stop: "принимаю, коммить и переходи к стадии 7".
 
 ## Handover
 
-- Waiting for: `frontend-dev` on task 4; then screen runs, review and verification without stops (owner's decision); final stop for the owner.
-- To read: this plan; `git log` for the red and backend commits.
-- Documents changed (since the last stop): `docs/plans/access-lifecycle.md`; backend code and sample data in the backend commit.
-- State: tasks 1 to 3 done and committed; backend verify green (1033 tests).
-- Open questions: none.
+- Waiting for: stage 7 (accepted by the owner; frontend and review fixes committed with this plan).
+- To read: this plan; `git diff 8c1ebe2` (frontend task 4 and the review fixes, uncommitted).
+- Documents changed (since the last stop): `docs/plans/access-lifecycle.md`; code: `frontend/.../end-enrollment-dialog.ts`, `enroll-student-dialog.ts`, `track-enrollments.ts`, `tracks/mentor-students.ts`, `track-cohort-end.spec.ts`; `backend/.../StudentAccessService.java`, `UserRepository.java`; `db/sample/users.sql`, `enrollments.sql`.
+- State: all tasks done; review fixes applied; verifier `all` green (one flaky frontend test outside the change).
+- Open questions: the stack-start failure's cause is not confirmed; the interaction-run violations are to be compared with main outside this change.
+- Stage 7 still to do: remove the roadmap item "Access lifecycle" and its preliminary product decisions; no decision or guide rule expected; delete this plan and `.screens/access-lifecycle/`.
 
 ## Agents
 
@@ -112,3 +120,11 @@ Commit: see `git log` (the commit after the plan gate: requirements, contract, p
 | backend-dev | default | a669ab1ff5bb8d683 | plan: task 1, contract; implementation: task 3 (151k, done) |
 | test-engineer | default | a0963cedbb014172a | implementation: task 2 (151k, done) |
 | test-engineer | default | a81b91814f9b4fe74 | implementation: ENR-18.1 test fix |
+| frontend-dev | default | aa9f93e431eb08293 | implementation: task 4 |
+| general-purpose | sonnet | ab7da4329b1ee4744 | implementation: stack start investigation |
+| manual-tester | default | ae4dc63872724589b | implementation: screen run |
+| manual-tester | default | ab09aa5c6d5b514cd | implementation: interaction run |
+| reviewer | opus | a4f0cbf72d1147caa | review: code review |
+| test-engineer | default | abe48fa2840afc6de | review: cohort warning test |
+| backend-dev | default | a57d75e994f8f9701 | review: fixes 4 and 5 |
+| verifier | default | a326653c89e0b90eb | review: scope all |

@@ -84,6 +84,8 @@ class StudentAccessService implements StudentAccess {
         }
     }
 
+    // The roles-and-status half of the former-student rule (ENR-18) is also written in SQL in
+    // UserRepository.candidateWhere; keep the two in step.
     @Override
     @Transactional(readOnly = true)
     public boolean qualifiesAsFormerStudent(UUID userId) {

@@ -621,6 +621,8 @@ public class UserRepository {
         return params;
     }
 
+    // The :former branch is the roles-and-status half of the former-student rule (ENR-18), also written in
+    // StudentAccessService.qualifiesAsFormerStudent; keep the two in step.
     private static String candidateWhere(@Nullable String text) {
         String where = """
                 where u.id <> all(:excluded)

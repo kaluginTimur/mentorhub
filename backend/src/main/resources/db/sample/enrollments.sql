@@ -26,7 +26,8 @@
 -- Quality Assurance holds the Student persona, Ruby Hughes since disabled and Helen Park, who lost the student role
 -- when she came back as a mentor; QA Automation has one student and no coordinator to contact; DevOps has none. James
 -- Porter, Mason Ward and the students who joined in the last two weeks are the candidates, and so are the former
--- students Henry Ellis, Lily Barnes and Owen Fisher, disabled by the end of their study (ENR-18). Ended enrollments of
+-- students Henry Ellis, Rosa Delgado and Owen Fisher, disabled by the end of their study (ENR-18), and Lily Barnes,
+-- disabled by hers and enabled again by an administrator (users.sql), active without roles. Ended enrollments of
 -- each outcome are among them: the Student persona has an ended one on Frontend Development besides her active one,
 -- on which she was enrolled again, and Henry Ellis has only an ended one.
 --
@@ -131,24 +132,30 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
            (33, 5, 'grace.morgan@example.com', 'admin.mentor@mentorhub.local', interval '2 days', interval '-7 days'),
            -- Ended below: Henry Ellis with the first students of Quality Assurance, the Student persona on Frontend
            -- Development before she moved to Quality Assurance, Owen Fisher in the Evening Intake of Software
-           -- Engineering.
+           -- Engineering, Rosa Delgado on Quality Assurance.
            (35, 2, 'henry.ellis@example.com', 'admin@mentorhub.local', interval '260 days', interval '255 days'),
            (36, 4, 'student@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '149 days', interval '147 days'),
-           (37, 1, 'owen.fisher@example.com', 'sarah.lopez@mentorhub.local', interval '144 days', interval '140 days')),
+           (37, 1, 'owen.fisher@example.com', 'sarah.lopez@mentorhub.local', interval '144 days', interval '140 days'),
+           (38, 2, 'rosa.delgado@example.com',
+            'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '147 days',
+            interval '140 days')),
      enrolled_into (n, cohort) as (
          values (20, 3), (21, 3), (22, 3), (23, 3), (24, 3), (25, 3), (26, 3), (27, 3), (34, 3), (37, 6)),
      -- The enrollments that have ended (ENR-16), each after every other change of it below, by a coordinator of its
      -- track while the track was active, with an end date not before the start date nor after the day it was
      -- recorded. Lily Barnes was expelled from Intake A and Owen Fisher withdrew from the Evening Intake, whose
-     -- enrollments have thus all ended, each disabled by the end (ENR-18, below); Henry Ellis graduated from
-     -- Quality Assurance, recorded two days later; the Student persona withdrew from Frontend Development, before it
-     -- was archived, and moved to Quality Assurance.
+     -- enrollments have thus all ended, each disabled by the end (ENR-18, below; Lily Barnes was enabled again in
+     -- users.sql); Henry Ellis graduated from Quality Assurance, recorded two days later, and Rosa Delgado was
+     -- expelled from it, disabled by the end; the Student persona withdrew from Frontend Development, before it was
+     -- archived, and moved to Quality Assurance.
      ended (n, outcome, end_ago, ended_by, ended_ago) as (
          values (6, 'EXPELLED', interval '51 days', 'coordinator@mentorhub.local', interval '51 days'),
                 (35, 'GRADUATED', interval '103 days',
                  'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '101 days'),
                 (36, 'WITHDRAWN', interval '142 days', 'sarah.lopez@mentorhub.local', interval '142 days'),
-                (37, 'WITHDRAWN', interval '71 days', 'sarah.lopez@mentorhub.local', interval '71 days'))
+                (37, 'WITHDRAWN', interval '71 days', 'sarah.lopez@mentorhub.local', interval '71 days'),
+                (38, 'EXPELLED', interval '62 days',
+                 'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '62 days'))
 insert
 into enrollments (id, student_id, track_id, start_date, cohort_id, enrolled_by, created_at, status, end_date, outcome,
                   ended_by, ended_at)
@@ -597,9 +604,10 @@ from event c
                                      limit 1), created.details ->> 'name')) as reference) track;
 
 -- The student's access that followed each end, return and enrollment (ENR-18), in the student's history right after
--- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Henry Ellis
--- and Owen Fisher were left without an active enrollment and disabled with the reason of the outcome; Noah Bennett too,
--- until his return gave his access back; the Student persona until she was enrolled on Quality Assurance.
+-- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Henry Ellis,
+-- Rosa Delgado and Owen Fisher were left without an active enrollment and disabled with the reason of the outcome
+-- (an administrator enabled Lily Barnes later, users.sql); Noah Bennett too, until his return gave his access back;
+-- the Student persona until she was enrolled on Quality Assurance.
 insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
 select ('00000000-0000-4000-920' || s.kind || '-' || lpad(s.n::text, 12, '0'))::uuid,
        change.occurred_at + s.step * interval '1 millisecond',
@@ -614,6 +622,8 @@ from (values (6, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemo
              (35, '1', 4, 2, 'USER_DISABLED', '{"reason": "GRADUATED"}'),
              (37, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
              (37, '1', 4, 2, 'USER_DISABLED', '{"reason": "LEFT_PROGRAM"}'),
+             (38, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (38, '1', 4, 2, 'USER_DISABLED', '{"reason": "EXPELLED"}'),
              (36, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
              (36, '1', 4, 2, 'USER_DISABLED', '{"reason": "LEFT_PROGRAM"}'),
              (29, '0', 7, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": ["STUDENT"], "rolesRemoved": []}'),
