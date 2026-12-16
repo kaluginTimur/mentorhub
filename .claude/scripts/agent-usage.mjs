@@ -331,6 +331,8 @@ if (record) {
   // /feature reads this at the stops between phases: above about 100k it recommends `/clear` (Cost and context).
   const main = rows.find((r) => r.agent === 'main');
   if (main) console.log(`  main session context: ${k(main.context)} at its last call`);
+  // /feature reads these before it continues an agent with another task: above about 150k it starts a fresh one.
+  for (const r of rows.filter((r) => r.id)) console.log(`  ${r.agent} ${r.id} context: ${k(r.context)} at its last call`);
   process.exit(0);
 }
 

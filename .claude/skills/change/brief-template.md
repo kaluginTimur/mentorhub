@@ -42,5 +42,5 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 
 <!-- Agents can be continued only within the session that started them; a new session starts fresh ones from this brief. -->
 
-| Agent | Model | Id | Context |
-|---|---|---|---|
+| Agent | Model | Id |
+|---|---|---|
