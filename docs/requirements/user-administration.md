@@ -47,7 +47,7 @@ The system SHALL return a user, for a caller with `USERS_READ`, with the profile
 
 ### USR-4 Disabling a user
 
-The system SHALL let a caller with `USERS_MANAGE` disable an active user with a reason and, for the reason other, a comment. The user is refused on their next request (IDN-3). The change is audited (AUD-7); an invalid or refused request changes and records nothing (AUD-4).
+The system SHALL let a caller with `USERS_MANAGE` disable an active user with a reason and, for the reason other, a comment. The user is refused on their next request (IDN-3). The change is audited (AUD-7); an invalid or refused request changes and records nothing (AUD-4). A student left without roles is also disabled when their enrollment ends (ENR-18).
 
 #### USR-4.1 A user is disabled with a reason and a comment
 
@@ -71,7 +71,7 @@ The system SHALL let a caller with `USERS_MANAGE` disable an active user with a 
 
 ### USR-5 Enabling a user
 
-The system SHALL let a caller with `USERS_MANAGE` enable a disabled user, clearing the reason and comment and keeping the roles (IDN-3.3). The change is audited (AUD-7).
+The system SHALL let a caller with `USERS_MANAGE` enable a disabled user, clearing the reason and comment and keeping the roles (IDN-3.3). The change is audited (AUD-7). A former student disabled by the end of their study is also enabled by a return or a new enrollment (ENR-18).
 
 #### USR-5.1 A user is enabled and keeps the roles
 
@@ -248,5 +248,5 @@ The client SHALL show a profile form with the email read-only, and a My profile 
 - Changing a user's email, and showing or unlinking a user's sign-in identities.
 - Deleting users.
 - A global audit screen and audit retention (AUD).
-- Access of coordinators and mentors to user data, and automatic disabling when an enrollment ends (ENR-16): decided with the access lifecycle.
+- Access of coordinators and mentors to user data.
 - Photos, consent and other personal data rules.

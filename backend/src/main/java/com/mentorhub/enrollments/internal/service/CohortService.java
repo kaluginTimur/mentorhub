@@ -49,8 +49,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Every change first locks the track's row ({@link TrackDirectory#lockForEnrollment}), the lock that archiving and
  * enrolling take too, and only then reads the cohort and the enrollments it checks. So changes of the cohorts of one
  * track, deletions, ends and enrolling into a cohort included, the changes of the mentors of its cohorts and of the
- * track, and its archiving run one after another (COH-3.3, COH-4.2, COH-4.4, COH-11.4, COH-11.5, ENR-13.9, TRK-5.4); no
- * other lock is taken.
+ * track, and its archiving run one after another (COH-3.3, COH-4.2, COH-4.4, COH-11.4, COH-11.5, ENR-13.9, TRK-5.4).
+ * The end of a cohort then locks the rows of its students ({@link StudyAccess}); no other lock is taken.
  */
 @Service
 public class CohortService {
@@ -67,6 +67,7 @@ public class CohortService {
     private final MentorLoads loads;
     private final EnrollmentService enrollmentService;
     private final CohortMentorRemovals removals;
+    private final StudyAccess study;
 
     CohortService(
             CurrentUserProvider currentUser,
@@ -78,7 +79,9 @@ public class CohortService {
             UserEnrollmentHistory userHistory,
             MentorLoads loads,
             EnrollmentService enrollmentService,
-            CohortMentorRemovals removals) {
+            CohortMentorRemovals removals,
+            StudyAccess study) {
+        this.study = study;
         this.loads = loads;
         this.enrollmentService = enrollmentService;
         this.removals = removals;
@@ -189,7 +192,8 @@ public class CohortService {
     /**
      * Ends every active enrollment of the cohort with the end date and the outcome, all or nothing, each stored and
      * recorded as the end of one enrollment (COH-11, ENR-16); the enrollments ended before keep their end. The cohort's
-     * end has no entry of its own. The active enrollments are read under the track's lock, so none added or enrolled
+     * end has no entry of its own; each student left without an active enrollment loses access (ENR-18), under the
+     * locks of all the cohort's students, taken together. The active enrollments are read under the track's lock, so none added or enrolled
      * at the same moment is left behind (COH-11.4, COH-11.5).
      *
      * @return the cohort after the change
@@ -215,6 +219,7 @@ public class CohortService {
             throw new ConflictException(EnrollmentProblems.COHORT_NOT_ACTIVE, "The cohort has no active enrollment.");
         }
         enrollmentService.checkEndDate(active, endDate);
+        study.lock(active.stream().map(StoredEnrollment::studentId).toList());
         for (StoredEnrollment enrollment : active) {
             enrollmentService.storeEnd(caller, track, enrollment, endDate, outcome);
         }

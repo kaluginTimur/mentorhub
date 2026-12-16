@@ -122,13 +122,18 @@ with sample (id, email, first_name, last_name, phone, status, disabled_reason, d
             'ACTIVE', null, null, interval '6 days', array ['STUDENT']),
            ('00000000-0000-4000-a000-000000000150', 'zachary.bell@example.com', 'Zachary', 'Bell', null,
             'ACTIVE', null, null, interval '5 days', array ['STUDENT']),
-           -- Disabled with each reason, with and without a comment.
+           -- Disabled with each reason, with and without a comment. Henry Ellis, Rosa Delgado and Owen Fisher were
+           -- disabled without the student role by the end of their study (ENR-18, enrollments.sql); so was Lily
+           -- Barnes, expelled, whom an administrator enabled again after her appeal: active without roles, she waits
+           -- to be enrolled again.
            ('00000000-0000-4000-a000-000000000113', 'henry.ellis@example.com', 'Henry', 'Ellis', null, 'DISABLED',
-            'GRADUATED', null, interval '278 days', array ['STUDENT']),
-           ('00000000-0000-4000-a000-000000000114', 'lily.barnes@example.com', 'Lily', 'Barnes', null, 'DISABLED',
-            'EXPELLED', 'Repeated plagiarism in graded assignments', interval '147 days', array ['STUDENT']),
+            'GRADUATED', null, interval '278 days', array []::text[]),
+           ('00000000-0000-4000-a000-000000000114', 'lily.barnes@example.com', 'Lily', 'Barnes', null, 'ACTIVE',
+            null, null, interval '147 days', array []::text[]),
            ('00000000-0000-4000-a000-000000000115', 'owen.fisher@example.com', 'Owen', 'Fisher', null, 'DISABLED',
-            'LEFT_PROGRAM', null, interval '150 days', array ['STUDENT']),
+            'LEFT_PROGRAM', null, interval '150 days', array []::text[]),
+           ('00000000-0000-4000-a000-000000000153', 'rosa.delgado@example.com', 'Rosa', 'Delgado', null, 'DISABLED',
+            'EXPELLED', null, interval '148 days', array []::text[]),
            ('00000000-0000-4000-a000-000000000116', 'zoe.palmer@example.com', 'Zoe', 'Palmer', null, 'DISABLED',
             'SECURITY', 'Shared her account with another person', interval '40 days', array ['STUDENT']),
            ('00000000-0000-4000-a000-000000000117', 'ruby.hughes@example.com', 'Ruby', 'Hughes', null, 'DISABLED',
@@ -344,7 +349,9 @@ with sample (n, email, created_by, created_ago, link_ago, accepted_ago, revoked_
            (160, 'konstantin.vasilenko@mentoring-staff.northbridge-training-academy.example.com',
             'admin@mentorhub.local', interval '181 days', null, interval '180 days', null, null, array ['MENTOR']),
            (161, 'alexandra.konstantinopoulou@students.northbridge-training-academy.example.com',
-            'admin@mentorhub.local', interval '42 days', null, interval '41 days', null, null, array ['STUDENT'])),
+            'admin@mentorhub.local', interval '42 days', null, interval '41 days', null, null, array ['STUDENT']),
+           (162, 'rosa.delgado@example.com', 'admin@mentorhub.local', interval '149 days', null,
+            interval '148 days', null, null, array ['STUDENT'])),
      inserted as (
          insert into invitations (id, email, created_at, created_by, expires_at, accepted_at, accepted_user_id,
                                   revoked_at, revoked_by, token)
@@ -528,14 +535,8 @@ from (values (1, interval '300 days', null, 'USER_BOOTSTRAPPED_ADMIN', 'admin@me
               'mentor.coordinator@mentorhub.local', '{"rolesAdded": ["COORDINATOR"], "rolesRemoved": []}'),
              (5, interval '3 days', 'admin@mentorhub.local', 'USER_ROLES_CHANGED', 'kevin.doyle@example.com',
               '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
-             (6, interval '100 days', 'admin@mentorhub.local', 'USER_DISABLED', 'henry.ellis@example.com',
-              '{"reason": "GRADUATED"}'),
              (7, interval '100 days', 'admin@mentorhub.local', 'USER_DISABLED', 'helen.park@example.com',
               '{"reason": "GRADUATED", "comment": "Completed the QA track with distinction"}'),
-             (8, interval '50 days', 'admin.mentor@mentorhub.local', 'USER_DISABLED', 'lily.barnes@example.com',
-              '{"reason": "EXPELLED", "comment": "Repeated plagiarism in graded assignments"}'),
-             (9, interval '70 days', 'admin.mentor@mentorhub.local', 'USER_DISABLED', 'owen.fisher@example.com',
-              '{"reason": "LEFT_PROGRAM"}'),
              (10, interval '10 days', 'admin.mentor@mentorhub.local', 'USER_DISABLED', 'zoe.palmer@example.com',
               '{"reason": "SECURITY", "comment": "Shared her account with another person"}'),
              (11, interval '20 days', 'admin@mentorhub.local', 'USER_DISABLED', 'ruby.hughes@example.com',
@@ -544,10 +545,6 @@ from (values (1, interval '300 days', null, 'USER_BOOTSTRAPPED_ADMIN', 'admin@me
               '{"reason": "STAFF_OFFBOARDED"}'),
              (13, interval '40 days', 'admin@mentorhub.local', 'USER_DISABLED', 'disabled@mentorhub.local',
               '{"reason": "OTHER", "comment": "Contract paused until the next cohort"}'),
-             (14, interval '120 days', 'admin@mentorhub.local', 'USER_DISABLED', 'noah.bennett@example.com',
-              '{"reason": "LEFT_PROGRAM", "comment": "Took a job abroad"}'),
-             (15, interval '90 days', 'admin@mentorhub.local', 'USER_ENABLED', 'noah.bennett@example.com',
-              '{"reason": "LEFT_PROGRAM", "comment": "Took a job abroad"}'),
              (16, interval '30 days', 'student@mentorhub.local', 'USER_PROFILE_UPDATED', 'student@mentorhub.local',
               '{"changes": [{"field": "phone", "oldValue": null, "newValue": "+77015550123"}]}'),
              (17, interval '15 days', 'admin@mentorhub.local', 'USER_PROFILE_UPDATED', 'emma.miller@example.com',
@@ -571,7 +568,11 @@ from (values (1, interval '300 days', null, 'USER_BOOTSTRAPPED_ADMIN', 'admin@me
              (25, interval '12 days', 'admin@mentorhub.local', 'USER_DISABLED', 'laura.chen@mentorhub.local',
               '{"reason": "STAFF_OFFBOARDED", "comment": "Left at the end of her contract"}'),
              (26, interval '5 days', 'admin@mentorhub.local', 'USER_ROLES_CHANGED', 'thomas.grant@example.com',
-              '{"rolesAdded": [], "rolesRemoved": ["MENTOR"]}'))
+              '{"rolesAdded": [], "rolesRemoved": ["MENTOR"]}'),
+             -- Lily Barnes, disabled by the end of her enrollment 51 days ago (enrollments.sql), enabled after her
+             -- appeal.
+             (27, interval '20 days', 'admin@mentorhub.local', 'USER_ENABLED', 'lily.barnes@example.com',
+              '{"reason": "EXPELLED"}'))
          as s (n, ago, actor, action, subject, details)
          join users subject on subject.email = s.subject
          left join users actor on actor.email = s.actor;

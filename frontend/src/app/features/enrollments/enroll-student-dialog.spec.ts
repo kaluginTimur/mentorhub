@@ -66,6 +66,49 @@ describe('EnrollStudentDialog candidates drop-down', () => {
   });
 });
 
+describe('EnrollStudentDialog candidate marks', () => {
+  let ref: { close: () => void };
+
+  beforeEach(async () => {
+    const page: EnrollmentCandidatePage = {
+      items: [
+        enrollmentCandidate(),
+        enrollmentCandidate({
+          id: 'c2',
+          name: 'Fay Former',
+          email: 'fay@example.com',
+          disabled: true,
+          studentRole: false,
+        }),
+      ],
+      page: 0,
+      size: 25,
+      totalItems: 2,
+    };
+    ref = TestBed.inject(HlmDialogService).open(EnrollStudentDialog, {
+      context: {
+        load: async () => page,
+        enroll: async () => true,
+      } satisfies EnrollStudentDialogData,
+    });
+    await vi.waitFor(() => expect(field()).not.toBeNull());
+  });
+
+  afterEach(() => ref.close());
+
+  it('marks a former student as the enrollments list does, and an active candidate not at all', async () => {
+    field()?.click();
+    await vi.waitFor(() => expect(options()).toHaveLength(2));
+
+    const active = options().find((o) => o.textContent?.includes('Olga Candidate'));
+    const former = options().find((o) => o.textContent?.includes('Fay Former'));
+    expect(active?.textContent).not.toContain('Disabled');
+    expect(active?.textContent).not.toContain('No student role');
+    expect(former?.textContent).toContain('Disabled');
+    expect(former?.textContent).toContain('No student role');
+  });
+});
+
 describe('EnrollStudentDialog calendar popup keyboard', () => {
   let ref: { close: () => void };
   const calendar = () => overlay().querySelector<HTMLElement>('hlm-calendar');

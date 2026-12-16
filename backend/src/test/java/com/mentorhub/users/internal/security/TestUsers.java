@@ -60,6 +60,14 @@ public final class TestUsers {
                 .update();
     }
 
+    /** Disables the user as an administrator or the end of a study would, without auditing. */
+    public void disable(UUID userId, String reason) {
+        jdbc.sql("update users set status = 'DISABLED', disabled_reason = :reason where id = :id")
+                .param("reason", reason)
+                .param("id", userId)
+                .update();
+    }
+
     public void assignStoredRole(UUID userId, String role) {
         jdbc.sql("insert into user_roles (user_id, role) values (:userId, :role)")
                 .param("userId", userId)

@@ -31,6 +31,7 @@ import { DATE_FORMAT } from '../../shared/date/date-format';
 import { todayIn } from '../../shared/date/today';
 import { Email } from '../../shared/email/email';
 import { DatePipe } from '@angular/common';
+import { AssignmentMark } from '../tracks/assignment-mark';
 
 export const CANDIDATE_SEARCH_LIMIT = 100;
 const SEARCH_DELAY = 300;
@@ -67,6 +68,7 @@ export interface EnrollStudentDialogData {
     HlmLabel,
     DateField,
     DatePipe,
+    AssignmentMark,
   ],
   template: `
     <div class="flex flex-col gap-5">
@@ -109,7 +111,15 @@ export interface EnrollStudentDialogData {
                     @for (c of page.items; track c.id) {
                       <hlm-autocomplete-item [value]="c" class="items-start">
                         <span class="flex min-w-0 flex-col">
-                          <span class="font-medium break-words">{{ c.name }}</span>
+                          <span class="flex flex-wrap items-center gap-1.5">
+                            <span class="font-medium break-words">{{ c.name }}</span>
+                            @if (c.disabled) {
+                              <app-assignment-mark label="Disabled" />
+                            }
+                            @if (!c.studentRole) {
+                              <app-assignment-mark label="No student role" />
+                            }
+                          </span>
                           <span class="font-mono text-xs text-muted-foreground"
                             ><app-email [value]="c.email"
                           /></span>

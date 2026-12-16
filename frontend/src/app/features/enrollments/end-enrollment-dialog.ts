@@ -65,7 +65,7 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
                 : data.activeEnrollments + ' active enrollments'
             }}
             will be ended with this date and outcome. The students keep their places in the history
-            and can be enrolled again.
+            and can be enrolled again. Students lose access unless they hold another role.
           } @else {
             @if (data.trackName) {
               {{ data.trackName }}, started
@@ -73,7 +73,7 @@ const OUTCOMES = Object.keys(OUTCOME_LABELS) as EnrollmentOutcome[];
               Started
             }
             {{ data.startDate | date: dateFormat }}. The student keeps their place in the history
-            and can be enrolled again.
+            and can be enrolled again. The student loses access unless they hold another role.
           }
         </p>
       </div>

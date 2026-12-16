@@ -140,14 +140,14 @@ const LONG_LIST = 8;
                           <app-outcome-badge class="ml-1.5 align-middle" [outcome]="e.outcome" />
                         }
                         @let through = throughCohort(e);
-                        @if (e.student.disabled || !e.student.studentRole || through) {
+                        @if (marked(e) || through) {
                           <span
                             class="inline-flex flex-wrap items-center gap-1.5 align-middle max-sm:mt-0.5 max-sm:flex sm:ml-1.5"
                           >
-                            @if (e.student.disabled) {
+                            @if (e.status === 'ACTIVE' && e.student.disabled) {
                               <app-assignment-mark label="Disabled" />
                             }
-                            @if (!e.student.studentRole) {
+                            @if (e.status === 'ACTIVE' && !e.student.studentRole) {
                               <app-assignment-mark label="No student role" />
                             }
                             @if (through) {
@@ -235,6 +235,11 @@ export class MentorStudents {
         void this.load();
       });
     });
+  }
+
+  /** The student's marks show only on an active enrollment (ENR-7). */
+  protected marked(e: TrackEnrollment): boolean {
+    return e.status === 'ACTIVE' && (e.student.disabled || !e.student.studentRole);
   }
 
   /** The cohort's name when the mentor leads the enrollment only through its cohort (ENR-7). */

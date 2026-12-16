@@ -52,8 +52,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Enrolling, ending and returning an enrollment and changing its mentors lock the track's row first
  * ({@link TrackDirectory#lockForEnrollment}), the lock that archiving, the changes of the track's mentors and of its
  * cohorts take too, and only then read the enrollment. So these changes of one track run one after another (TRK-5.6,
- * ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.5, ENR-17.6); no other lock is taken. One active enrollment per student is
- * decided by the unique index that the insert and the return rely on (ENR-2.6, ENR-17.4).
+ * ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.5, ENR-17.6). Enrolling, ending and returning then lock the student's row
+ * ({@link StudyAccess}), so that these changes of one student on different tracks run one after another too
+ * (ENR-18.5); no other lock is taken. One active enrollment per student is decided by the unique index that the
+ * insert and the return rely on (ENR-2.6, ENR-17.4).
  */
 @Service
 public class EnrollmentService {
@@ -68,6 +70,7 @@ public class EnrollmentService {
     private final MentorLoads loads;
     private final Clock clock;
     private final CohortMentorRemovals removals;
+    private final StudyAccess study;
 
     EnrollmentService(
             CurrentUserProvider currentUser,
@@ -79,8 +82,10 @@ public class EnrollmentService {
             UserEnrollmentHistory userHistory,
             MentorLoads loads,
             Clock clock,
-            CohortMentorRemovals removals) {
+            CohortMentorRemovals removals,
+            StudyAccess study) {
         this.removals = removals;
+        this.study = study;
         this.loads = loads;
         this.clock = clock;
         this.currentUser = currentUser;
@@ -141,7 +146,7 @@ public class EnrollmentService {
     }
 
     /**
-     * The active users with the student role and no active enrollment.
+     * The active users with the student role and no active enrollment, and the former students (ENR-18).
      *
      * @param q searched in the email, first and last name after trimming; blank means no search
      * @throws ValidationException for {@code q}
@@ -157,15 +162,14 @@ public class EnrollmentService {
         if (track.archived()) {
             throw trackArchived();
         }
-        DirectoryPage candidates =
-                users.findActiveUsersWithRole(Role.STUDENT, text, enrollments.findActiveStudentIds(), page, size);
+        DirectoryPage candidates = study.candidates(text, page, size);
         return new EnrollmentPage<>(candidates.items(), page, size, candidates.totalItems());
     }
 
     /**
      * Enrolls the student on the track from the start date, into the cohort if one is given, recorded in the track's
      * and the student's history. The cohort's mentors who are no longer mentors of the track, which only a finished
-     * cohort has, are removed from it (COH-9).
+     * cohort has, are removed from it (COH-9). A former student is given their access back (ENR-18).
      *
      * @param cohortId a cohort of the track; {@code null} for none
      * @throws AccessDeniedException when the caller may enroll only on tracks they coordinate, and does not coordinate
@@ -188,10 +192,11 @@ public class EnrollmentService {
                 : cohorts.findOnTrack(trackId, cohortId)
                         .orElseThrow(() -> new ConflictException(
                                 EnrollmentProblems.COHORT_NOT_ELIGIBLE, "The track has no cohort with this id."));
-        if (!users.isActiveWithRole(studentId, Role.STUDENT)) {
+        study.lock(List.of(studentId));
+        if (!users.isActiveWithRole(studentId, Role.STUDENT) && !study.isFormerStudent(studentId)) {
             throw new ConflictException(
                     EnrollmentProblems.STUDENT_NOT_ELIGIBLE,
-                    "Only an active user with the student role can be enrolled.");
+                    "Only an active user with the student role or a former student can be enrolled.");
         }
         StoredEnrollment enrollment = enrollments
                 .insertIfNoActive(studentId, trackId, cohortId, startDate, caller.id())
@@ -205,6 +210,7 @@ public class EnrollmentService {
                 new HistoryTrack(track.id(), track.code(), track.name()),
                 startDate,
                 historyCohort);
+        study.started(caller.id(), studentId);
         if (cohort != null) {
             removals.removeFromOutsideTrack(caller, track, cohort);
         }
@@ -278,7 +284,7 @@ public class EnrollmentService {
 
     /**
      * Ends the active enrollment with the end date and the outcome, recorded in the track's and the student's history
-     * (ENR-16). It keeps its cohort and its mentors.
+     * (ENR-16). It keeps its cohort and its mentors. A student left without an active enrollment loses access (ENR-18).
      *
      * @param endDate not after the center's current date, and not before the start date or, when the start date is
      *     still ahead, the current date
@@ -297,6 +303,7 @@ public class EnrollmentService {
         TrackSummary track = trackOf(enrollment);
         checkActive(track, enrollment);
         checkEndDate(List.of(enrollment), endDate);
+        study.lock(List.of(enrollment.studentId()));
         storeEnd(caller, track, enrollment, endDate, outcome);
         return item(reread(enrollmentId));
     }
@@ -328,7 +335,8 @@ public class EnrollmentService {
 
     /**
      * Stores the end of the active enrollment, checked by {@link #checkEndDate}, and records it in the track's and the
-     * student's history (ENR-16, ENR-6.4). The caller holds the track's lock.
+     * student's history (ENR-16, ENR-6.4), then closes the student's access when they have no active enrollment left
+     * (ENR-18). The caller holds the track's lock and the student's ({@link StudyAccess#lock}).
      */
     void storeEnd(
             CurrentUser caller,
@@ -340,13 +348,14 @@ public class EnrollmentService {
         trackHistory.recordEnrollmentEnded(caller.id(), track.id(), enrollment.studentId(), endDate, outcome.name());
         userHistory.recordEnrollmentEnded(
                 caller.id(), enrollment.studentId(), historyTrack(track), endDate, outcome.name());
+        study.ended(caller.id(), enrollment.studentId(), outcome);
     }
 
     /**
      * Returns the ended enrollment to active, whatever the student's status or roles, recorded in the track's and the
      * student's history (ENR-17). Its mentors who are no longer mentors of the track are removed from it, each removal
-     * recorded as {@link #removeMentor} records it, and so are those of its cohort (COH-9). An active enrollment changes
-     * and records nothing.
+     * recorded as {@link #removeMentor} records it, and so are those of its cohort (COH-9). The student is given their
+     * access back (ENR-18). An active enrollment changes and records nothing.
      *
      * @return the enrollment after the change
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
@@ -366,6 +375,7 @@ public class EnrollmentService {
         if (enrollment.status() == EnrollmentStatus.ACTIVE) {
             return item(enrollment);
         }
+        study.lock(List.of(enrollment.studentId()));
         if (enrollments.existActiveOfStudent(enrollment.studentId()) || !enrollments.returnToActive(enrollmentId)) {
             throw new ConflictException(
                     EnrollmentProblems.STUDENT_ALREADY_ENROLLED, "The student already has an active enrollment.");
@@ -373,6 +383,7 @@ public class EnrollmentService {
         HistoryTrack historyTrack = historyTrack(track);
         trackHistory.recordEnrollmentReturned(caller.id(), track.id(), enrollment.studentId());
         userHistory.recordEnrollmentReturned(caller.id(), enrollment.studentId(), historyTrack);
+        study.started(caller.id(), enrollment.studentId());
         Set<UUID> ofTrack = tracks.mentorIds(track.id());
         for (UUID mentorId : enrollments.mentorIds(List.of(enrollmentId)).getOrDefault(enrollmentId, Set.of())) {
             if (!ofTrack.contains(mentorId) && enrollments.deleteMentor(enrollmentId, mentorId)) {

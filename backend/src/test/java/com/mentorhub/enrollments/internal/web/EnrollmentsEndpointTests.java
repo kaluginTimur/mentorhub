@@ -241,13 +241,20 @@ class EnrollmentsEndpointTests {
     }
 
     @Test
-    @DisplayName("ENR-2.3 Only an active user with the student role is enrolled")
-    void onlyAnActiveUserWithTheStudentRoleIsEnrolled() {
-        UUID disabled = person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+    @DisplayName("ENR-2.3 Only an eligible user is enrolled")
+    void onlyAnEligibleUserIsEnrolled() {
+        UUID graduated = person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+        users.disable(graduated, "GRADUATED");
+        UUID security = person("sec@x.test", "Sec", "Security", UserStatus.DISABLED);
+        UUID plain = person("pat@x.test", "Pat", "Plain", UserStatus.ACTIVE);
         UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
         UUID track = tracks.active("QA", "Quality Assurance");
+        UUID other = tracks.active("SWE", "Software Engineering");
+        enrollments.end(
+                enrollments.enroll(security, other, admin, START), LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        enrollments.end(enrollments.enroll(mentor, other, admin, START), LocalDate.of(2026, 11, 1), "WITHDRAWN", admin);
 
-        for (UUID user : List.of(disabled, mentor, UUID.randomUUID())) {
+        for (UUID user : List.of(graduated, security, plain, mentor, UUID.randomUUID())) {
             assertProblem(enroll(track, user, START, "admin"), HttpStatus.CONFLICT, STUDENT_NOT_ELIGIBLE);
         }
 
@@ -304,7 +311,8 @@ class EnrollmentsEndpointTests {
         UUID enrolled = person("enrolled@x.test", "Edna", "Enrolled", UserStatus.ACTIVE, Role.STUDENT);
         enrollments.enroll(enrolled, other, admin, START);
         UUID candidate = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
-        person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+        UUID graduated = person("dina@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
+        users.disable(graduated, "GRADUATED");
         person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
 
         MvcTestResult result = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollment-candidates", "", "clara");
@@ -312,6 +320,8 @@ class EnrollmentsEndpointTests {
         assertThat(result).hasStatusOk();
         assertThat(result).bodyJson().extractingPath("$.items[*].id").asArray().containsExactly(candidate.toString());
         assertThat(result).bodyJson().extractingPath("$.items[0].name").isEqualTo("Sam Student");
+        assertThat(result).bodyJson().extractingPath("$.items[0].disabled").isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.items[0].studentRole").isEqualTo(true);
         assertThat(result).bodyJson().extractingPath("$.items[0].email").isEqualTo("sam@x.test");
         assertThat(result).bodyJson().extractingPath("$.totalItems").isEqualTo(1);
     }

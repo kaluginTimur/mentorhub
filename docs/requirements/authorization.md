@@ -29,7 +29,7 @@ The system SHALL grant a user exactly the permissions of the roles assigned to t
 | `ENROLLMENTS_MANAGE_COORDINATED` | The same on a track the user coordinates |
 | `ENROLLMENTS_READ_MENTORED` | Viewing the enrollments the user leads, directly or through their cohort |
 
-The capability that owns an action says which permission it needs.
+The capability that owns an action says which permission it needs. `USERS_MANAGE` covers changing a user directly; a student's role and status also change as a consequence of their enrollment ending, returning or starting, for whoever may end, return or make the enrollment (ENR-1, COH-1, ENR-18).
 
 #### PERM-1.1 A role holds exactly the permissions in the table
 
@@ -133,7 +133,7 @@ The client SHALL offer actions, links and pages by the permissions of the curren
 
 ## Known limitations
 
-- The student role grants no permission: a student is who may be enrolled (ENR-2), and reads their own enrollment as any active user does (ENR-5). The mentor role grants only the reading of the enrollments the mentor leads (ENR-11); a mentor is who may be named a mentor of a track (ENR-13) and assigned to an enrollment on it (ENR-9) or to a cohort of it (COH-9).
+- The student role grants no permission: a student or a former student is who may be enrolled (ENR-2, ENR-18), and reads their own enrollment as any active user does (ENR-5). The mentor role grants only the reading of the enrollments the mentor leads (ENR-11); a mentor is who may be named a mentor of a track (ENR-13) and assigned to an enrollment on it (ENR-9) or to a cohort of it (COH-9).
 - No operation yet hides a single resource from some callers, so PERM-6.3 is checked only against a test operation. The only list narrowed by a relation is a mentor's students (ENR-11). Enrolling, ending and returning an enrollment, naming the mentors of a track, assigning the mentors of an enrollment, and changing the cohorts and their mentors depend on a relation (ENR-1, COH-1), on a track the caller can read, so their refusal is 403 (decision 0004).
 
 ## Out of scope

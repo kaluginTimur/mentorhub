@@ -118,9 +118,9 @@ The system SHALL write exactly the entries of the catalog below, at the moment, 
 
 | Action | Subject | Written when | Actor | Details |
 |---|---|---|---|---|
-| `USER_DISABLED` | user | An administrator disables an active user | the administrator | the reason, and the comment when there is one |
-| `USER_ENABLED` | user | An administrator enables a disabled user | the administrator | the reason and the comment the user had been disabled with |
-| `USER_ROLES_CHANGED` | user | An administrator sets roles that differ from the user's current roles | the administrator | the roles added and the roles removed |
+| `USER_DISABLED` | user | An administrator disables an active user, or the end of an enrollment disables its student (ENR-18) | the administrator, or the person who ended the enrollment | the reason, and the comment when there is one |
+| `USER_ENABLED` | user | An administrator enables a disabled user, or a return or an enrollment enables a former student (ENR-18) | the administrator, or the person who returned or enrolled | the reason and the comment the user had been disabled with |
+| `USER_ROLES_CHANGED` | user | An administrator sets roles that differ from the user's current roles, or the end, the return or the start of an enrollment removes or adds the student role (ENR-18) | the administrator, or the person who ended, returned or enrolled | the roles added and the roles removed |
 | `USER_PROFILE_UPDATED` | user | An administrator saves another user's profile, or a user saves their own, and at least one value changes | the person who saved | each changed field (first name, last name, phone) with its old and new value |
 | `USER_BOOTSTRAPPED_ADMIN` | user | The administrator bootstrap changes anything | none (the system) | whether it created the user, linked the sign-in identity, enabled the user and added the administrator role |
 | `USER_INVITATION_ACCEPTED` | user | A person accepts an invitation | the accepting user | the invitation, the administrator who created it, whether the user was created, the identity linked and the user enabled, and the roles added and removed |

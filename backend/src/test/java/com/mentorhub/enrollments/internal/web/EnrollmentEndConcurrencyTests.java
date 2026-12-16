@@ -97,7 +97,8 @@ class EnrollmentEndConcurrencyTests {
         MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "anna");
         assertThat(list).bodyJson().extractingPath("$.items[0].outcome").isEqualTo(read(succeeded, "$.outcome"));
         assertThat(actions("/api/v1/tracks/" + track + "/history")).containsExactly("TRACK_ENROLLMENT_ENDED");
-        assertThat(actions("/api/v1/users/" + student + "/history")).containsExactly("USER_ENROLLMENT_ENDED");
+        assertThat(actions("/api/v1/users/" + student + "/history"))
+                .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");
     }
 
     @RepeatedTest(10)
@@ -224,6 +225,38 @@ class EnrollmentEndConcurrencyTests {
             assertThat(archived.getResponse().getStatus()).isEqualTo(200);
             assertThat(trackStatus).isEqualTo("ARCHIVED");
             assertThat(status).isEqualTo("ENDED");
+        }
+    }
+
+    @RepeatedTest(10)
+    @DisplayName("ENR-18.5 An end and a return of one student at the same moment never leave them locked out")
+    void anEndAndAReturnOfOneStudentAtTheSameMomentNeverLeaveThemLockedOut() throws Exception {
+        UUID other = tracks.active("SWE", "Software Engineering");
+        UUID ended = enrollments.enroll(student, other, admin, LocalDate.of(2026, 1, 1));
+        enrollments.end(ended, LocalDate.of(2026, 6, 1), "GRADUATED", admin);
+        UUID active = enrollments.enroll(student, track, admin, START);
+
+        List<MvcTestResult> results = inParallel(
+                () -> end(active, "GRADUATED", "anna"),
+                () -> send(HttpMethod.POST, "/api/v1/enrollments/" + ended + "/return", "", "boris"));
+
+        assertThat(results.get(0).getResponse().getStatus()).isEqualTo(200);
+        int returned = results.get(1).getResponse().getStatus();
+        assertThat(returned).isIn(200, 409);
+        if (returned == 409) {
+            assertThat(results.get(1))
+                    .bodyJson()
+                    .extractingPath("$.type")
+                    .isEqualTo("urn:mentorhub:problem:student-already-enrolled");
+        }
+        MvcTestResult user = send(HttpMethod.GET, "/api/v1/users/" + student, "", "anna");
+        if (returned == 200) {
+            assertThat(this.<String>read(user, "$.status")).isEqualTo("ACTIVE");
+            assertThat(this.<List<String>>read(user, "$.roles")).containsExactly("STUDENT");
+        } else {
+            assertThat(this.<String>read(user, "$.status")).isEqualTo("DISABLED");
+            assertThat(this.<String>read(user, "$.disabledReason")).isEqualTo("GRADUATED");
+            assertThat(this.<List<String>>read(user, "$.roles")).isEmpty();
         }
     }
 

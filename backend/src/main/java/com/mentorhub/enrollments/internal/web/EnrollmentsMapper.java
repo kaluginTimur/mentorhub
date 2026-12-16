@@ -88,7 +88,12 @@ final class EnrollmentsMapper {
     static EnrollmentCandidatePage candidatePage(EnrollmentPage<DirectoryUser> page) {
         return new EnrollmentCandidatePage(
                 page.items().stream()
-                        .map(user -> new EnrollmentCandidate(user.id(), user.name(), user.email()))
+                        .map(user -> new EnrollmentCandidate(
+                                user.id(),
+                                user.name(),
+                                user.email(),
+                                user.disabled(),
+                                user.roles().contains(Role.STUDENT)))
                         .toList(),
                 page.page(),
                 page.size(),
