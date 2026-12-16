@@ -185,6 +185,17 @@ describe('ending a cohort from the track page', () => {
     ]);
   });
 
+  it('COH-8.3 says that the students of the cohort lose access unless they hold another role', async () => {
+    const { settle } = await open();
+
+    await openEndDialog(settle);
+
+    expect(overlay().textContent).toContain('2 active enrollments will be ended');
+    expect(overlay().textContent).toContain(
+      'Their students lose access unless they hold another role.',
+    );
+  });
+
   it('COH-8.3 sends nothing when the user cancels', async () => {
     api.resolve(endCohort, cohort({ enrollmentCount: 0, endedEnrollmentCount: 3 }));
     const { settle } = await open();

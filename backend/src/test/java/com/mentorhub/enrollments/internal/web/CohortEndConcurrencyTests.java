@@ -118,8 +118,10 @@ class CohortEndConcurrencyTests {
                 .containsExactly("GRADUATED");
         assertThat(actions("/api/v1/tracks/" + track + "/history"))
                 .containsExactly("TRACK_ENROLLMENT_ENDED", "TRACK_ENROLLMENT_ENDED");
-        assertThat(actions("/api/v1/users/" + firstStudent + "/history")).containsExactly("USER_ENROLLMENT_ENDED");
-        assertThat(actions("/api/v1/users/" + secondStudent + "/history")).containsExactly("USER_ENROLLMENT_ENDED");
+        assertThat(actions("/api/v1/users/" + firstStudent + "/history"))
+                .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");
+        assertThat(actions("/api/v1/users/" + secondStudent + "/history"))
+                .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");
     }
 
     @RepeatedTest(10)

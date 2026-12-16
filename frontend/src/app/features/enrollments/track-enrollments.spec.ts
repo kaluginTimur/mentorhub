@@ -173,6 +173,44 @@ describe('TrackEnrollments', () => {
     return { host, element, settle };
   }
 
+  it('shows the student marks only on an active enrollment', async () => {
+    api.resolve(
+      listTrackEnrollments,
+      enrollmentPage([
+        trackEnrollment({
+          id: 'e2',
+          status: 'ENDED',
+          endDate: '2026-11-01',
+          outcome: 'GRADUATED',
+          student: enrolledStudent({
+            id: 's2',
+            name: 'Fay Former',
+            email: 'fay@example.com',
+            disabled: true,
+            studentRole: false,
+          }),
+        }),
+        trackEnrollment({
+          id: 'e3',
+          student: enrolledStudent({
+            id: 's3',
+            name: 'Dina Disabled',
+            email: 'dina@example.com',
+            disabled: true,
+          }),
+        }),
+      ]),
+    );
+    const { element } = await open();
+
+    await vi.waitFor(() => expect(element.textContent).toContain('Fay Former'));
+    const ended = rowOf(element, 'Fay Former');
+    const active = rowOf(element, 'Dina Disabled');
+    expect(ended?.textContent).not.toContain('Disabled');
+    expect(ended?.textContent).not.toContain('No student role');
+    expect(active?.textContent).toContain('Disabled');
+  });
+
   it('shows each enrollment with the name, email and start date, and the marks of ENR-4', async () => {
     api.resolve(
       listTrackEnrollments,

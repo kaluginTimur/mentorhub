@@ -1057,9 +1057,10 @@ paths:
       summary: Enroll a student on an active track
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
-        time of the request. Only an active user with the `STUDENT` role and no active enrollment, on any track, can
-        be enrolled; a disabled user, a user without the role and an id no user has are refused alike with 409
-        `student-not-eligible`. The start date may be any date, past or future; the enrollment is `ACTIVE` from the
+        time of the request. Only a candidate (`listEnrollmentCandidates`) can be enrolled: an active user with the
+        `STUDENT` role and no active enrollment, on any track, or a former student; any other user and an id no user
+        has are refused alike with 409 `student-not-eligible`. Enrolling a former student gives them the `STUDENT`
+        role back and enables them, without `USERS_MANAGE` (ENR-18). The start date may be any date, past or future; the enrollment is `ACTIVE` from the
         moment it is recorded. A cohort given must be a cohort of the track: a cohort of another track and an id no
         cohort has are refused alike with 409 `cohort-not-eligible`. When the cohort given has finished (it has ended
         enrollments and no active one), its mentors who are no longer mentors of the track are removed from it, each
@@ -1098,7 +1099,9 @@ paths:
       description: |
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
         time of the request; `USERS_READ` is not needed. The active users with the `STUDENT` role and no active
-        enrollment, sorted by name (case-insensitive), then by email, then by id. An archived track has no candidates
+        enrollment, and the former students: users with an ended enrollment and no active one who hold no other
+        role, active or disabled as `GRADUATED`, `EXPELLED` or `LEFT_PROGRAM` (ENR-18). Sorted by name (case-insensitive), then by email,
+        then by id. An archived track has no candidates
         to offer until it is restored: 409 `track-archived`. Checked in this order: the permission (403), the request
         (400), the track (404), the relation (403 `forbidden`), its status (409).
       parameters:
@@ -1229,7 +1232,8 @@ paths:
         Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
         time of the request. Every active enrollment in the cohort is ended with the end date and the outcome given,
         as `endEnrollment` ends one, whatever its student's status or roles, and each end is recorded as the end of
-        that enrollment; the cohort's ended enrollments keep their own end date and outcome. All or nothing: the end
+        that enrollment, with the change of its student's role and status (ENR-18); the cohort's ended enrollments
+        keep their own end date and outcome. All or nothing: the end
         date must suit every active enrollment of the cohort, not after the center's current date
         (`ClientConfig.timeZone`) and not before its start date, or, for an enrollment whose start date is still
         ahead, not before the current date; otherwise 400 `validation-failed` naming `endDate` and nothing is ended.
@@ -1667,7 +1671,9 @@ paths:
         track at the time of the request. The end date is not after the center's current date (`ClientConfig.timeZone`)
         and not before the start date, or, for an enrollment whose start date is still ahead, not before the current
         date; otherwise 400 `validation-failed` naming `endDate`. The enrollment is `ENDED` from the moment it is
-        recorded, and keeps its cohort and its mentors, who no longer lead it. Ending an ended enrollment is 409
+        recorded, and keeps its cohort and its mentors, who no longer lead it. A student left without an active
+        enrollment loses the `STUDENT` role, and one then left without a role is disabled with the reason that
+        matches the outcome, without `USERS_MANAGE` (ENR-18). Ending an ended enrollment is 409
         `enrollment-not-active`. Checked in this order: the permission (403), the parameters and the body (400), the
         enrollment (404), the relation (403 `forbidden`), the conflicts (409) in the order the response lists them,
         then the end date against the start date and the current date (400).
@@ -1707,7 +1713,8 @@ paths:
         without an end date or an outcome, in its cohort, with those of its mentors who are still mentors of the
         track; the others are removed from it, each recorded as a removal. When its cohort has finished (it has ended
         enrollments and no active one), the cohort's mentors who are no longer mentors of the track are removed from
-        the cohort, each recorded as a removal. Returning an active enrollment changes
+        the cohort, each recorded as a removal. The student gets the `STUDENT` role back, and one disabled as
+        `GRADUATED`, `EXPELLED` or `LEFT_PROGRAM` is enabled, without `USERS_MANAGE` (ENR-18). Returning an active enrollment changes
         nothing and responds 200. The operation has no request body. Checked in this order: the permission (403), the
         parameters (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409) in the order
         the response lists them.
@@ -1994,7 +2001,8 @@ components:
         The student was not enrolled; nothing was changed. Problem type is one of, checked in this order:
         - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
         - `urn:mentorhub:problem:cohort-not-eligible`: the track has no cohort with the id `cohortId`;
-        - `urn:mentorhub:problem:student-not-eligible`: no active user with the `STUDENT` role has the id;
+        - `urn:mentorhub:problem:student-not-eligible`: the id is neither an active user with the `STUDENT` role nor
+          a former student (ENR-18);
         - `urn:mentorhub:problem:student-already-enrolled`: the student has an active enrollment, on this or another
           track.
       content:
@@ -3302,9 +3310,11 @@ components:
           description: The number of matching items on all pages.
     EnrollmentCandidate:
       type: object
-      description: An active user with the `STUDENT` role and no active enrollment.
+      description: |
+        A user who may be enrolled: an active user with the `STUDENT` role and no active enrollment, or a former
+        student, whom enrolling gives the role back and enables (ENR-18).
       additionalProperties: false
-      required: [id, name, email]
+      required: [id, name, email, disabled, studentRole]
       properties:
         id:
           type: string
@@ -3316,6 +3326,12 @@ components:
         email:
           type: string
           examples: [ivan@example.com]
+        disabled:
+          type: boolean
+          description: The user is disabled.
+        studentRole:
+          type: boolean
+          description: The user holds the `STUDENT` role.
     EnrollmentCandidatePage:
       type: object
       additionalProperties: false

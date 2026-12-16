@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Who studies on which track. An enrollment links one student to one track from a start date; a coordinator of the track, or an administrator, records it, names the mentors who teach on the track, and assigns among them the mentors who lead the student, directly or through the student's cohort (COH-9). A mentor sees the students they lead. Coordinators and administrators see the students of every track, since the center interviews candidates across its tracks and everyone knows who went where; a student sees their own enrollment and whom to contact, their coordinators and mentors. An enrollment may be in a cohort of its track, an intake, as cohorts (COH) describe. An enrollment ends with its outcome and stays in the histories, keeping who led the student; an ended one may be returned. Apart from that and its cohort, an enrollment cannot be changed or cancelled. Tracks and their coordinators are described by tracks (TRK), roles and permissions by authorization (PERM), recorded changes by audit (AUD). The API contract holds the fields, limits and response shapes.
+Who studies on which track. An enrollment links one student to one track from a start date; a coordinator of the track, or an administrator, records it, names the mentors who teach on the track, and assigns among them the mentors who lead the student, directly or through the student's cohort (COH-9). A mentor sees the students they lead. Coordinators and administrators see the students of every track, since the center interviews candidates across its tracks and everyone knows who went where; a student sees their own enrollment and whom to contact, their coordinators and mentors. An enrollment may be in a cohort of its track, an intake, as cohorts (COH) describe. An enrollment ends with its outcome and stays in the histories, keeping who led the student; an ended one may be returned. A student's access follows their study: it closes when the study ends and opens again when they return to it. Apart from that and its cohort, an enrollment cannot be changed or cancelled. Tracks and their coordinators are described by tracks (TRK), roles and permissions by authorization (PERM), recorded changes by audit (AUD). The API contract holds the fields, limits and response shapes.
 
 ## Requirements
 
@@ -60,7 +60,7 @@ The system SHALL require `ENROLLMENTS_READ` to read the enrollments of a track. 
 
 ### ENR-2 Enrolling a student
 
-The system SHALL let a caller who may (ENR-1) enroll on an active track an active user who holds the student role and has no active enrollment, from a start date the caller gives: any date, past or future, and in a cohort of the track when the caller gives one; a cohort that is not of the track, or an id no cohort has, is 409 `cohort-not-eligible`. The enrollment is `ACTIVE` from the moment it is recorded, whatever its start date, and keeps the student, the track, the start date, the cohort, who enrolled and when. A student has at most one active enrollment at a time, on any track. A user who coordinates the track, the caller included, is enrolled like anyone else. The entries of an enrollment into a cohort name the cohort (ENR-6), and enrolling into a finished cohort removes from it its mentors who are no longer mentors of the track (COH-9). When the student is later disabled or loses the student role, the enrollment stays. A student whose enrollments have all ended (ENR-16) is enrolled like anyone else. Parallel requests never end in a server error.
+The system SHALL let a caller who may (ENR-1) enroll on an active track an active user who holds the student role and has no active enrollment, or a former student (ENR-18), from a start date the caller gives: any date, past or future, and in a cohort of the track when the caller gives one; a cohort that is not of the track, or an id no cohort has, is 409 `cohort-not-eligible`. The enrollment is `ACTIVE` from the moment it is recorded, whatever its start date, and keeps the student, the track, the start date, the cohort, who enrolled and when. A student has at most one active enrollment at a time, on any track. A user who coordinates the track, the caller included, is enrolled like anyone else. The entries of an enrollment into a cohort name the cohort (ENR-6), and enrolling into a finished cohort removes from it its mentors who are no longer mentors of the track (COH-9). When the student is later disabled or loses the student role, the enrollment stays. Enrolling a former student gives them access back (ENR-18). Parallel requests never end in a server error.
 
 #### ENR-2.1 A coordinator enrolls a student on their track
 
@@ -76,9 +76,9 @@ The system SHALL let a caller who may (ENR-1) enroll on an active track an activ
 - THEN the response is 400 `validation-failed` naming the missing field
 - AND nothing is stored or recorded
 
-#### ENR-2.3 Only an active user with the student role is enrolled
+#### ENR-2.3 Only an eligible user is enrolled
 
-- GIVEN an active track, a disabled user with the student role, an active user without it, and an id that no user has
+- GIVEN an active track, a user disabled as `GRADUATED` with the student role and no enrollment, a user disabled for a security concern after their enrollment ended, an active user without the student role and without an enrollment, an active user whose enrollment ended and who holds another role and not the student role, and an id that no user has
 - WHEN an administrator enrolls each on the track
 - THEN each response is 409 `student-not-eligible`
 - AND the track has no new enrollment and nothing is recorded
@@ -114,13 +114,13 @@ The system SHALL let a caller who may (ENR-1) enroll on an active track an activ
 
 ### ENR-3 The candidates for enrollment
 
-The system SHALL let a caller who may enroll on a track (ENR-1) list the candidates for it without `USERS_READ`: the active users with the student role who have no active enrollment, each with their name and email, ordered by name, a page at a time (PLT-3), and narrowed by a search for a part of the name or the email.
+The system SHALL let a caller who may enroll on a track (ENR-1) list the candidates for it without `USERS_READ`: the active users with the student role who have no active enrollment, and the former students (ENR-18), each with their name, email and the marks of a student (ENR-4), ordered by name, a page at a time (PLT-3), and narrowed by a search for a part of the name or the email.
 
 #### ENR-3.1 The candidates are the eligible students not enrolled
 
-- GIVEN an active track, a coordinator of it without `USERS_READ`, a student enrolled on another track, an active user with the student role and no enrollment, a disabled user with the student role, and an active user without it
+- GIVEN an active track, a coordinator of it without `USERS_READ`, a student enrolled on another track, an active user with the student role and no enrollment, a user disabled as `GRADUATED` with the student role and no enrollment, and an active user without it and without an enrollment
 - WHEN the coordinator lists the candidates for the track
-- THEN only the active user with the student role and no enrollment is listed
+- THEN only the active user with the student role and no enrollment is listed, without marks
 
 #### ENR-3.2 The candidates are searched by name or email
 
@@ -232,7 +232,7 @@ The system SHALL record an enrollment, its end and its return in the history of 
 
 ### ENR-7 Enrollments and mentors on the track page
 
-The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_READ`, the enrollments of the track as a paged list (PLT-9) with the student's name and email, the start date, for an ended one the end date and the outcome, the cohort, the mentors with the mark of those who lead it through the cohort, and the marks (ENR-4), narrowed to a cohort chosen among the cohorts of the track (COH-8), and SHALL say when the track has no enrollment yet and when the chosen cohort has none. To a user who may enroll on the track (ENR-1) it SHALL offer "Enroll student" on an active track, in a dialog that offers the candidates with their search (ENR-3), a start date, today unless changed, and a cohort of the track, none unless chosen, on each active enrollment of an active track its end, in a dialog that asks for the end date, today unless changed, and the outcome, on each ended enrollment of an active track its return, after a confirmation, and on each active enrollment whose student is active and holds the student role the assignment of a mentor, in a dialog that offers the candidates with their search and the number of students and of cohorts each leads on the track (ENR-10), and the removal of a mentor of an active enrollment, not of one who leads it only through the cohort, after a confirmation that says when the mentor still leads it through the cohort. It SHALL say when the track has no mentor yet. It SHALL show with each mentor of the track the number of students they lead on it (ENR-15) and, to a user with `ENROLLMENTS_READ`, offer on request all the enrollments of the track that mentor leads or led (ENR-15), not a page of them, with the student's name and email, the start date, for an ended one the end date and the outcome, the marks and the mark of those the mentor leads only through a cohort, and SHALL say when the mentor leads no student. To a user who may name the mentors of the track (ENR-1) it SHALL offer, only on an active track, both the naming of a mentor in a dialog that offers the candidates with their search (ENR-14) and the removal of a mentor of the track after a confirmation.
+The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_READ`, the enrollments of the track as a paged list (PLT-9) with the student's name and email, the start date, for an ended one the end date and the outcome, the cohort, the mentors with the mark of those who lead it through the cohort, and the marks (ENR-4), those of the student only on an active enrollment, narrowed to a cohort chosen among the cohorts of the track (COH-8), and SHALL say when the track has no enrollment yet and when the chosen cohort has none. To a user who may enroll on the track (ENR-1) it SHALL offer "Enroll student" on an active track, in a dialog that offers the candidates with their search and their marks (ENR-3), a start date, today unless changed, and a cohort of the track, none unless chosen, on each active enrollment of an active track its end, in a dialog that asks for the end date, today unless changed, and the outcome, and says that the student loses access unless they hold another role (ENR-18), on each ended enrollment of an active track its return, after a confirmation, and on each active enrollment whose student is active and holds the student role the assignment of a mentor, in a dialog that offers the candidates with their search and the number of students and of cohorts each leads on the track (ENR-10), and the removal of a mentor of an active enrollment, not of one who leads it only through the cohort, after a confirmation that says when the mentor still leads it through the cohort. It SHALL say when the track has no mentor yet. It SHALL show with each mentor of the track the number of students they lead on it (ENR-15) and, to a user with `ENROLLMENTS_READ`, offer on request all the enrollments of the track that mentor leads or led (ENR-15), not a page of them, with the student's name and email, the start date, for an ended one the end date and the outcome, the marks, those of the student only on an active enrollment, and the mark of those the mentor leads only through a cohort, and SHALL say when the mentor leads no student. To a user who may name the mentors of the track (ENR-1) it SHALL offer, only on an active track, both the naming of a mentor in a dialog that offers the candidates with their search (ENR-14) and the removal of a mentor of the track after a confirmation.
 
 #### ENR-7.1 A refused enrollment or mentor assignment is explained and the list reloaded
 
@@ -485,7 +485,7 @@ The system SHALL return with each mentor of a track (TRK-4), marked or not, the 
 
 ### ENR-16 Ending an enrollment
 
-The system SHALL let a caller who may (ENR-1) end an active enrollment with an end date and an outcome the caller gives: the end date not after the center's current date and not before the start date, or, for an enrollment whose start date is still ahead, not before the current date; and the outcome `GRADUATED`, `EXPELLED` or `WITHDRAWN`. A missing or invalid one is 400 `validation-failed`. The enrollment is `ENDED` from the moment it is recorded, and keeps the end date, the outcome, who ended it and when, its cohort and its mentors. Ending an ended enrollment is 409 `enrollment-not-active`, or 409 `track-archived` on an archived track (TRK-5), which comes first. A user leads an enrollment, as a mentor of it or of its cohort (ENR-9, COH-9), only while it is active; the mentors of an ended enrollment and of its cohort are those who led it. So an ended enrollment is not among a mentor's students (ENR-11), is not counted among the students a mentor leads (ENR-10, ENR-15), is counted apart among the students of its cohort (COH-5), is not a candidate for a cohort (COH-6), and its mentors and its cohort are not changed (ENR-9, COH-3). The student may be enrolled again (ENR-2). An end, a return (ENR-17) and the changes of the enrollment's mentors and cohort take effect one after another, and parallel requests never end in a server error. The end is audited (ENR-6).
+The system SHALL let a caller who may (ENR-1) end an active enrollment with an end date and an outcome the caller gives: the end date not after the center's current date and not before the start date, or, for an enrollment whose start date is still ahead, not before the current date; and the outcome `GRADUATED`, `EXPELLED` or `WITHDRAWN`. A missing or invalid one is 400 `validation-failed`. The enrollment is `ENDED` from the moment it is recorded, and keeps the end date, the outcome, who ended it and when, its cohort and its mentors. Ending an ended enrollment is 409 `enrollment-not-active`, or 409 `track-archived` on an archived track (TRK-5), which comes first. A user leads an enrollment, as a mentor of it or of its cohort (ENR-9, COH-9), only while it is active; the mentors of an ended enrollment and of its cohort are those who led it. So an ended enrollment is not among a mentor's students (ENR-11), is not counted among the students a mentor leads (ENR-10, ENR-15), is counted apart among the students of its cohort (COH-5), is not a candidate for a cohort (COH-6), and its mentors and its cohort are not changed (ENR-9, COH-3). The end closes the student's access (ENR-18), and the student may be enrolled again (ENR-2). An end, a return (ENR-17) and the changes of the enrollment's mentors and cohort take effect one after another, and parallel requests never end in a server error. The end is audited (ENR-6).
 
 #### ENR-16.1 A coordinator ends an enrollment on their track
 
@@ -539,7 +539,7 @@ The system SHALL let a caller who may (ENR-1) end an active enrollment with an e
 
 ### ENR-17 Returning an ended enrollment
 
-The system SHALL let a caller who may (ENR-1) return an ended enrollment on an active track to `ACTIVE`, whatever the student's status or roles: its end date and outcome are cleared, and it keeps its cohort and those of its mentors who are still mentors of the track (ENR-13); the others are removed from it, each removal audited as a removal of a mentor of the enrollment (ENR-6) with the person who returned it as the actor. A finished cohort it returns into loses its mentors who are no longer mentors of the track, as COH-9 says, each removal audited as COH-7 says, with the person who returned it as the actor. Returning the enrollment of a student who has another active enrollment is 409 `student-already-enrolled`, and returning one on an archived track 409 `track-archived` (TRK-5). Returning an active enrollment changes and records nothing. A return, an enrollment of the same student (ENR-2), a removal of a mentor from the track (ENR-13) and the archiving of the track (TRK-5) take effect one after another, so a student never has two active enrollments, an active enrollment never has a mentor from outside its track, a cohort with an active enrollment never has one either, and an archived track never has an active enrollment; parallel requests never end in a server error. The return is audited (ENR-6).
+The system SHALL let a caller who may (ENR-1) return an ended enrollment on an active track to `ACTIVE`, whatever the student's status or roles: its end date and outcome are cleared, and it keeps its cohort and those of its mentors who are still mentors of the track (ENR-13); the others are removed from it, each removal audited as a removal of a mentor of the enrollment (ENR-6) with the person who returned it as the actor. A finished cohort it returns into loses its mentors who are no longer mentors of the track, as COH-9 says, each removal audited as COH-7 says, with the person who returned it as the actor. Returning the enrollment of a student who has another active enrollment is 409 `student-already-enrolled`, and returning one on an archived track 409 `track-archived` (TRK-5). The return gives the student's access back (ENR-18). Returning an active enrollment changes and records nothing. A return, an enrollment of the same student (ENR-2), a removal of a mentor from the track (ENR-13) and the archiving of the track (TRK-5) take effect one after another, so a student never has two active enrollments, an active enrollment never has a mentor from outside its track, a cohort with an active enrollment never has one either, and an archived track never has an active enrollment; parallel requests never end in a server error. The return is audited (ENR-6).
 
 #### ENR-17.1 A coordinator returns an ended enrollment
 
@@ -585,21 +585,62 @@ The system SHALL let a caller who may (ENR-1) return an ended enrollment on an a
 
 #### ENR-17.7 An enrollment is returned whatever the student's status or roles
 
-- GIVEN two ended enrollments on an active track, of a student since disabled and of a student whose student role has since been removed
-- WHEN an administrator returns each
-- THEN each response is the enrollment with the status `ACTIVE`
-- AND the enrollments of the track list both, the first student marked disabled and the second as without the student role (ENR-4)
+- GIVEN an ended enrollment on an active track whose student, without the student role, has since been disabled by an administrator for a security concern
+- WHEN a coordinator of the track returns it
+- THEN the response is the enrollment with the status `ACTIVE`
+- AND the student holds the student role and is still disabled for a security concern
+- AND the enrollments of the track list it with the student marked disabled (ENR-4)
+
+### ENR-18 Access follows the study
+
+The system SHALL, when an enrollment ends (ENR-16, COH-11), remove the student role from its student, and disable a student who is then active and holds no role the running version knows (decision 0004), with the reason that matches the outcome: `GRADUATED` for `GRADUATED`, `EXPELLED` for `EXPELLED`, `LEFT_PROGRAM` for `WITHDRAWN`. A former student is a user with an ended enrollment and no active one, who holds no role the running version knows other than the student role, and is active or disabled with one of these three reasons. Returning an enrollment (ENR-17) or enrolling a former student (ENR-2) gives the student role back to a student who lacks it and enables one disabled with one of these reasons, clearing the reason and the comment; a student disabled with another reason stays disabled until an administrator enables them (USR-5). These changes are made with the end, the return or the enrollment, by whoever makes it, without `USERS_MANAGE` (PERM-1), and are audited with that person as the actor (AUD-7). The ends, returns and enrollments of one student take effect one after another, so a student with an active enrollment is never left disabled by the end of another, and parallel requests never end in a server error. Only the role and the status change; the student's data is kept.
+
+#### ENR-18.1 An end disables a student left without roles, with the reason of the outcome
+
+- GIVEN three active users who hold only the student role, each enrolled on an active track, and a coordinator of the track without `USERS_MANAGE`
+- WHEN the coordinator ends the first enrollment as `GRADUATED`, the second as `EXPELLED` and the third as `WITHDRAWN`
+- THEN each student is disabled without the student role, with the reason `GRADUATED`, `EXPELLED` and `LEFT_PROGRAM` respectively, and their next request is refused with 403 `access-ended` (IDN-3)
+- AND each student's history has an entry of the removed role and one of the disabling, with the coordinator as the actor
+
+#### ENR-18.2 A student who holds another role keeps access
+
+- GIVEN an active user who holds the student role and another role, enrolled on an active track
+- WHEN an administrator ends the enrollment
+- THEN the user is active and holds only the other role
+- AND the user's history has an entry of the removed role and none of a disabling
+
+#### ENR-18.3 A return gives access back to a former student
+
+- GIVEN an ended enrollment on an active track whose student was disabled by its end as `EXPELLED`, and a coordinator of the track without `USERS_MANAGE`
+- WHEN the coordinator returns it
+- THEN the student is active, holds the student role, and has no reason or comment of a disabling
+- AND the student's history has an entry of the added role and one of the enabling, with the coordinator as the actor
+
+#### ENR-18.4 A former student is a candidate, and enrolling gives access back
+
+- GIVEN an active track and a coordinator of it; a former student disabled as `GRADUATED`, an active user whose enrollment ended and who holds another role and not the student role, and a user disabled for a security concern after their enrollment ended
+- WHEN the coordinator lists the candidates for the track and enrolls the former student
+- THEN the candidates are the former student, marked disabled, and neither of the other two users
+- AND the former student is enrolled, active and holds the student role, and their history has the entries of the enrollment, the added role and the enabling, with the coordinator as the actor
+
+#### ENR-18.5 An end and a return of one student at the same moment never leave them locked out
+
+- GIVEN a student with an active enrollment on one track and an enrollment ended as `GRADUATED` on another, both active tracks, who holds only the student role
+- WHEN one administrator ends the active enrollment as `GRADUATED` while another returns the ended one, at the same moment
+- THEN the end is 200, and the return is 200 or 409 `student-already-enrolled`, never 500
+- AND if the student has an active enrollment, they are active and hold the student role; otherwise they are disabled as `GRADUATED` without it
 
 ## Known limitations
 
-- Apart from its cohort (COH-3), its end and its return, an enrollment cannot be changed or cancelled: a mistaken one, a wrong start date included, is ended and stays in the histories. The end date and the outcome of an ended enrollment are changed only by returning it and ending it again.
+- Apart from its cohort (COH-3), its end and its return, an enrollment cannot be changed or cancelled: a mistaken one, a wrong start date included, is ended and stays in the histories. The end date and the outcome of an ended enrollment are changed only by returning it and ending it again; between the two the student has access again, and their history has the entries of both changes of access (ENR-18).
 - A caller with `ENROLLMENTS_READ`, a coordinator of any track included, sees the end date and the outcome of every ended enrollment, whether the student graduated, was expelled or withdrew, and a caller with `TRACKS_READ` sees them in the track's history (TRK-7).
 - The mentors of the cohort of an ended enrollment are the cohort's mentors now: one assigned to the cohort after the end shows as having led the enrollment, and one removed from the cohort since does not.
 - Adding, enrolling or returning one student into a finished cohort removes from it its mentors who are no longer mentors of the track (COH-9), and with them the record that they led its other ended enrollments; the histories keep it.
 - A user enrolled, or assigned or named as a mentor, at the moment an administrator disables them or removes their student or mentor role may keep an enrollment or an assignment that is already marked (ENR-4, TRK-4). Likewise, a mentor assigned at the moment the student is disabled or loses the student role may stay assigned.
 - A coordinator removed from the track, or losing the role, at the moment they enroll a student, name or remove a mentor of the track, or assign or remove a mentor of an enrollment may still do it; the entry names that coordinator as the actor.
 - Without `USERS_READ`, a caller with `ENROLLMENTS_READ` sees the names and emails of enrolled students, a caller who may enroll on a track those of every candidate, a caller with `TRACKS_READ` the students enrolled on a track and their mentors in its history (TRK-7), a student the names, emails and phones of the coordinators of their track and of their mentors, a caller with `ENROLLMENTS_READ` also the names and emails of the mentors of every enrollment and of every cohort, a caller who may assign or name mentors those of every candidate mentor, and a mentor the names and emails of the students they lead, their tracks and their cohorts.
-- A student whose student role is removed still reads their own enrollment while active; what a student loses when their study ends is decided with the access lifecycle.
+- A student who holds another role when their enrollment ends stays active and still reads their own enrollments (ENR-5). Like a mentor or a coordinator who was a student before, they are enrolled again only once an administrator gives them the student role (USR-6).
+- An administrator who changes a student's roles or status at the moment their enrollment ends, returns or starts may see the change overwritten by the access lifecycle, or the other way round; each change is audited.
 
 ## Out of scope
 
@@ -609,4 +650,3 @@ The system SHALL let a caller who may (ENR-1) return an ended enrollment on an a
 - A page of one enrollment and a history of its own.
 - The enrollments of a user shown on the user page; the user's history shows when they were enrolled (USR-10).
 - Search, sorting, and filters other than by mentor and by cohort in the enrollments of a track, a filter by status included.
-- What a student loses when their study ends.

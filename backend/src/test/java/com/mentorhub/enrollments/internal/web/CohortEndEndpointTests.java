@@ -130,10 +130,19 @@ class CohortEndEndpointTests {
         assertThat(readInts(list, "$.items[?(@.id == '" + cohort + "')].endedEnrollmentCount"))
                 .containsExactly(3);
         assertThat(actions(base + "/history")).containsExactly("TRACK_ENROLLMENT_ENDED", "TRACK_ENROLLMENT_ENDED");
-        assertThat(actions("/api/v1/users/" + activeStudent + "/history")).containsExactly("USER_ENROLLMENT_ENDED");
-        assertThat(actions("/api/v1/users/" + disabledStudent + "/history")).containsExactly("USER_ENROLLMENT_ENDED");
+        assertThat(actions("/api/v1/users/" + activeStudent + "/history"))
+                .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED", "USER_DISABLED");
+        assertThat(actions("/api/v1/users/" + disabledStudent + "/history"))
+                .containsExactlyInAnyOrder("USER_ENROLLMENT_ENDED", "USER_ROLES_CHANGED");
+        MvcTestResult active2 = send(HttpMethod.GET, "/api/v1/users/" + activeStudent, "", "admin");
+        assertThat(active2).bodyJson().extractingPath("$.status").isEqualTo("DISABLED");
+        assertThat(active2).bodyJson().extractingPath("$.disabledReason").isEqualTo("GRADUATED");
+        assertThat(active2).bodyJson().extractingPath("$.roles").asArray().isEmpty();
+        MvcTestResult disabled2 = send(HttpMethod.GET, "/api/v1/users/" + disabledStudent, "", "admin");
+        assertThat(disabled2).bodyJson().extractingPath("$.disabledReason").isEqualTo("SECURITY");
+        assertThat(disabled2).bodyJson().extractingPath("$.roles").asArray().isEmpty();
         assertThat(actions("/api/v1/users/" + earlierStudent + "/history")).isEmpty();
-        assertThat(users.count("audit_log")).isEqualTo(4);
+        assertThat(users.count("audit_log")).isEqualTo(7);
         for (String mentor : List.of("cora", "olga")) {
             MvcTestResult students = send(HttpMethod.GET, "/api/v1/me/students", "", mentor);
             assertThat(students).hasStatusOk();

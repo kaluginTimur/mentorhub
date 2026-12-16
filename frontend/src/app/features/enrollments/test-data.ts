@@ -56,6 +56,8 @@ export function enrollmentCandidate(
     id: CANDIDATE_STUDENT_ID,
     name: 'Olga Candidate',
     email: 'olga@example.com',
+    disabled: false,
+    studentRole: true,
     ...overrides,
   };
 }

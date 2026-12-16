@@ -127,6 +127,16 @@ describe('ending and returning an enrollment from the track page', () => {
     await vi.waitFor(() => expect(snack()).toContain('Enrollment of Sam Student ended'));
   });
 
+  it('warns in the end dialog that the student loses access unless they hold another role', async () => {
+    api.resolve(listTrackEnrollments, enrollmentPage([trackEnrollment()]));
+
+    await openEndDialog();
+
+    expect(overlay().textContent).toContain(
+      'The student loses access unless they hold another role.',
+    );
+  });
+
   it('sends nothing and asks for an outcome when none is chosen', async () => {
     api.resolve(listTrackEnrollments, enrollmentPage([trackEnrollment()]));
     const { settle } = await openEndDialog();

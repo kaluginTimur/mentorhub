@@ -313,27 +313,23 @@ class EnrollmentEndEndpointTests {
     @Test
     @DisplayName("ENR-17.7 An enrollment is returned whatever the student's status or roles")
     void anEnrollmentIsReturnedWhateverTheStudentsStatusOrRoles() {
+        UUID clara = coordinator("clara@x.test", "clara");
         UUID track = tracks.active("QA", "Quality Assurance");
-        UUID disabled = person("d@x.test", "Dina", "Disabled", UserStatus.DISABLED, Role.STUDENT);
-        UUID demoted = person("r@x.test", "Rolf", "Demoted", UserStatus.ACTIVE, Role.MENTOR);
-        UUID first = enrollments.enroll(disabled, track, admin, START);
-        UUID second = enrollments.enroll(demoted, track, admin, START);
-        enrollments.end(first, LocalDate.of(2026, 11, 1), "EXPELLED", admin);
-        enrollments.end(second, LocalDate.of(2026, 11, 1), "WITHDRAWN", admin);
+        tracks.addCoordinator(track, clara);
+        UUID student = person("d@x.test", "Dina", "Disabled", UserStatus.DISABLED);
+        UUID enrollment = enrollments.enroll(student, track, admin, START);
+        enrollments.end(enrollment, LocalDate.of(2026, 11, 1), "EXPELLED", admin);
 
-        MvcTestResult firstReturned = giveBack(first, "admin");
-        MvcTestResult secondReturned = giveBack(second, "admin");
+        MvcTestResult returned = giveBack(enrollment, "clara");
 
-        assertThat(firstReturned).hasStatusOk();
-        assertThat(firstReturned).bodyJson().extractingPath("$.status").isEqualTo("ACTIVE");
-        assertThat(secondReturned).hasStatusOk();
-        assertThat(secondReturned).bodyJson().extractingPath("$.status").isEqualTo("ACTIVE");
-        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "admin");
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[*].status")
-                .asArray()
-                .containsExactly("ACTIVE", "ACTIVE");
+        assertThat(returned).hasStatusOk();
+        assertThat(returned).bodyJson().extractingPath("$.status").isEqualTo("ACTIVE");
+        MvcTestResult user = send(HttpMethod.GET, "/api/v1/users/" + student, "", "admin");
+        assertThat(user).bodyJson().extractingPath("$.roles").asArray().containsExactly("STUDENT");
+        assertThat(user).bodyJson().extractingPath("$.status").isEqualTo("DISABLED");
+        assertThat(user).bodyJson().extractingPath("$.disabledReason").isEqualTo("SECURITY");
+        MvcTestResult list = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "clara");
+        assertThat(list).bodyJson().extractingPath("$.items[0].status").isEqualTo("ACTIVE");
         assertThat(list)
                 .bodyJson()
                 .extractingPath("$.items[0].student.disabled")
@@ -342,14 +338,6 @@ class EnrollmentEndEndpointTests {
                 .bodyJson()
                 .extractingPath("$.items[0].student.studentRole")
                 .isEqualTo(true);
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[1].student.disabled")
-                .isEqualTo(false);
-        assertThat(list)
-                .bodyJson()
-                .extractingPath("$.items[1].student.studentRole")
-                .isEqualTo(false);
     }
 
     @Test

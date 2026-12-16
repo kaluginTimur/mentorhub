@@ -198,6 +198,24 @@ describe('the students of the mentors on the track page', () => {
     expect(text(element)).toContain('No student role');
   });
 
+  it('shows the marks of a student under a mentor only on an active enrollment', async () => {
+    const list = students(2);
+    list[0].status = 'ENDED';
+    list[0].endDate = '2026-11-01';
+    list[0].outcome = 'GRADUATED';
+    list[0].student.disabled = true;
+    list[0].student.studentRole = false;
+    list[1].student.disabled = true;
+    leads(list);
+    const { element, expand } = await open();
+
+    await expand('Mia Mentor');
+
+    await vi.waitFor(() => expect(text(element)).toContain('Student 01'));
+    expect(text(element)).not.toContain('No student role');
+    expect(text(element)).toContain('Disabled');
+  });
+
   it('lets several mentors stay open at once', async () => {
     api.resolve(getTrack, track({ mentors: [mia(), trackMentor({ ...omar(), students: 2 })] }));
     const { element, expand, chevron } = await open();
