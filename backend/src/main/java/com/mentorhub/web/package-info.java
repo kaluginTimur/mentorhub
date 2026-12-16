@@ -1,5 +1,4 @@
-/** Shared web building blocks for every module with endpoints: Problem Details and the exceptions they render
- * ({@link NotFoundException}, {@link ConflictException}, {@link ValidationException}). */
+/** Shared web building blocks for every module with endpoints: Problem Details and the exceptions they render. */
 @ApplicationModule(type = ApplicationModule.Type.OPEN)
 @NullMarked
 package com.mentorhub.web;

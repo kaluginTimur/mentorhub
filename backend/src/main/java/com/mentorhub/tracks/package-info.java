@@ -1,7 +1,6 @@
 /**
- * The tracks of the training center and their coordinators. Public API: the reads of tracks in {@link TrackDirectory}
- * ({@link TrackSummary}), the enrollment entries of a track's history in {@link TrackEnrollmentHistory}, and
- * {@link ActiveEnrollments}, which archiving asks and the module of enrollments implements.
+ * The tracks of the training center and their coordinators. {@link ActiveEnrollments} is declared here and implemented
+ * by the module of enrollments, so that {@code tracks} does not depend on it.
  */
 @NullMarked
 package com.mentorhub.tracks;
