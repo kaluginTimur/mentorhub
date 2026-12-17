@@ -20,6 +20,11 @@ import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.HistoryCohort;
 import com.mentorhub.users.HistoryTrack;
 import com.mentorhub.users.Role;
+import com.mentorhub.users.StudentInvitations;
+import com.mentorhub.users.StudentInvitations.InvitedStudent;
+import com.mentorhub.users.StudentInvitations.NewStudent;
+import com.mentorhub.users.StudentInvitations.ReissuedLink;
+import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.UserDirectory;
 import com.mentorhub.users.UserEnrollmentHistory;
 import com.mentorhub.web.ConflictException;
@@ -77,6 +82,7 @@ public class EnrollmentService {
     private final Clock clock;
     private final CohortMentorRemovals removals;
     private final StudyAccess study;
+    private final StudentInvitations studentInvitations;
 
     EnrollmentService(
             CurrentUserProvider currentUser,
@@ -89,7 +95,9 @@ public class EnrollmentService {
             MentorLoads loads,
             Clock clock,
             CohortMentorRemovals removals,
-            StudyAccess study) {
+            StudyAccess study,
+            StudentInvitations studentInvitations) {
+        this.studentInvitations = studentInvitations;
         this.removals = removals;
         this.study = study;
         this.loads = loads;
@@ -180,7 +188,7 @@ public class EnrollmentService {
      * @throws AccessDeniedException when the caller may enroll only on tracks they coordinate, and does not coordinate
      *     this one
      * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link EnrollmentProblems#COHORT_NOT_ELIGIBLE},
-     *     {@link EnrollmentProblems#STUDENT_NOT_ELIGIBLE} or {@link EnrollmentProblems#STUDENT_ALREADY_ENROLLED}, in this
+     *     {@link Problems#STUDENT_NOT_ELIGIBLE} or {@link EnrollmentProblems#STUDENT_ALREADY_ENROLLED}, in this
      *     order
      */
     @Transactional
@@ -200,7 +208,7 @@ public class EnrollmentService {
         study.lock(List.of(studentId));
         if (!users.isActiveWithRole(studentId, Role.STUDENT) && !study.isFormerStudent(studentId)) {
             throw new ConflictException(
-                    EnrollmentProblems.STUDENT_NOT_ELIGIBLE,
+                    Problems.STUDENT_NOT_ELIGIBLE,
                     "Only an active user with the student role or a former student can be enrolled.");
         }
         StoredEnrollment enrollment = enrollments
@@ -220,6 +228,87 @@ public class EnrollmentService {
     }
 
     /**
+     * Enrolls a person who is not a user yet (ENR-19): creates the user with the student role and no linked identity and
+     * gives them an invitation ({@link StudentInvitations#create}), then enrolls them as {@link #enroll} does, in one
+     * transaction. The new user needs no lock of their own: no other transaction can see them before the commit.
+     *
+     * @param cohortId a cohort of the track; {@code null} for none
+     * @throws com.mentorhub.web.ValidationException for {@code firstName}, {@code lastName} and {@code email}
+     * @throws AccessDeniedException when the caller may enroll only on tracks they coordinate, and does not coordinate
+     *     this one
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link EnrollmentProblems#COHORT_NOT_ELIGIBLE}, then
+     *     those of {@link StudentInvitations#create}, in this order
+     */
+    @Transactional
+    public NewStudentEnrollmentItem enrollNew(
+            UUID trackId,
+            @Nullable String firstName,
+            @Nullable String lastName,
+            @Nullable String email,
+            LocalDate startDate,
+            @Nullable UUID cohortId,
+            boolean sendEmail) {
+        NewStudent student = studentInvitations.validate(firstName, lastName, email);
+        CurrentUser caller = currentUser.currentUser();
+        TrackSummary track = tracks.lockForEnrollment(trackId).orElseThrow(NotFoundException::new);
+        EnrollmentRules.checkRelation(tracks, caller, trackId);
+        if (track.archived()) {
+            throw trackArchived();
+        }
+        StoredCohort cohort = cohortId == null
+                ? null
+                : cohorts.findOnTrack(trackId, cohortId)
+                        .orElseThrow(() -> new ConflictException(
+                                EnrollmentProblems.COHORT_NOT_ELIGIBLE, "The track has no cohort with this id."));
+        InvitedStudent invited = studentInvitations.create(caller.id(), student, sendEmail);
+        StoredEnrollment enrollment = enrollments
+                .insertIfNoActive(invited.userId(), trackId, cohortId, startDate, caller.id())
+                .orElseThrow(() -> new IllegalStateException("A new student already has an active enrollment"));
+        HistoryCohort historyCohort = cohort == null ? null : new HistoryCohort(cohort.id(), cohort.name());
+        trackHistory.recordStudentEnrolled(caller.id(), trackId, invited.userId(), startDate, historyCohort);
+        userHistory.recordEnrolled(caller.id(), invited.userId(), historyTrack(track), startDate, historyCohort);
+        return new NewStudentEnrollmentItem(
+                item(enrollment), invited.link(), invited.expiresAt(), invited.invitationReused());
+    }
+
+    /**
+     * The link of the pending invitation of the enrollment's student who has not signed in (INV-22), also on an
+     * archived track. Takes no lock: a parallel new link may make the returned link stale, as for INV-8.
+     *
+     * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
+     *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then those of
+     *     {@link StudentInvitations#link}
+     */
+    @Transactional(readOnly = true)
+    public StudentLink invitationLink(UUID enrollmentId) {
+        StoredEnrollment enrollment = enrollments.find(enrollmentId).orElseThrow(NotFoundException::new);
+        EnrollmentRules.checkRelation(tracks, currentUser.currentUser(), enrollment.trackId());
+        if (enrollment.status() != EnrollmentStatus.ACTIVE) {
+            throw enrollmentNotActive();
+        }
+        return studentInvitations.link(enrollment.studentId());
+    }
+
+    /**
+     * Gives the enrollment's student who has not signed in a new link, or a new invitation when none is open (INV-22).
+     * Under the track's lock, then the locks {@link StudentInvitations#reissue} takes.
+     *
+     * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
+     *     the enrollment's track
+     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE},
+     *     then those of {@link StudentInvitations#reissue}
+     */
+    @Transactional
+    public ReissuedLink reissueInvitationLink(UUID enrollmentId, boolean sendEmail) {
+        CurrentUser caller = currentUser.currentUser();
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
+        EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        checkActive(trackOf(enrollment), enrollment);
+        return studentInvitations.reissue(caller.id(), enrollment.studentId(), sendEmail);
+    }
+
+    /**
      * The active users with the mentor role who are mentors of the enrollment's track and not mentors of the
      * enrollment, a mentor of its cohort included, each with what they lead on the track.
      *
@@ -228,7 +317,7 @@ public class EnrollmentService {
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
      * @throws ConflictException {@link Problems#TRACK_ARCHIVED},
-     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE} or {@link EnrollmentProblems#STUDENT_NOT_ELIGIBLE}, in this
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE} or {@link Problems#STUDENT_NOT_ELIGIBLE}, in this
      *     order
      */
     @Transactional(readOnly = true)
@@ -258,7 +347,7 @@ public class EnrollmentService {
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
      * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, then
-     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then {@link EnrollmentProblems#STUDENT_NOT_ELIGIBLE}, then
+     *     {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then {@link Problems#STUDENT_NOT_ELIGIBLE}, then
      *     {@link Problems#MENTOR_NOT_ELIGIBLE}
      */
     @Transactional
@@ -589,15 +678,18 @@ public class EnrollmentService {
             throw EnrollmentRules.trackArchived("The track is archived; restore it to change its enrollments.");
         }
         if (enrollment.status() != EnrollmentStatus.ACTIVE) {
-            throw new ConflictException(EnrollmentProblems.ENROLLMENT_NOT_ACTIVE, "The enrollment has ended.");
+            throw enrollmentNotActive();
         }
+    }
+
+    private static ConflictException enrollmentNotActive() {
+        return new ConflictException(EnrollmentProblems.ENROLLMENT_NOT_ACTIVE, "The enrollment has ended.");
     }
 
     private void checkStudentEligible(StoredEnrollment enrollment) {
         if (!users.isActiveWithRole(enrollment.studentId(), Role.STUDENT)) {
             throw new ConflictException(
-                    EnrollmentProblems.STUDENT_NOT_ELIGIBLE,
-                    "The student is disabled or no longer has the student role.");
+                    Problems.STUDENT_NOT_ELIGIBLE, "The student is disabled or no longer has the student role.");
         }
     }
 

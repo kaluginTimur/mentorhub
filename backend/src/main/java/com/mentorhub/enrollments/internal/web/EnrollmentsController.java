@@ -19,11 +19,11 @@ import com.mentorhub.enrollments.internal.service.EnrollmentService;
 import com.mentorhub.users.NoPermissionRequired;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.RequirePermission;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The {@code Enrollments} tag. Parameter names equal the request parameter names, because method validation reports
@@ -35,9 +35,16 @@ import org.springframework.web.server.ResponseStatusException;
 class EnrollmentsController implements EnrollmentsApi {
 
     private final EnrollmentService enrollments;
+    private final HttpServletResponse response;
 
-    EnrollmentsController(EnrollmentService enrollments) {
+    EnrollmentsController(EnrollmentService enrollments, HttpServletResponse response) {
         this.enrollments = enrollments;
+        this.response = response;
+    }
+
+    /** The generated methods return DTOs, so the header of a response that carries a link is set here. */
+    private void noStore() {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
     }
 
     @Override
@@ -57,23 +64,34 @@ class EnrollmentsController implements EnrollmentsApi {
     @Override
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public NewStudentEnrollment enrollNewStudent(UUID id, NewStudentCreate newStudentCreate) {
-        // Stub until ENR-19 is implemented.
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        NewStudentEnrollment created = EnrollmentsMapper.newStudentEnrollment(enrollments.enrollNew(
+                id,
+                newStudentCreate.getFirstName(),
+                newStudentCreate.getLastName(),
+                newStudentCreate.getEmail(),
+                newStudentCreate.getStartDate(),
+                newStudentCreate.getCohortId(),
+                Boolean.TRUE.equals(newStudentCreate.getSendEmail())));
+        noStore();
+        return created;
     }
 
     @Override
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public InvitationLink getEnrollmentInvitationLink(UUID id) {
-        // Stub until INV-22 is implemented.
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        InvitationLink link = EnrollmentsMapper.invitationLink(enrollments.invitationLink(id));
+        noStore();
+        return link;
     }
 
     @Override
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public EnrollmentInvitationLink reissueEnrollmentInvitationLink(
             UUID id, @Nullable InvitationLinkReissue invitationLinkReissue) {
-        // Stub until INV-22 is implemented.
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        EnrollmentInvitationLink link = EnrollmentsMapper.enrollmentInvitationLink(enrollments.reissueInvitationLink(
+                id, invitationLinkReissue != null && Boolean.TRUE.equals(invitationLinkReissue.getSendEmail())));
+        noStore();
+        return link;
     }
 
     @Override

@@ -9,15 +9,18 @@ import com.mentorhub.api.model.EnrolledStudent;
 import com.mentorhub.api.model.EnrollmentCandidate;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentContact;
+import com.mentorhub.api.model.EnrollmentInvitationLink;
 import com.mentorhub.api.model.EnrollmentMentor;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.EnrollmentStatus;
+import com.mentorhub.api.model.InvitationLink;
 import com.mentorhub.api.model.MentorAssignmentCandidate;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
 import com.mentorhub.api.model.MentoredEnrollment;
 import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollment;
 import com.mentorhub.api.model.MyEnrollmentList;
+import com.mentorhub.api.model.NewStudentEnrollment;
 import com.mentorhub.api.model.TrackEnrollment;
 import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.api.model.TrackReference;
@@ -26,13 +29,17 @@ import com.mentorhub.enrollments.internal.service.CohortItem;
 import com.mentorhub.enrollments.internal.service.MentorCandidateItem;
 import com.mentorhub.enrollments.internal.service.MentoredEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.NamedCohort;
+import com.mentorhub.enrollments.internal.service.NewStudentEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.OwnEnrollment;
 import com.mentorhub.enrollments.internal.service.TrackEnrollmentItem;
 import com.mentorhub.shared.ResultPage;
 import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
+import com.mentorhub.users.StudentInvitations.ReissuedLink;
+import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.UserContact;
+import java.time.ZoneOffset;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -68,6 +75,23 @@ final class EnrollmentsMapper {
         enrollment.setEndDate(item.endDate());
         enrollment.setOutcome(outcome(item.outcome()));
         return enrollment;
+    }
+
+    static NewStudentEnrollment newStudentEnrollment(NewStudentEnrollmentItem item) {
+        return new NewStudentEnrollment(
+                trackEnrollment(item.enrollment()),
+                item.link(),
+                item.expiresAt().atOffset(ZoneOffset.UTC),
+                item.invitationReused());
+    }
+
+    static InvitationLink invitationLink(StudentLink link) {
+        return new InvitationLink(link.link(), link.email(), link.expiresAt().atOffset(ZoneOffset.UTC));
+    }
+
+    static EnrollmentInvitationLink enrollmentInvitationLink(ReissuedLink link) {
+        return new EnrollmentInvitationLink(
+                link.link(), link.email(), link.expiresAt().atOffset(ZoneOffset.UTC), link.invitationCreated());
     }
 
     static MentorAssignmentCandidatePage mentorCandidatePage(ResultPage<MentorCandidateItem> page) {
@@ -178,8 +202,7 @@ final class EnrollmentsMapper {
                 student.email(),
                 student.disabled(),
                 student.roles().contains(Role.STUDENT),
-                // Placeholder until the mark "not signed in yet" is implemented (ENR-4.5).
-                true);
+                student.signedIn());
     }
 
     private static TrackReference trackReference(TrackSummary track) {

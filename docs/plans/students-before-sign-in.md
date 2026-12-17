@@ -60,9 +60,9 @@ Taken from the mockup (its "Texts for the tests" section holds the full list; it
 | T1 Contract and stubs, schema check | (all, shape) | backend-dev | done |
 | T2 Frontend build green: `USER_CREATED` in `features/users/history-text.ts` | USR-10.1 (text) | frontend-dev | done |
 | T3 Red tests, `enrollments/test-data.ts` gains `signedIn` | all new and changed | test-engineer | done |
-| T4 Backend: new student (ENR-19), INV-3, acceptance into the same user, emails, audit | ENR-19.1–19.6, ENR-1.2, ENR-1.4, INV-3.1, INV-3.5, INV-9.2, IEM-1.1, IEM-3.4, IEM-5, USR-10.1, USR-10.2 | backend-dev | pending |
-| T5 Backend: the mark (ENR-4) and the student's invitation (INV-22) | ENR-4.5, INV-22.1–22.6, INV-9.2 | backend-dev | pending |
-| T6 Backend: sample center: students who have not signed in (pending, expired, none open, an administrator's invitation), with audit rows | — | backend-dev | pending |
+| T4 Backend: new student (ENR-19), INV-3, acceptance into the same user, emails, audit | ENR-19.1–19.6, ENR-1.2, ENR-1.4, INV-3.1, INV-3.5, INV-9.2, IEM-1.1, IEM-3.4, IEM-5, USR-10.1, USR-10.2 | backend-dev | done |
+| T5 Backend: the student's invitation (INV-22); the mark (ENR-4) was done in T4 | ENR-4.5, INV-22.1–22.6, INV-9.2, IEM-1.1, IEM-3.4 (the link parts) | backend-dev | done |
+| T6 Backend: sample center: students who have not signed in (pending, expired, none open, an administrator's invitation), with audit rows | — | backend-dev | in progress |
 | T7 Frontend: enroll dialog A, link view, mark, row actions A, confirmations, errors | ENR-7, ENR-7.1, ENR-7.2, ENR-4 mark on screens | frontend-dev | pending |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
@@ -81,11 +81,16 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T3: assumptions the requirements leave open, for the final report: USR-10.1 `invitation.userCreated` is `false` for a new student's acceptance; with email disabled the client sends `sendEmail` not true; INV-22.6 asserts one of the two links previews and the other is invalid; ENR-4.5 simulates acceptance by linking an identity.
 - T3 to T7: frontend tests go through `TrackEnrollments` and `TrackPage` with the API stub (`callsFor(enrollNewStudent)`, `ClientConfigService.apply({ invitationEmails: true })`); `EnrollStudentDialogData` is the developer's to shape. The radiogroup may be named by `aria-label` or `aria-labelledby`; the email checkbox is an `hlm-checkbox` inside a `label`, as in `invite-dialog.spec.ts`. No id test changed for the mockup.
 - T3: IEM-5 has no changed scenario; the order of refusals for a new student is covered only in part by ENR-19.3 and ENR-19.4.
+- T4: `users` public `StudentInvitations` (`validate`, `create`) and `StudentInvitationService`; shared `InvitationEmailRequests` (`requireEnabled`, `requestUnlessQueued`) and `InvitationEmailAddress`; `InvitationRepository.lockOpenByEmail`, `extend`; `InvitationProblems.STUDENT_SIGNED_IN`; `DirectoryUser.signedIn`; `noStore()` in `EnrollmentsController`. For INV-22, extend `StudentInvitations` with the read-link and new-link operations.
+- T4: the mark `signedIn` was done in T4, since ENR-19.1 asserts it. History order of a new student: `USER_CREATED`, the invitation entries, `USER_ENROLLED`. Problem details: `user-exists` "This person is already a MentorHub user."; `invitation-exists` "This person is already invited with other roles; they can be enrolled once they accept the invitation or it is revoked." (details for the final report).
+- T4: `backend-dev` changed the setup of `InvitationAdministrationServiceTests.creatingChecksTheInvitationBeforeTheEmail` (no id) to link an identity to its active user, as INV-3 now requires; its assertions unchanged.
+- T4: `test-engineer` fixed `StudentInvitationApi.json` (`String.valueOf((Object) read(...))`), test support only; no test with an id changed.
+- T5: `StudentInvitations.link`, `reissue` (the caller holds the track's lock); `student-not-eligible` moved to the shared `web.Problems`. A new link writes `INVITATION_LINK_REISSUED` (email reason `LINK_REISSUED`), a new invitation from a new link `INVITATION_CREATED` (reason `CREATED`), the coordinator as actor. Problem details: `student-signed-in` "The student has already signed in to MentorHub."; `student-not-eligible` "The student is disabled or no longer has the student role; only an administrator gives access back."; `invitation-closed` on reading "No invitation is open for this student. Get a new link." (details for the final report).
 - Mockup: the designer did not read `track-page.html`/`track-page.ts` (rows drawn from `track-enrollments.ts`, which holds the list); the chosen variants only add a mode to the dialog and items to the existing menu. The assertive messages it wrote for the link errors (`student-signed-in`, `student-not-eligible`, `invitation-exists` on a link, a closed or expired link) are details for T7's list.
 
 ## Red tests
 
-Commit: none yet
+Commit: 2c9a316
 
 ## Decisions
 
@@ -119,10 +124,10 @@ Commit: none yet
 
 ## Handover
 
-- Waiting for: nothing; the red tests are committed, T4 (backend-dev) runs next, then T5, T6, T7
-- To read: this plan; the red commit (Red tests)
-- Documents changed (against `main`, in the red commit): changed `docs/requirements/enrollments.md`, `invitations.md`, `invitation-emails.md`, `authorization.md`, `audit.md`, `user-administration.md` and `docs/roadmap.md` as in the spec handover; changed `api/openapi.yaml`: `enrollNewStudent`, the two `/enrollments/{id}/invitation-link` operations, `EnrolledStudent.signedIn`, `USER_CREATED`, `user-exists`, `student-signed-in`
-- State: T1 to T3 done. `trace` 367 of 367; frontend 30 red of 700 on assertions; backend red on the stubs' 501 and on INV-3.5, ENR-4.5
+- Waiting for: nothing; T6 (sample center, backend-dev) runs, then T7 (frontend-dev)
+- To read: this plan; the commits after 2c9a316
+- Documents changed (against `main`): as in the red commit; no document changed since
+- State: T1 to T5 done; backend `./mvnw -B verify` green, 1059 tests; backend committed after the red commit; the backend checkpoint is skipped in this run
 - Open questions: none for the owner now; the ENR-3 mark and the `RESENT` reason go to the final report
 - On approval: n/a
 - On remarks: n/a
@@ -136,3 +141,6 @@ Commit: none yet
 | backend-dev | definition default | a8c20f7dbc4862a0b | plan: T1 contract (152k, next task to a fresh one) |
 | frontend-dev | definition default | a8c871365630b5228 | implementation: T2 (50k) |
 | test-engineer | definition default | a7756656cbe4d7e80 | tests: T3 (152k, next task to a fresh one) |
+| backend-dev | definition default | a74edbbaf79c96d2d | implementation: T4 (157k, next task to a fresh one) |
+| test-engineer | definition default | a27931c284037ee0e | implementation: support fix |
+| backend-dev | definition default | aa43661486f233608 | implementation: T5, T6 |

@@ -9,7 +9,11 @@ public final class InvitationProblems {
     public static final URI INVITATION_INVALID = URI.create("urn:mentorhub:problem:invitation-invalid");
     /** 409 with extension {@code userId}. */
     public static final URI USER_ACTIVE = URI.create("urn:mentorhub:problem:user-active");
-    /** 409 with extension {@code invitationId}. */
+    /** 409 without extensions: a user, in any status, has the email of a new student. */
+    public static final URI USER_EXISTS = URI.create("urn:mentorhub:problem:user-exists");
+    /** 409 without extensions: a sign-in identity is linked to the student. */
+    public static final URI STUDENT_SIGNED_IN = URI.create("urn:mentorhub:problem:student-signed-in");
+    /** 409 with extension {@code invitationId} when creating an invitation; without it elsewhere. */
     public static final URI INVITATION_EXISTS = URI.create("urn:mentorhub:problem:invitation-exists");
 
     public static final URI INVITATION_CLOSED = URI.create("urn:mentorhub:problem:invitation-closed");

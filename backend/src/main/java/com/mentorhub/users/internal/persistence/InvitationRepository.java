@@ -82,6 +82,30 @@ public class InvitationRepository {
                         """).param("email", email).query(UUID.class).optional();
     }
 
+    /**
+     * Locks the open (pending or expired) invitation for the email, ignoring case, and reads it; there is at most one.
+     * {@code for no key update}, as {@link #lock(UUID)} says.
+     */
+    public Optional<StoredInvitation> lockOpenByEmail(String email) {
+        return withRoles(jdbc.sql(COLUMNS + """
+                        where lower(i.email) = lower(:email) and i.accepted_at is null and i.revoked_at is null
+                        for no key update
+                        """)
+                .param("email", email)
+                .query(InvitationRepository::invitation)
+                .optional());
+    }
+
+    /** The open (pending or expired) invitation for the email, ignoring case, unlocked; there is at most one. */
+    public Optional<StoredInvitation> findOpenByEmail(String email) {
+        return withRoles(jdbc.sql(COLUMNS + """
+                        where lower(i.email) = lower(:email) and i.accepted_at is null and i.revoked_at is null
+                        """)
+                .param("email", email)
+                .query(InvitationRepository::invitation)
+                .optional());
+    }
+
     public Optional<StoredInvitation> find(UUID id) {
         return withRoles(jdbc.sql(COLUMNS + "where i.id = :id")
                 .param("id", id)
@@ -143,6 +167,15 @@ public class InvitationRepository {
                         """)
                 .param("id", id)
                 .param("token", token)
+                .param("lifetimeMillis", lifetime.toMillis())
+                .update();
+    }
+
+    /** Sets the expiry to {@code lifetime} after now and keeps the token. */
+    public void extend(UUID id, Duration lifetime) {
+        jdbc.sql(
+                        "update invitations set expires_at = now() + :lifetimeMillis * interval '1 millisecond' where id = :id")
+                .param("id", id)
                 .param("lifetimeMillis", lifetime.toMillis())
                 .update();
     }

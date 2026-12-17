@@ -706,7 +706,7 @@ class InvitationAdministrationServiceTests {
             assertValidationErrors(
                     () -> service.create("not-an-email", Set.of(), true),
                     new FieldViolation("email", "must be a well-formed email address"));
-            users.create("active@x.test", UserStatus.ACTIVE);
+            users.link(users.create("active@x.test", UserStatus.ACTIVE), "active");
             assertConflict(() -> service.create("active@x.test", Set.of(), true), InvitationProblems.USER_ACTIVE);
             create("open@x.test");
             assertConflict(() -> service.create("open@x.test", Set.of(), true), InvitationProblems.INVITATION_EXISTS);

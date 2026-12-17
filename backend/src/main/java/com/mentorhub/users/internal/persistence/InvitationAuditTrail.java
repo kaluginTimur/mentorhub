@@ -45,6 +45,14 @@ public class InvitationAuditTrail {
                 Map.of("expiresAt", expiresAt.toString()));
     }
 
+    public void extended(UUID actorUserId, UUID invitationId, Instant expiresAt) {
+        record(
+                actorUserId,
+                invitationId,
+                InvitationAuditAction.INVITATION_EXTENDED,
+                Map.of("expiresAt", expiresAt.toString()));
+    }
+
     public void revoked(UUID actorUserId, UUID invitationId) {
         record(actorUserId, invitationId, InvitationAuditAction.INVITATION_REVOKED, Map.of());
     }

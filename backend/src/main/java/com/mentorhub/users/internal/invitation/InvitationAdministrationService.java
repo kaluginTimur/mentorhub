@@ -1,6 +1,5 @@
 package com.mentorhub.users.internal.invitation;
 
-import com.mentorhub.mail.MailDelivery;
 import com.mentorhub.shared.ResultPage;
 import com.mentorhub.shared.SearchText;
 import com.mentorhub.users.CurrentUserProvider;
@@ -18,13 +17,10 @@ import com.mentorhub.users.internal.persistence.StoredInvitationLink;
 import com.mentorhub.users.internal.persistence.UserName;
 import com.mentorhub.users.internal.persistence.UserRepository;
 import com.mentorhub.users.internal.service.HistoryActor;
-import com.mentorhub.users.internal.service.TextInput;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.NotFoundException;
 import com.mentorhub.web.ValidationException;
-import jakarta.validation.Validator;
-import jakarta.validation.constraints.Email;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumSet;
@@ -36,7 +32,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,9 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InvitationAdministrationService {
 
-    static final int MAX_EMAIL_LENGTH = 254;
     /** The maximum email length, so a search for any valid email works. */
-    static final int MAX_QUERY_LENGTH = MAX_EMAIL_LENGTH;
+    static final int MAX_QUERY_LENGTH = InvitationEmailAddress.MAX_LENGTH;
 
     static final int MAX_PAGE_SIZE = 100;
 
@@ -71,9 +65,8 @@ public class InvitationAdministrationService {
     private final StoredRoles storedRoles;
     private final InvitationAuditTrail auditTrail;
     private final InvitationProperties properties;
-    private final Validator validator;
-    private final MailDelivery mail;
-    private final ApplicationEventPublisher events;
+    private final InvitationEmailAddress emailAddress;
+    private final InvitationEmailRequests emailRequests;
 
     InvitationAdministrationService(
             CurrentUserProvider currentUser,
@@ -83,9 +76,8 @@ public class InvitationAdministrationService {
             StoredRoles storedRoles,
             InvitationAuditTrail auditTrail,
             InvitationProperties properties,
-            Validator validator,
-            MailDelivery mail,
-            ApplicationEventPublisher events) {
+            InvitationEmailAddress emailAddress,
+            InvitationEmailRequests emailRequests) {
         this.currentUser = currentUser;
         this.invitations = invitations;
         this.emails = emails;
@@ -93,9 +85,8 @@ public class InvitationAdministrationService {
         this.storedRoles = storedRoles;
         this.auditTrail = auditTrail;
         this.properties = properties;
-        this.validator = validator;
-        this.mail = mail;
-        this.events = events;
+        this.emailAddress = emailAddress;
+        this.emailRequests = emailRequests;
     }
 
     /**
@@ -113,7 +104,7 @@ public class InvitationAdministrationService {
     public IssuedInvitation create(
             @Nullable String email, Collection<? extends @Nullable Role> roles, boolean sendEmail) {
         List<FieldViolation> errors = new ArrayList<>();
-        String validEmail = validEmail(email, errors);
+        String validEmail = emailAddress.valid("email", email, errors);
         if (roles.stream().anyMatch(Objects::isNull)) {
             errors.add(new FieldViolation("roles", "must not contain null"));
         }
@@ -123,7 +114,8 @@ public class InvitationAdministrationService {
         Set<Role> invitedRoles = EnumSet.noneOf(Role.class);
         roles.forEach(role -> invitedRoles.add(Objects.requireNonNull(role)));
         UUID callerId = currentUser.currentUser().id();
-        Optional<UUID> activeUser = users.findActiveUserIdByEmail(validEmail);
+        // A user to whom no identity is linked, such as a new student (ENR-19), does not block (INV-3).
+        Optional<UUID> activeUser = users.findActiveLinkedUserIdByEmail(validEmail);
         if (activeUser.isPresent()) {
             throw new ConflictException(
                     InvitationProblems.USER_ACTIVE,
@@ -135,8 +127,8 @@ public class InvitationAdministrationService {
         auditTrail.created(callerId, invitationId, validEmail, invitedRoles);
         if (sendEmail) {
             // After the insert, which decides invitation-exists; the exception rolls the insert back.
-            requireEmailEnabled();
-            requestEmail(invitationId, InvitationEmailReason.CREATED, callerId);
+            emailRequests.requireEnabled();
+            emailRequests.request(invitationId, InvitationEmailReason.CREATED, callerId);
         }
         return new IssuedInvitation(details(load(invitationId)), properties.link(token));
     }
@@ -193,16 +185,14 @@ public class InvitationAdministrationService {
         UUID callerId = currentUser.currentUser().id();
         lockOpen(invitationId);
         if (sendEmail) {
-            requireEmailEnabled();
+            emailRequests.requireEnabled();
         }
         String token = InvitationTokens.newToken();
         invitations.replaceToken(invitationId, token, properties.linkLifetime());
         StoredInvitation invitation = load(invitationId);
         auditTrail.linkReissued(callerId, invitationId, invitation.expiresAt());
-        // The invitation row is locked, so no other request can queue an email in between; checking first keeps the
-        // unique index from aborting this transaction.
-        if (sendEmail && emails.findQueued(invitationId).isEmpty()) {
-            requestEmail(invitationId, InvitationEmailReason.LINK_REISSUED, callerId);
+        if (sendEmail) {
+            emailRequests.requestUnlessQueued(invitationId, InvitationEmailReason.LINK_REISSUED, callerId);
         }
         return new IssuedInvitation(details(invitation), properties.link(token));
     }
@@ -244,30 +234,17 @@ public class InvitationAdministrationService {
             case EXPIRED -> throw expired();
             case ACCEPTED, REVOKED -> throw closed();
         }
-        requireEmailEnabled();
-        if (emails.findQueued(invitationId).isPresent()) {
+        emailRequests.requireEnabled();
+        if (emailRequests.isQueued(invitationId)) {
             throw emailQueued();
         }
         try {
-            requestEmail(invitationId, InvitationEmailReason.RESENT, callerId);
+            emailRequests.request(invitationId, InvitationEmailReason.RESENT, callerId);
         } catch (DuplicateKeyException e) {
             // Not expected while the invitation row is locked; the aborted transaction can only roll back.
             throw emailQueued();
         }
         return details(load(invitationId));
-    }
-
-    private void requireEmailEnabled() {
-        if (!mail.isEnabled()) {
-            throw new ConflictException(InvitationProblems.EMAIL_UNAVAILABLE, "Sending email is not available.");
-        }
-    }
-
-    /** Stores, audits and publishes a request; the invitation has no queued request. */
-    private void requestEmail(UUID invitationId, InvitationEmailReason reason, UUID callerId) {
-        UUID requestId = emails.insertQueued(invitationId, reason, callerId);
-        auditTrail.emailRequested(callerId, invitationId, reason);
-        events.publishEvent(new InvitationEmailRequested(requestId));
     }
 
     private static ConflictException emailQueued() {
@@ -314,24 +291,6 @@ public class InvitationAdministrationService {
 
     private StoredInvitation load(UUID invitationId) {
         return invitations.find(invitationId).orElseThrow();
-    }
-
-    /** The trimmed email, or {@code null} after adding its first violation to {@code errors}. */
-    private @Nullable String validEmail(@Nullable String email, List<FieldViolation> errors) {
-        String trimmed = TextInput.trimToNull(email);
-        if (trimmed == null) {
-            errors.add(new FieldViolation("email", "must not be blank"));
-            return null;
-        }
-        if (TextInput.length(trimmed) > MAX_EMAIL_LENGTH) {
-            errors.add(new FieldViolation("email", "must be at most " + MAX_EMAIL_LENGTH + " characters"));
-            return null;
-        }
-        if (!validator.validateValue(EmailValue.class, "value", trimmed).isEmpty()) {
-            errors.add(new FieldViolation("email", "must be a well-formed email address"));
-            return null;
-        }
-        return trimmed;
     }
 
     private InvitationDetails details(StoredInvitation invitation) {
@@ -389,12 +348,5 @@ public class InvitationAdministrationService {
             throw new IllegalStateException("Invitation user " + userId + " is not a stored user");
         }
         return HistoryActor.of(user);
-    }
-
-    /** Bean validation's {@code @Email} rules, applied to a single value. */
-    private static final class EmailValue {
-
-        @Email
-        private @Nullable String value;
     }
 }

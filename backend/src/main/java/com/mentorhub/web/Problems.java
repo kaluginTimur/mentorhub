@@ -20,6 +20,7 @@ public final class Problems {
     // Conflicts that several modules refuse with.
     public static final URI TRACK_ARCHIVED = URI.create("urn:mentorhub:problem:track-archived");
     public static final URI MENTOR_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:mentor-not-eligible");
+    public static final URI STUDENT_NOT_ELIGIBLE = URI.create("urn:mentorhub:problem:student-not-eligible");
 
     private Problems() {}
 

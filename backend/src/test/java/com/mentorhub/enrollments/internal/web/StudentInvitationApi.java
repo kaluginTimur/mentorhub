@@ -101,7 +101,7 @@ final class StudentInvitationApi {
     }
 
     static String json(MvcTestResult result, String path) {
-        return String.valueOf(read(result, path));
+        return String.valueOf((Object) read(result, path));
     }
 
     static <T> T read(MvcTestResult result, String path) {
