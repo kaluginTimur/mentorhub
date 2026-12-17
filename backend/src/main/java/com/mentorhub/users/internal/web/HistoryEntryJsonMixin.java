@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.mentorhub.api.model.BootstrapChanges;
 import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
+import com.mentorhub.api.model.CreatedProfile;
 import com.mentorhub.api.model.DisableReason;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryActor;
@@ -41,6 +42,9 @@ abstract class HistoryEntryJsonMixin {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     abstract @Nullable BootstrapChanges getBootstrap();
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    abstract @Nullable CreatedProfile getProfile();
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     abstract @Nullable InvitationAcceptance getInvitation();

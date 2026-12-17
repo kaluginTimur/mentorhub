@@ -595,7 +595,8 @@ paths:
       description: |
         Admits every signed-in caller, including callers that are not invited or disabled, like `GET /api/v1/me`.
         The token must have a verified email equal to the invitation's, ignoring case. Acceptance creates the user
-        with that email or enables the disabled one, links the caller's identity and assigns the invitation's
+        with that email or enables the disabled one, links the caller's identity, also to an active user with no linked
+        identity such as a new student (`enrollNewStudent`), who keeps their profile, and assigns the invitation's
         roles; for a disabled user the roles become exactly the invitation's, an active user only gains roles.
         Accepting again an invitation already accepted by the caller's user changes nothing and responds 200.
       requestBody:
@@ -1132,6 +1133,61 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/TrackArchived'
+  /api/v1/tracks/{id}/new-students:
+    post:
+      tags: [Enrollments]
+      operationId: enrollNewStudent
+      summary: Enroll on an active track a person who is not a user yet
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the track at the
+        time of the request; `USERS_INVITE` is not needed. In one transaction, creates an active user with the given
+        profile, the `STUDENT` role and no linked sign-in identity (`EnrolledStudent.signedIn` is `false`), a pending
+        invitation for the email with the `STUDENT` role created by the caller, and the `ACTIVE` enrollment of the user
+        on the track; either all of them or nothing. The user is linked to a sign-in identity only by accepting that
+        invitation, or another one for the email (`acceptInvitation`), and keeps the profile entered here.
+
+        An open (pending or expired) invitation for the email, compared ignoring case, that grants no role other than
+        `STUDENT`, whoever created it, is used instead of a new one: its expiry becomes now plus the configured link
+        lifetime, its link stays the same, and the response has `invitationReused: true`. An email of any user, in any
+        status and whether or not an identity is linked to them, is 409 `user-exists`; an open invitation for the email
+        with another role is 409 `invitation-exists`. A user is enrolled with `enrollStudent`, if they are a candidate.
+        Parallel requests for one email create one user: the others are 409 `user-exists`.
+
+        The start date and the cohort are as in `enrollStudent`. With `sendEmail: true` an email with the link is also
+        requested, as in `POST /api/v1/invitations`; when the invitation is used and its latest email is still
+        `QUEUED`, no second email is requested. Without a configured mail server `sendEmail: true` is 409
+        `email-unavailable` and nothing is created. The `link` is returned in this response and, while the invitation
+        is pending, by `GET /api/v1/enrollments/{id}/invitation-link`. Checked in this order: the permission (403), the
+        parameters and the body (400), the track (404), the relation (403 `forbidden`), then the conflicts (409) in the
+        order the response lists them.
+      parameters:
+        - $ref: '#/components/parameters/TrackId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewStudentCreate'
+      responses:
+        '201':
+          description: The new enrollment and the link of the student's invitation
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewStudentEnrollment'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/NewStudentConflict'
   /api/v1/tracks/{id}/cohorts:
     get:
       tags: [Cohorts]
@@ -1757,6 +1813,93 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/EnrollmentReturnConflict'
+  /api/v1/enrollments/{id}/invitation-link:
+    get:
+      tags: [Enrollments]
+      operationId: getEnrollmentInvitationLink
+      summary: The link of the invitation of an enrollment's student who has not signed in
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
+        track at the time of the request; `USERS_INVITE` is not needed. For an active enrollment whose student has no
+        linked sign-in identity (`EnrolledStudent.signedIn` is `false`), returns the current link of the pending
+        invitation for the student's email, as `GET /api/v1/invitations/{id}/link` does, whoever created it, as long as
+        it grants no role other than `STUDENT`. Also on an archived track. Reading changes nothing and is not audited.
+        An expired invitation is 409 `invitation-expired` and no open invitation at all is 409 `invitation-closed`;
+        either way `POST` on this path gives the student a new link, the second by creating a new invitation. Checked
+        in this order: the permission (403), the parameters (400), the enrollment (404), the relation (403
+        `forbidden`), then the conflicts (409) in the order the response lists them.
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      responses:
+        '200':
+          description: The link, with the email it is for and its expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationLink'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentInvitationLinkConflict'
+    post:
+      tags: [Enrollments]
+      operationId: reissueEnrollmentInvitationLink
+      summary: Give an enrollment's student who has not signed in a new link
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
+        track at the time of the request; `USERS_INVITE` is not needed. For an active enrollment of an active track
+        whose student has no linked sign-in identity and is active with the `STUDENT` role. When an invitation for
+        the student's email is open (pending or expired) and grants no role other than `STUDENT`, whoever created it,
+        it gets a new link as in `POST /api/v1/invitations/{id}/link`: a new token replaces the old one, whose link
+        stops working, and the expiry becomes now plus the configured link lifetime. When none is open, a new pending
+        invitation for the email with the `STUDENT` role, created by the caller, is created, and the response has
+        `invitationCreated: true`. Parallel requests take effect one after another, so when none is open the first
+        creates the invitation and the later ones give it a new link; one open invitation remains, with the link of
+        the latest response.
+
+        The body is optional; without it, or with `sendEmail: false`, no email is requested. With `sendEmail: true` an
+        email with the new link is requested as in `POST /api/v1/invitations/{id}/link`, and while the invitation's
+        latest email is still `QUEUED` no second one is. Without a configured mail server `sendEmail: true` is 409
+        `email-unavailable` and nothing is changed. Revoking stays with `revokeInvitation`. Checked in this order: the
+        permission (403), the parameters and the body (400), the enrollment (404), the relation (403 `forbidden`),
+        then the conflicts (409) in the order the response lists them.
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationLinkReissue'
+      responses:
+        '200':
+          description: The new link, with the email it is for and its expiry
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnrollmentInvitationLink'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrollmentInvitationReissueConflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -1901,7 +2044,9 @@ components:
       description: |
         The invitation cannot be created now; nothing was created. Schema `InvitationConflictProblem`; problem type is
         one of, checked in this order:
-        - `urn:mentorhub:problem:user-active`: an active user has the email (ignoring case); extension `userId`;
+        - `urn:mentorhub:problem:user-active`: an active user to whom a sign-in identity is linked has the email
+          (ignoring case); extension `userId`. A user with no linked identity, such as a new student
+          (`enrollNewStudent`), does not block, and accepting links the identity to them;
         - `urn:mentorhub:problem:invitation-exists`: an open (pending or expired) invitation for the email exists;
           extension `invitationId`;
         - `urn:mentorhub:problem:email-unavailable`: `sendEmail` is `true` and no mail server is configured; no
@@ -2026,6 +2171,53 @@ components:
           a former student (ENR-18);
         - `urn:mentorhub:problem:student-already-enrolled`: the student has an active enrollment, on this or another
           track.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NewStudentConflict:
+      description: |
+        The new student was not enrolled; no user, invitation or enrollment was created and nothing was changed.
+        Problem type is one of, checked in this order; none has extension members:
+        - `urn:mentorhub:problem:track-archived`: the track is archived and read-only until restored;
+        - `urn:mentorhub:problem:cohort-not-eligible`: the track has no cohort with the id `cohortId`;
+        - `urn:mentorhub:problem:user-exists`: a user has the email (ignoring case), in any status; a user is enrolled
+          with `enrollStudent` if they are a candidate;
+        - `urn:mentorhub:problem:invitation-exists`: an open (pending or expired) invitation for the email grants a
+          role other than `STUDENT`; the person is enrolled once they accept it or it is revoked;
+        - `urn:mentorhub:problem:email-unavailable`: `sendEmail` is `true` and no mail server is configured.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EnrollmentInvitationLinkConflict:
+      description: |
+        The student's invitation has no link to return; nothing was changed. Problem type is one of, checked in this
+        order:
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:student-signed-in`: a sign-in identity is linked to the student;
+        - `urn:mentorhub:problem:student-not-eligible`: the student is disabled or does not have the `STUDENT` role;
+          only an administrator gives them access back;
+        - `urn:mentorhub:problem:invitation-exists`: the open invitation for the student's email grants a role other
+          than `STUDENT`; only a holder of `USERS_INVITE` handles it;
+        - `urn:mentorhub:problem:invitation-expired`: the open invitation is expired; a new link renews it;
+        - `urn:mentorhub:problem:invitation-closed`: no invitation for the student's email is open; a new link
+          creates one.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EnrollmentInvitationReissueConflict:
+      description: |
+        No new link was given; no invitation was changed or created. Problem type is one of, checked in this order:
+        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:student-signed-in`: a sign-in identity is linked to the student;
+        - `urn:mentorhub:problem:student-not-eligible`: the student is disabled or does not have the `STUDENT` role;
+          only an administrator gives them access back;
+        - `urn:mentorhub:problem:invitation-exists`: the open invitation for the student's email grants a role other
+          than `STUDENT`; only a holder of `USERS_INVITE` handles it;
+        - `urn:mentorhub:problem:email-unavailable`: `sendEmail` is `true` and no mail server is configured.
       content:
         application/problem+json:
           schema:
@@ -2271,7 +2463,9 @@ components:
         `urn:mentorhub:problem:mentor-leads-cohorts`,
         `urn:mentorhub:problem:enrollment-not-eligible`, `urn:mentorhub:problem:cohort-not-empty`,
         `urn:mentorhub:problem:cohort-not-eligible`, `urn:mentorhub:problem:enrollment-not-active`,
-        `urn:mentorhub:problem:cohort-not-active`.
+        `urn:mentorhub:problem:cohort-not-active`, `urn:mentorhub:problem:user-exists`,
+        `urn:mentorhub:problem:student-signed-in`. `invitation-exists` has the schema `InvitationConflictProblem` only
+        in the responses of `createInvitation`; elsewhere it is a `Problem` without extension members.
         Other errors use `about:blank`.
         Other RFC 9457 members (such as `instance`) may be present.
       additionalProperties: true
@@ -2305,7 +2499,7 @@ components:
     InvitationConflictProblem:
       description: |
         A `Problem` of type `urn:mentorhub:problem:user-active` (with `userId`) or
-        `urn:mentorhub:problem:invitation-exists` (with `invitationId`).
+        `urn:mentorhub:problem:invitation-exists` (with `invitationId`), as `createInvitation` responds.
       allOf:
         - $ref: '#/components/schemas/Problem'
         - type: object
@@ -2487,6 +2681,8 @@ components:
         - `USER_PROFILE_UPDATED`: details `changes`;
         - `USER_BOOTSTRAPPED_ADMIN`: details `bootstrap`; no actor;
         - `USER_INVITATION_ACCEPTED`: details `invitation`, `rolesAdded`, `rolesRemoved`; the actor is the user;
+        - `USER_CREATED`: details `profile`, `rolesAdded`; the user was created as a new student when the actor
+          enrolled them (`enrollNewStudent`);
         - `USER_TRACK_COORDINATOR_ADDED`: details `track`; the user was named a coordinator of the track;
         - `USER_TRACK_COORDINATOR_REMOVED`: details `track`; the user was removed as a coordinator of the track;
         - `USER_TRACK_MENTOR_ADDED`: details `track`; the user was named a mentor of the track;
@@ -2521,6 +2717,7 @@ components:
         - USER_PROFILE_UPDATED
         - USER_BOOTSTRAPPED_ADMIN
         - USER_INVITATION_ACCEPTED
+        - USER_CREATED
         - USER_TRACK_COORDINATOR_ADDED
         - USER_TRACK_COORDINATOR_REMOVED
         - USER_TRACK_MENTOR_ADDED
@@ -2586,6 +2783,8 @@ components:
             $ref: '#/components/schemas/ProfileChange'
         bootstrap:
           $ref: '#/components/schemas/BootstrapChanges'
+        profile:
+          $ref: '#/components/schemas/CreatedProfile'
         invitation:
           $ref: '#/components/schemas/InvitationAcceptance'
         track:
@@ -2636,6 +2835,21 @@ components:
           type: [string, 'null']
         newValue:
           type: [string, 'null']
+    CreatedProfile:
+      type: object
+      description: The email and the names a user was created with.
+      additionalProperties: false
+      required: [email, firstName, lastName]
+      properties:
+        email:
+          type: string
+          examples: [ivan@example.com]
+        firstName:
+          type: string
+          examples: [Ivan]
+        lastName:
+          type: [string, 'null']
+          examples: [Sidorov]
     BootstrapChanges:
       type: object
       description: What the administrator bootstrap did.
@@ -2660,7 +2874,9 @@ components:
           type: string
           format: uuid
         invitedBy:
-          description: The administrator who created the invitation; `null` when they cannot be resolved.
+          description: |
+            The person who created the invitation, an administrator or, for a new student, whoever enrolled them or
+            gave them a new link; `null` when they cannot be resolved.
           oneOf:
             - $ref: '#/components/schemas/HistoryActor'
             - type: 'null'
@@ -2939,12 +3155,14 @@ components:
         canEnroll:
           type: boolean
           description: |
-            The caller may enroll students on the track and name and remove its mentors: they hold
-            `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and are a coordinator of the track. Whatever the
-            status: an archived track still refuses enrolling and any change to its mentors with 409 `track-archived`.
-            The same check allows assigning and removing the mentors of the track's enrollments, and creating and
-            deleting its cohorts and changing their enrollments and their mentors; an archived track refuses those
-            with 409 `track-archived` too.
+            The caller may enroll students on the track, new students included, and name and remove its mentors: they
+            hold `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and are a coordinator of the track. Whatever
+            the status: an archived track still refuses enrolling and any change to its mentors with 409
+            `track-archived`.
+            The same check allows assigning and removing the mentors of the track's enrollments, reading the
+            invitation link of their students who have not signed in and giving them a new link, and creating and
+            deleting its cohorts and changing their enrollments and their mentors; an archived track refuses those,
+            apart from reading the link, with 409 `track-archived` too.
     TrackCoordinator:
       type: object
       description: |
@@ -3253,13 +3471,95 @@ components:
           type: string
           format: uuid
           description: A cohort of the track to enroll into; without it the enrollment is in no cohort.
+    NewStudentCreate:
+      type: object
+      description: |
+        A person who is not a user yet, to enroll as a new student: the first name, the email and the start date must
+        be sent, the last name, the cohort and `sendEmail` are optional.
+      additionalProperties: false
+      required: [firstName, email, startDate]
+      properties:
+        firstName:
+          type: string
+          description: Trimmed; 1 to 100 characters after trimming.
+          examples: [Ivan]
+        lastName:
+          type: [string, 'null']
+          description: Trimmed; at most 100 characters after trimming; absent, `null` or blank for none.
+          examples: [Sidorov]
+        email:
+          type: string
+          description: |
+            Trimmed; a valid address of at most 254 characters after trimming. Stored as entered after trimming, as the
+            user's and the invitation's email, and compared ignoring case.
+          examples: [ivan@example.com]
+        startDate:
+          type: string
+          format: date
+          description: Any date, past or future.
+          examples: ['2026-09-01']
+        cohortId:
+          type: string
+          format: uuid
+          description: A cohort of the track to enroll into; without it the enrollment is in no cohort.
+        sendEmail:
+          type: boolean
+          default: false
+          description: Also email the link to the student's address. `true` needs a configured mail server.
+    NewStudentEnrollment:
+      type: object
+      description: |
+        The enrollment of a new student and the link of their invitation, with its expiry. While the invitation is
+        pending, `GET /api/v1/enrollments/{id}/invitation-link` returns the same link again.
+      additionalProperties: false
+      required: [enrollment, link, expiresAt, invitationReused]
+      properties:
+        enrollment:
+          $ref: '#/components/schemas/TrackEnrollment'
+        link:
+          type: string
+          format: uri
+          description: '`<app-url>/invite/<token>`.'
+          examples: ['http://localhost:4200/invite/Xf3kq9WvT0bD2mJ7sL1pR8yZ4cN6hA5eG0uI3oK9wQe']
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link expires.
+        invitationReused:
+          type: boolean
+          description: |
+            An open invitation for the email was used instead of a new one: its link is the one it had, and its expiry
+            was restarted.
+    EnrollmentInvitationLink:
+      type: object
+      description: |
+        The new link of the invitation of an enrollment's student who has not signed in. While the invitation is
+        pending, `GET /api/v1/enrollments/{id}/invitation-link` returns the same link again.
+      additionalProperties: false
+      required: [link, email, expiresAt, invitationCreated]
+      properties:
+        link:
+          type: string
+          format: uri
+          description: '`<app-url>/invite/<token>`.'
+          examples: ['http://localhost:4200/invite/Xf3kq9WvT0bD2mJ7sL1pR8yZ4cN6hA5eG0uI3oK9wQe']
+        email:
+          type: string
+          examples: [ivan@example.com]
+        expiresAt:
+          type: string
+          format: date-time
+        invitationCreated:
+          type: boolean
+          description: |
+            No invitation for the email was open, so a new one was created; otherwise the open one was renewed.
     EnrolledStudent:
       type: object
       description: |
         The student of an enrollment. The enrollment stays when the user is later disabled or loses the `STUDENT`
         role.
       additionalProperties: false
-      required: [id, name, email, disabled, studentRole]
+      required: [id, name, email, disabled, studentRole, signedIn]
       properties:
         id:
           type: string
@@ -3278,6 +3578,11 @@ components:
         studentRole:
           type: boolean
           description: The user holds the `STUDENT` role.
+        signedIn:
+          type: boolean
+          description: |
+            A sign-in identity is linked to the user. `false` marks a student who has not signed in yet: a new student
+            (`enrollNewStudent`) until they accept their invitation.
     TrackEnrollment:
       type: object
       description: |

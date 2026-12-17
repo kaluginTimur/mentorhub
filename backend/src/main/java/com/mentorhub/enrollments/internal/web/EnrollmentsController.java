@@ -4,9 +4,14 @@ import com.mentorhub.api.EnrollmentsApi;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentCreate;
 import com.mentorhub.api.model.EnrollmentEnd;
+import com.mentorhub.api.model.EnrollmentInvitationLink;
+import com.mentorhub.api.model.InvitationLink;
+import com.mentorhub.api.model.InvitationLinkReissue;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
 import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollmentList;
+import com.mentorhub.api.model.NewStudentCreate;
+import com.mentorhub.api.model.NewStudentEnrollment;
 import com.mentorhub.api.model.TrackEnrollment;
 import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
@@ -16,7 +21,9 @@ import com.mentorhub.users.Permission;
 import com.mentorhub.users.RequirePermission;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The {@code Enrollments} tag. Parameter names equal the request parameter names, because method validation reports
@@ -45,6 +52,28 @@ class EnrollmentsController implements EnrollmentsApi {
     public TrackEnrollment enrollStudent(UUID id, EnrollmentCreate enrollmentCreate) {
         return EnrollmentsMapper.trackEnrollment(enrollments.enroll(
                 id, enrollmentCreate.getStudentId(), enrollmentCreate.getStartDate(), enrollmentCreate.getCohortId()));
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public NewStudentEnrollment enrollNewStudent(UUID id, NewStudentCreate newStudentCreate) {
+        // Stub until ENR-19 is implemented.
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public InvitationLink getEnrollmentInvitationLink(UUID id) {
+        // Stub until INV-22 is implemented.
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public EnrollmentInvitationLink reissueEnrollmentInvitationLink(
+            UUID id, @Nullable InvitationLinkReissue invitationLinkReissue) {
+        // Stub until INV-22 is implemented.
+        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
     }
 
     @Override

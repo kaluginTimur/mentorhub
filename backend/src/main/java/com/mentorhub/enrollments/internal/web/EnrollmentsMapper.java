@@ -177,7 +177,9 @@ final class EnrollmentsMapper {
                 student.name(),
                 student.email(),
                 student.disabled(),
-                student.roles().contains(Role.STUDENT));
+                student.roles().contains(Role.STUDENT),
+                // Placeholder until the mark "not signed in yet" is implemented (ENR-4.5).
+                true);
     }
 
     private static TrackReference trackReference(TrackSummary track) {

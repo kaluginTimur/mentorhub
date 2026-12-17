@@ -189,6 +189,7 @@ class InvitationAdministrationServiceTests {
         @DisplayName("INV-3.1 An active user is not invited")
         void refusesTheEmailOfAnActiveUserIgnoringCase() {
             UUID active = users.create("ivan@x.test", UserStatus.ACTIVE);
+            users.link(active, "ivan");
 
             assertThatThrownBy(() -> service.create("IVAN@x.test", Set.of(), false))
                     .isInstanceOfSatisfying(ConflictException.class, exception -> {

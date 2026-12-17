@@ -82,6 +82,14 @@ describe('describeEntry', () => {
     ],
     [
       {
+        action: 'USER_CREATED',
+        profile: { email: 'sam@example.com', firstName: 'Sam', lastName: null },
+        rolesAdded: ['STUDENT'],
+      },
+      'Created by enrollment; roles added: Student',
+    ],
+    [
+      {
         action: 'USER_INVITATION_ACCEPTED',
         invitation: {
           invitationId: 'i1',

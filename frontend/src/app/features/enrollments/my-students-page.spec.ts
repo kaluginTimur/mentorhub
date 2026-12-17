@@ -98,6 +98,30 @@ describe('MyStudentsPage', () => {
     expect(withoutRole?.textContent).not.toContain('Disabled');
   });
 
+  it('marks a student who has not signed in yet, and only that one', async () => {
+    api.resolve(
+      listMyStudents,
+      mentoredEnrollmentPage([
+        mentoredEnrollment(),
+        mentoredEnrollment({
+          id: 'e2',
+          student: enrolledStudent({
+            id: 's2',
+            name: 'Nina Newman',
+            email: 'nina@example.com',
+            signedIn: false,
+          }),
+        }),
+      ]),
+    );
+
+    const { element } = await open();
+
+    await vi.waitFor(() => expect(element.textContent).toContain('Nina Newman'));
+    expect(rowOf(element, 'Nina Newman')?.textContent).toContain('Not signed in yet');
+    expect(rowOf(element, 'Sam Student')?.textContent).not.toContain('Not signed in yet');
+  });
+
   it('shows the cohort of each student and marks one led only through the cohort', async () => {
     api.resolve(
       listMyStudents,

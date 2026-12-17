@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Registration in MentorHub is by invitation only (decision 0003), so administrators need a way to let new people in without touching the database. An administrator creates an invitation for an email, optionally with roles, and passes the link on however they like. The invited person opens the link, signs in or registers at the identity provider with that email, and is linked to a MentorHub user: a new one, or the existing disabled one, which is reactivated. This capability covers creating, listing and revoking invitations, their links, the public landing page of a link and accepting an invitation. Who is let in at all is described in identity (IDN), roles and permissions in authorization (PERM), recorded changes in audit (AUD), and sending a link by email in the invitation emails capability. The API contract holds the fields, limits and response shapes.
+Registration in MentorHub is by invitation only (decision 0003), so administrators need a way to let new people in without touching the database. An administrator creates an invitation for an email, optionally with roles, and passes the link on however they like. A coordinator who enrolls a new student creates the student's invitation with the enrollment (ENR-19), and handles it until the student signs in (INV-22). The invited person opens the link, signs in or registers at the identity provider with that email, and is linked to a MentorHub user: a new one, or the existing disabled one, which is reactivated. This capability covers creating, listing and revoking invitations, their links, the public landing page of a link and accepting an invitation. Who is let in at all is described in identity (IDN), roles and permissions in authorization (PERM), recorded changes in audit (AUD), and sending a link by email in the invitation emails capability. The API contract holds the fields, limits and response shapes.
 
 ## Requirements
 
 ### INV-1 Invitations are managed by holders of USERS_INVITE
 
-The system SHALL let only a caller who holds `USERS_INVITE` create, list and revoke invitations, get a new link and read a link, for every invitation and not only the ones they created. A refusal is 403 `forbidden` and changes nothing (PERM-3). Previewing and accepting a link are described in INV-10 and INV-11.
+The system SHALL let only a caller who holds `USERS_INVITE` create, list and revoke invitations, get a new link and read a link, for every invitation and not only the ones they created, apart from the invitation of a student who has not signed in (ENR-19, INV-22). A refusal is 403 `forbidden` and changes nothing (PERM-3). Previewing and accepting a link are described in INV-10 and INV-11.
 
 #### INV-1.1 Every management action needs the permission
 
@@ -50,11 +50,11 @@ The system SHALL let a caller who holds `USERS_INVITE` create a pending invitati
 
 ### INV-3 Who may be invited
 
-The system SHALL refuse with 409 to invite an email of an active user or one with an open invitation, pending or expired, comparing ignoring case. Two simultaneous requests for one email SHALL create one invitation. A disabled user is reactivated on acceptance (INV-12).
+The system SHALL refuse with 409 to invite an email of an active user to whom a sign-in identity is linked, or one with an open invitation, pending or expired, comparing ignoring case. Two simultaneous requests for one email SHALL create one invitation. A user without a linked identity, such as a new student (ENR-19), does not block, and accepting links the identity to them; a disabled user is reactivated on acceptance (INV-12).
 
 #### INV-3.1 An active user is not invited
 
-- GIVEN an active user
+- GIVEN an active user to whom a sign-in identity is linked
 - WHEN an administrator creates an invitation for the email of the user, with other capital letters
 - THEN the response is 409 with the problem type `user-active` and the id of the user in `userId`
 - AND no invitation is created
@@ -77,6 +77,12 @@ The system SHALL refuse with 409 to invite an email of an active user or one wit
 - WHEN two administrators create an invitation for that email at the same moment
 - THEN one invitation is created
 - AND the other request is answered 409 `invitation-exists`
+
+#### INV-3.5 A user who has not signed in yet does not block
+
+- GIVEN an active user with the student role to whom no sign-in identity is linked, and no open invitation for their email
+- WHEN an administrator creates an invitation for that email, and an identity with the verified email accepts it
+- THEN the invitation is created, and the identity is linked to that user
 
 ### INV-4 The application address and the link lifetime are configuration
 
@@ -143,7 +149,7 @@ The system SHALL let a caller who holds `USERS_INVITE` revoke an open invitation
 
 ### INV-7 Getting a new link
 
-The system SHALL let a caller who holds `USERS_INVITE` give an open invitation, pending or expired, a new link, which replaces the old one, so the old link is invalid (INV-10.2), and restarts the expiry. This is audited (AUD-7).
+The system SHALL let a caller who holds `USERS_INVITE` give an open invitation, pending or expired, a new link, which replaces the old one, so the old link is invalid (INV-10.2), and restarts the expiry. Enrolling a new student restarts the expiry of an open invitation and keeps its link (ENR-19). This is audited (AUD-7).
 
 #### INV-7.1 A new link has a new token and a new expiry
 
@@ -190,7 +196,7 @@ The system SHALL let a caller who holds `USERS_INVITE`, not only the one who cre
 
 ### INV-9 A link is shown only where it is needed
 
-The system SHALL return the link of an invitation only in the responses that create the invitation, give it a new link or read the link of a pending invitation (INV-8), and SHALL forbid caching them. No other response, the list included, SHALL contain the link or the token. The token SHALL NOT be written to an audit entry (AUD-5) or a log.
+The system SHALL return the link of an invitation only in the responses that create the invitation, a new student included (ENR-19), give it a new link or read the link of a pending invitation (INV-8, INV-22), and SHALL forbid caching them. No other response, the list included, SHALL contain the link or the token. The token SHALL NOT be written to an audit entry (AUD-5) or a log.
 
 #### INV-9.1 Other responses carry neither the link nor the token
 
@@ -201,8 +207,8 @@ The system SHALL return the link of an invitation only in the responses that cre
 #### INV-9.2 The responses with a link are not cached
 
 - GIVEN a pending invitation
-- WHEN an administrator creates an invitation, gets a new link and reads a link
-- THEN each of the three responses has `Cache-Control: no-store`
+- WHEN an administrator creates an invitation, gets a new link and reads a link, and a coordinator enrolls a new student, reads the link of the student's invitation and gives them a new link (ENR-19, INV-22)
+- THEN each of the six responses has `Cache-Control: no-store`
 
 ### INV-10 Previewing a link and invalid links
 
@@ -458,9 +464,55 @@ The system SHALL let an administrator invite a person, pass the link on, and let
 - AND the user page of the stranger shows the history entry of the acceptance (USR-11)
 - AND opening the same link again shows that the link is invalid
 
+### INV-22 The invitation of a student who has not signed in
+
+The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_INVITE`, for an active enrollment on it whose student has no linked sign-in identity, read the link of the open invitation for the student's email as INV-8 does, and give the student a new link: the open invitation's, as INV-7 does, or, when none is open, a new pending invitation for that email with the student role, created by the caller (INV-2). This holds for an open invitation whoever created it, as long as it grants no role other than the student role; one with another role is 409 `invitation-exists`. Both SHALL be refused with 409 `student-not-eligible` when the student is disabled or does not hold the student role, so that only an administrator gives access back (ENR-18, USR-5). On an archived track the link can be read and a new link is 409 `track-archived`. An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. Parallel requests are taken one after another, as INV-15 says, and never end in a server error. Revoking stays with holders of `USERS_INVITE` (INV-6). Giving a new link and creating an invitation are audited (AUD-7).
+
+#### INV-22.1 Another coordinator of the track reads the link and gives a new one
+
+- GIVEN a new student enrolled on a track by one coordinator (ENR-19), and another coordinator of the track without `USERS_INVITE`
+- WHEN the second coordinator reads the link of the student's invitation, then gives the student a new link
+- THEN the first response is 200 with the link, the invited email and the expiry
+- AND the second has a link that differs from it, the old link is invalid (INV-10.2), and the expiry is the link lifetime after the request
+
+#### INV-22.2 An expired invitation is renewed and a new one created when none is open
+
+- GIVEN the active enrollments of two students who have not signed in, the invitation of the first expired and that of the second revoked by an administrator, and a coordinator of their track
+- WHEN the coordinator reads the link of each student's invitation, then gives each a new link
+- THEN reading is 409 `invitation-expired` for the first and 409 `invitation-closed` for the second
+- AND the first invitation is pending again with the new link, and the second student's new link belongs to a new pending invitation for their email with the student role, created by the coordinator
+
+#### INV-22.3 Callers who may not enroll on the track are refused
+
+- GIVEN the active enrollment of a student who has not signed in, a coordinator of another track and a mentor of the enrollment
+- WHEN each reads the link of the student's invitation and gives them a new link
+- THEN each response is 403 `forbidden`
+- AND no invitation or link is changed or created
+
+#### INV-22.4 Students and invitations outside the rule are refused
+
+- GIVEN a coordinator of an active track and, on it, the active enrollment of a student who has signed in, the ended enrollment of a student who has not, the active enrollments of a student who has not signed in and was disabled by an administrator with the reason other, of one whose student role an administrator removed, and of one with an open invitation from an administrator with the mentor and student roles
+- WHEN the coordinator reads the link of each student's invitation and gives each a new link
+- THEN the responses are 409 `student-signed-in`, 409 `enrollment-not-active`, 409 `student-not-eligible` for the disabled student and the one without the role, and 409 `invitation-exists` for the last
+- AND no invitation or link is changed or created
+
+#### INV-22.5 On an archived track the link is read and not renewed
+
+- GIVEN the active enrollment of a student who has not signed in, with a pending invitation, on a track since archived, and a coordinator of it
+- WHEN the coordinator reads the link of the student's invitation, then gives them a new link
+- THEN reading is 200 with the link
+- AND the new link is 409 `track-archived`, and the invitation is unchanged
+
+#### INV-22.6 Parallel new links when none is open create one invitation
+
+- GIVEN the active enrollment of a student who has not signed in and has no open invitation, and two coordinators of its track
+- WHEN both give the student a new link at the same moment
+- THEN both responses are 200, never 500
+- AND one pending invitation for the student's email exists, with the link of the later response
+
 ## Known limitations
 
-- The link of every pending invitation is readable by anyone who can read the stored data of the application, and by every holder of `USERS_INVITE`. Accepting therefore always needs the verified email that equals the invitation's (INV-13); that match is the only protection of a link, and relaxing it would let a leaked link grant access.
+- The link of every pending invitation is readable by anyone who can read the stored data of the application, by every holder of `USERS_INVITE`, and, for a student who has not signed in, by whoever may enroll on the track of their active enrollment (INV-22). Accepting therefore always needs the verified email that equals the invitation's (INV-13); that match is the only protection of a link, and relaxing it would let a leaked link grant access.
 - Registration at the identity provider is open, and one email can be registered there once (IDN-8). Anyone can register an account there with someone else's email, whether they learned it from a leaked link (the landing page shows the invited email) or guessed it. The squatter gets no MentorHub access, because that email is not verified (INV-13). The real person, however, cannot register with that email and has to recover the account through the mailbox with the identity provider's password reset.
 - A "Copy link" that runs while another administrator gives a new link can return the old link just before it is replaced; the administrator then copies a link that no longer works.
 - The first request for a link reaches the access log of the server that serves the client, which therefore holds the token of the link.
@@ -469,7 +521,7 @@ The system SHALL let an administrator invite a person, pass the link on, and let
 ## Out of scope
 
 - Sending the link by email, resending and the delivery status; see the invitation emails capability.
-- Anyone but holders of `USERS_INVITE` inviting, such as coordinators or mentors, and invitations tied to an enrollment or a cohort.
+- Anyone but holders of `USERS_INVITE` inviting, such as coordinators or mentors, apart from the invitation of a new student (ENR-19, INV-22); invitations tied to a cohort.
 - Bulk invitations and import, editing an invitation (revoke it and create a new one), and cleaning up old invitations.
 - Accepting automatically on sign-in without the link (an allowlist of emails), and creating users from a corporate sign-in.
 - Limiting the rate of previews and acceptances.

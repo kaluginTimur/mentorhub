@@ -130,6 +130,17 @@ class EnrollmentsEndpointTests {
                 HttpStatus.FORBIDDEN,
                 Problems.FORBIDDEN);
         assertProblem(enroll(second, student, START, "clara"), HttpStatus.FORBIDDEN, Problems.FORBIDDEN);
+        int usersBefore = users.count("users");
+        assertProblem(
+                send(
+                        HttpMethod.POST,
+                        "/api/v1/tracks/" + second + "/new-students",
+                        "{\"firstName\": \"Nina\", \"email\": \"nina@x.test\", \"startDate\": \"2026-09-01\"}",
+                        "clara"),
+                HttpStatus.FORBIDDEN,
+                Problems.FORBIDDEN);
+        assertThat(users.count("users")).isEqualTo(usersBefore);
+        assertThat(users.count("invitations")).isZero();
 
         MvcTestResult view = send(HttpMethod.GET, "/api/v1/tracks/" + second, "", "clara");
         assertThat(view).hasStatusOk();
@@ -182,6 +193,14 @@ class EnrollmentsEndpointTests {
                     HttpStatus.NOT_FOUND,
                     Problems.NOT_FOUND);
             assertProblem(enroll(unknown, student, START, caller), HttpStatus.NOT_FOUND, Problems.NOT_FOUND);
+            assertProblem(
+                    send(
+                            HttpMethod.POST,
+                            path + "/new-students",
+                            "{\"firstName\": \"Nina\", \"email\": \"nina@x.test\"," + " \"startDate\": \"2026-09-01\"}",
+                            caller),
+                    HttpStatus.NOT_FOUND,
+                    Problems.NOT_FOUND);
             assertProblem(
                     send(HttpMethod.GET, path + "/mentor-candidates", "", caller),
                     HttpStatus.NOT_FOUND,
@@ -382,6 +401,40 @@ class EnrollmentsEndpointTests {
         assertThat(result).bodyJson().extractingPath("$.items[0].startDate").isEqualTo("2026-09-01");
         assertThat(result).bodyJson().extractingPath("$.items[0].status").isEqualTo("ACTIVE");
         assertThat(result).bodyJson().extractingPath("$.totalItems").isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("ENR-4.5 A student who has not signed in yet is marked")
+    void aStudentWhoHasNotSignedInYetIsMarked() {
+        UUID coordinator = person("clara@x.test", "Clara", "Coordinator", UserStatus.ACTIVE, Role.COORDINATOR);
+        users.link(coordinator, "clara");
+        tracks.addCoordinator(tracks.active("SWE", "Software Engineering"), coordinator);
+        UUID mentor = person("mia@x.test", "Mia", "Mentor", UserStatus.ACTIVE, Role.MENTOR);
+        users.link(mentor, "mia");
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID fresh = person("nina@x.test", "Nina", "Newman", UserStatus.ACTIVE, Role.STUDENT);
+        UUID signedIn = person("sam@x.test", "Sam", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        users.link(signedIn, "sam");
+        enrollments.addMentor(enrollments.enroll(fresh, track, admin, START), mentor, admin);
+        enrollments.addMentor(enrollments.enroll(signedIn, track, admin, START), mentor, admin);
+        String listed = "$.items[?(@.student.signedIn == false)].student.id";
+        String students = "/api/v1/me/students";
+
+        MvcTestResult onTrack = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "clara");
+        MvcTestResult mentored = send(HttpMethod.GET, students, "", "mia");
+
+        for (MvcTestResult result : List.of(onTrack, mentored)) {
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().extractingPath(listed).asArray().containsExactly(fresh.toString());
+        }
+        users.link(fresh, "nina");
+        for (MvcTestResult result : List.of(
+                send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments", "", "clara"),
+                send(HttpMethod.GET, students, "", "mia"))) {
+            assertThat(result).hasStatusOk();
+            assertThat(result).bodyJson().extractingPath(listed).asArray().isEmpty();
+            assertThat(result).bodyJson().extractingPath("$.items.length()").isEqualTo(2);
+        }
     }
 
     @Test

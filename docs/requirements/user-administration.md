@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How administrators see who has access to MentorHub and control it without touching the database: listing and viewing users, disabling and enabling them, assigning roles, correcting profiles and reading the history of changes to a user. Every active user also keeps their own profile current. Who is let in is described by identity (IDN), roles and permissions by authorization (PERM), recorded changes by audit (AUD), and creating users by the invitations capability. The API contract holds the fields, limits and response shapes.
+How administrators see who has access to MentorHub and control it without touching the database: listing and viewing users, disabling and enabling them, assigning roles, correcting profiles and reading the history of changes to a user. Every active user also keeps their own profile current. Who is let in is described by identity (IDN), roles and permissions by authorization (PERM), recorded changes by audit (AUD), and creating users by the invitations capability and, for a new student, by enrollments (ENR-19). The API contract holds the fields, limits and response shapes.
 
 ## Requirements
 
@@ -178,16 +178,16 @@ The system SHALL let every active user change their own first name, last name an
 
 The system SHALL return, for a caller with `USERS_READ`, the audit entries about a user (AUD-7, AUD-6), newest first and a page at a time (PLT-3), with the actor (none for the system) and what changed.
 
-#### USR-10.1 An acceptance entry names the administrator who invited
+#### USR-10.1 An acceptance entry names the person who invited
 
-- GIVEN a user who accepted an invitation from an administrator
+- GIVEN a user who accepted an invitation from an administrator, and a new student who accepted the invitation made when a coordinator enrolled them (ENR-19)
 - WHEN an administrator reads the history of the user
 - THEN the entry has the user as the actor, whether the user was created and enabled, and the roles added and removed
-- AND it gives the administrator who created the invitation
+- AND it gives the person who created the invitation: the administrator for the first, the coordinator for the second
 
 #### USR-10.2 An acceptance entry is shown when the inviter cannot be resolved
 
-- GIVEN a user who accepted an invitation whose inviting administrator cannot be resolved
+- GIVEN a user who accepted an invitation whose inviter cannot be resolved
 - WHEN an administrator reads the history of the user
 - THEN the entry is shown with no inviter
 
@@ -244,7 +244,7 @@ The client SHALL show a profile form with the email read-only, and a My profile 
 
 ## Out of scope
 
-- Creating users, invitations and sending email; see the invitations and invitation emails capabilities.
+- Creating users, invitations and sending email; see the invitations, invitation emails and enrollments (ENR-19) capabilities.
 - Changing a user's email, and showing or unlinking a user's sign-in identities.
 - Deleting users.
 - A global audit screen and audit retention (AUD).

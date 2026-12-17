@@ -4,6 +4,7 @@ import com.mentorhub.api.model.AccessStatus;
 import com.mentorhub.api.model.BootstrapChanges;
 import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
+import com.mentorhub.api.model.CreatedProfile;
 import com.mentorhub.api.model.DisableReason;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryAction;
@@ -172,6 +173,10 @@ final class UsersMapper {
                         accepted.enabled()));
                 dto.setRolesAdded(roleNames(accepted.rolesAdded()));
                 dto.setRolesRemoved(roleNames(accepted.rolesRemoved()));
+            }
+            case UserChange.Created created -> {
+                dto.setProfile(new CreatedProfile(created.email(), created.firstName(), created.lastName()));
+                dto.setRolesAdded(roleNames(created.roles()));
             }
             case UserChange.TrackCoordinatorAdded(var track) -> dto.setTrack(trackReference(track));
             case UserChange.TrackCoordinatorRemoved(var track) -> dto.setTrack(trackReference(track));
