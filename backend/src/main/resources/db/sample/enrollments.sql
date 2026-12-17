@@ -35,9 +35,9 @@
 --
 -- The cohorts (COH). Software Engineering has four: Intake A and Intake B with students, the Evening Intake whose only
 -- enrollment has ended, and Intake C starting in about seven weeks, still empty; a misspelled Intake B was deleted at
--- once; Marcus Lane, Nadia Rahman and Sienna Holt are in no cohort. Frontend Development keeps the empty cohort it
--- had planned before it was closed. Quality Assurance and the other tracks have none. A cohort was created by a
--- coordinator of its track at that moment.
+-- once; Marcus Lane, Nadia Rahman, Sienna Holt and the students who have not signed in are in no cohort. Frontend
+-- Development keeps the empty cohort it had planned before it was closed. Quality Assurance and the other tracks have
+-- none. A cohort was created by a coordinator of its track at that moment.
 with sample (n, track, name, start_ago, created_ago, created_by, deleted_ago, deleted_by) as (
     values (1, 1, 'Intake A', interval '140 days', interval '139 days', 'coordinator@mentorhub.local',
             null::interval, null),
@@ -119,6 +119,18 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
            (27, 1, 'sienna.holt@example.com', 'admin.mentor@mentorhub.local', interval '30 days', interval '35 days'),
            (34, 1, 'alexandra.konstantinopoulou@students.northbridge-training-academy.example.com',
             'coordinator@mentorhub.local', interval '37 days', interval '35 days'),
+           -- New students who have not signed in yet, each enrolled a second after Cora created them (users.sql), in
+           -- no cohort.
+           (39, 1, 'ines.moreau@example.com', 'coordinator@mentorhub.local', interval '5 days' - interval '1 second',
+            interval '-9 days'),
+           (40, 1, 'theo.brandt@example.com', 'coordinator@mentorhub.local', interval '10 days' - interval '1 second',
+            interval '3 days'),
+           (41, 1, 'maya.lindqvist@example.com', 'coordinator@mentorhub.local',
+            interval '20 days' - interval '1 second', interval '14 days'),
+           (42, 1, 'arjun@example.com', 'coordinator@mentorhub.local', interval '2 days' - interval '1 second',
+            interval '-9 days'),
+           (43, 1, 'lena.vogel@example.com', 'coordinator@mentorhub.local', interval '12 days' - interval '1 second',
+            interval '3 days'),
            -- Quality Assurance. Helen Park was enrolled before the track had a coordinator.
            (28, 2, 'helen.park@example.com', 'admin@mentorhub.local', interval '260 days', interval '255 days'),
            (29, 2, 'student@mentorhub.local', 'laura.chen@mentorhub.local', interval '141 days', interval '140 days'),
@@ -231,18 +243,18 @@ from enrollments e
 -- mentor's email. Every mentor was assigned while active with the mentor role, after the enrollment, by an
 -- administrator or a coordinator of the track at that moment, before the enrollment ended; the end removed the
 -- enrollment's mentors (ENR-16, below), so an ended enrollment has none. Mark Mentor leads every active Software
--- Engineering student but Alexandra Konstantinopoulou, Noah Bennett only through Intake A since his end and return,
--- and three of Quality Assurance, more than one page, among them Zoe Palmer and Ruby Hughes since disabled and Helen
--- Park without the student role; he led Lily Barnes, Owen Fisher and the Student persona on Frontend Development until
--- their ends, and was removed from Mia Foster. Daniel Kim led Henry Ellis until his end. Alma
--- Admin-Mentor leads four, Milo Mentor-Coordinator none. The Student persona has four mentors and is shown two: Dan
--- Disabled was disabled and Thomas Grant lost the mentor role afterwards, so they are marked on the track page. Paul
--- Becker was disabled afterwards too. On Software Engineering every count of students shows, with the students of the
--- mentors' cohorts (below): Mark Mentor more than a scroll of them, Paul Becker the students of Intake A, Noah Bennett
--- among them, Daniel Kim two with Alexandra Konstantinopoulou and her long email, Konstantin Vasilenko the students of
--- Intake A and two of Intake B with Zoe Palmer since disabled, Thomas Grant two and the rest of Intake A after losing
--- the role. Olivia Hayes had Daniel Kim until he was removed, and has no mentor now, nor do Mia Foster and Grace
--- Morgan.
+-- Engineering student but Alexandra Konstantinopoulou and three of the five who have not signed in (Ines Moreau and
+-- Arjun he leads), Noah Bennett only through Intake A since his end and return, and three of Quality Assurance, more
+-- than one page, among them Zoe Palmer and Ruby Hughes since disabled and Helen Park without the student role; he led
+-- Lily Barnes, Owen Fisher and the Student persona on Frontend Development until their ends, and was removed from Mia
+-- Foster. Daniel Kim led Henry Ellis until his end. Alma Admin-Mentor leads four, Milo Mentor-Coordinator none. The
+-- Student persona has four mentors and is shown two: Dan Disabled was disabled and Thomas Grant lost the mentor role
+-- afterwards, so they are marked on the track page. Paul Becker was disabled afterwards too. On Software Engineering
+-- every count of students shows, with the students of the mentors' cohorts (below): Mark Mentor more than a scroll of
+-- them, Paul Becker the students of Intake A, Noah Bennett among them, Daniel Kim two with Alexandra Konstantinopoulou
+-- and her long email, Konstantin Vasilenko the students of Intake A and two of Intake B with Zoe Palmer since disabled,
+-- Thomas Grant two and the rest of Intake A after losing the role. Olivia Hayes had Daniel Kim until he was removed,
+-- and has no mentor now, nor do Mia Foster and Grace Morgan.
 with assignment (enrollment, mentor, assigned_by, assigned_ago, removed_by, removed_ago) as (
     select e,
            'mentor@mentorhub.local',
@@ -284,6 +296,9 @@ with assignment (enrollment, mentor, assigned_by, assigned_ago, removed_by, remo
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '140 days', null,
             null),
            (36, 'mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '147 days', null, null),
+           -- Students who have not signed in yet, marked on the Mentor persona's students.
+           (39, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '4 days', null, null),
+           (42, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '1 day', null, null),
            (37, 'mentor@mentorhub.local', 'coordinator@mentorhub.local', interval '135 days', null, null),
            (31, 'mentor@mentorhub.local',
             'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '135 days', null,

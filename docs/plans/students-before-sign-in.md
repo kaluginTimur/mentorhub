@@ -62,8 +62,8 @@ Taken from the mockup (its "Texts for the tests" section holds the full list; it
 | T3 Red tests, `enrollments/test-data.ts` gains `signedIn` | all new and changed | test-engineer | done |
 | T4 Backend: new student (ENR-19), INV-3, acceptance into the same user, emails, audit | ENR-19.1–19.6, ENR-1.2, ENR-1.4, INV-3.1, INV-3.5, INV-9.2, IEM-1.1, IEM-3.4, IEM-5, USR-10.1, USR-10.2 | backend-dev | done |
 | T5 Backend: the student's invitation (INV-22); the mark (ENR-4) was done in T4 | ENR-4.5, INV-22.1–22.6, INV-9.2, IEM-1.1, IEM-3.4 (the link parts) | backend-dev | done |
-| T6 Backend: sample center: students who have not signed in (pending, expired, none open, an administrator's invitation), with audit rows | — | backend-dev | in progress |
-| T7 Frontend: enroll dialog A, link view, mark, row actions A, confirmations, errors | ENR-7, ENR-7.1, ENR-7.2, ENR-4 mark on screens | frontend-dev | pending |
+| T6 Backend: sample center: students who have not signed in (pending, expired, none open, an administrator's invitation), with audit rows | — | backend-dev | done |
+| T7 Frontend: enroll dialog A, link view, mark, row actions A, confirmations, errors | ENR-7, ENR-7.1, ENR-7.2, ENR-4 mark on screens | frontend-dev | in progress |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -86,6 +86,7 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T4: `backend-dev` changed the setup of `InvitationAdministrationServiceTests.creatingChecksTheInvitationBeforeTheEmail` (no id) to link an identity to its active user, as INV-3 now requires; its assertions unchanged.
 - T4: `test-engineer` fixed `StudentInvitationApi.json` (`String.valueOf((Object) read(...))`), test support only; no test with an id changed.
 - T5: `StudentInvitations.link`, `reissue` (the caller holds the track's lock); `student-not-eligible` moved to the shared `web.Problems`. A new link writes `INVITATION_LINK_REISSUED` (email reason `LINK_REISSUED`), a new invitation from a new link `INVITATION_CREATED` (reason `CREATED`), the coordinator as actor. Problem details: `student-signed-in` "The student has already signed in to MentorHub."; `student-not-eligible` "The student is disabled or no longer has the student role; only an administrator gives access back."; `invitation-closed` on reading "No invitation is open for this student. Get a new link." (details for the final report).
+- T6, for the screen runs: on Software Engineering, as Cora Coordinator (`coordinator@mentorhub.local`) or Sarah Lopez, five students marked "Not signed in yet": Ines Moreau `ines.moreau@example.com` (pending, Cora's, reissued; mentor Mark Mentor), Theo Brandt `theo.brandt@example.com` (expired), Maya Lindqvist `maya.lindqvist@example.com` (revoked, none open: New link creates one), Arjun `arjun@example.com` (no last name; Ada's student-only invitation extended by Cora; mentor Mark Mentor), Lena Vogel `lena.vogel@example.com` (Ada's mentor+student invitation: 409 `invitation-exists`). Mark Mentor (`mentor@mentorhub.local`) sees the mark on Ines and Arjun. Ada Admin sees the six invitations and "Created by enrollment" in the five histories. Data in `db/sample/users.sql` and `enrollments.sql`.
 - Mockup: the designer did not read `track-page.html`/`track-page.ts` (rows drawn from `track-enrollments.ts`, which holds the list); the chosen variants only add a mode to the dialog and items to the existing menu. The assertive messages it wrote for the link errors (`student-signed-in`, `student-not-eligible`, `invitation-exists` on a link, a closed or expired link) are details for T7's list.
 
 ## Red tests
