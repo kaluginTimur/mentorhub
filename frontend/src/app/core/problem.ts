@@ -27,6 +27,8 @@ export const PROBLEM = {
   cohortNotEligible: 'urn:mentorhub:problem:cohort-not-eligible',
   cohortNotActive: 'urn:mentorhub:problem:cohort-not-active',
   enrollmentNotActive: 'urn:mentorhub:problem:enrollment-not-active',
+  userExists: 'urn:mentorhub:problem:user-exists',
+  studentSignedIn: 'urn:mentorhub:problem:student-signed-in',
 } as const;
 
 export interface ProblemInfo {

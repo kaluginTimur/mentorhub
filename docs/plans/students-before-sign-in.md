@@ -63,7 +63,7 @@ Taken from the mockup (its "Texts for the tests" section holds the full list; it
 | T4 Backend: new student (ENR-19), INV-3, acceptance into the same user, emails, audit | ENR-19.1–19.6, ENR-1.2, ENR-1.4, INV-3.1, INV-3.5, INV-9.2, IEM-1.1, IEM-3.4, IEM-5, USR-10.1, USR-10.2 | backend-dev | done |
 | T5 Backend: the student's invitation (INV-22); the mark (ENR-4) was done in T4 | ENR-4.5, INV-22.1–22.6, INV-9.2, IEM-1.1, IEM-3.4 (the link parts) | backend-dev | done |
 | T6 Backend: sample center: students who have not signed in (pending, expired, none open, an administrator's invitation), with audit rows | — | backend-dev | done |
-| T7 Frontend: enroll dialog A, link view, mark, row actions A, confirmations, errors | ENR-7, ENR-7.1, ENR-7.2, ENR-4 mark on screens | frontend-dev | in progress |
+| T7 Frontend: enroll dialog A, link view, mark, row actions A, confirmations, errors | ENR-7, ENR-7.1, ENR-7.2, ENR-4 mark on screens | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -87,6 +87,11 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T4: `test-engineer` fixed `StudentInvitationApi.json` (`String.valueOf((Object) read(...))`), test support only; no test with an id changed.
 - T5: `StudentInvitations.link`, `reissue` (the caller holds the track's lock); `student-not-eligible` moved to the shared `web.Problems`. A new link writes `INVITATION_LINK_REISSUED` (email reason `LINK_REISSUED`), a new invitation from a new link `INVITATION_CREATED` (reason `CREATED`), the coordinator as actor. Problem details: `student-signed-in` "The student has already signed in to MentorHub."; `student-not-eligible` "The student is disabled or no longer has the student role; only an administrator gives access back."; `invitation-closed` on reading "No invitation is open for this student. Get a new link." (details for the final report).
 - T6, for the screen runs: on Software Engineering, as Cora Coordinator (`coordinator@mentorhub.local`) or Sarah Lopez, five students marked "Not signed in yet": Ines Moreau `ines.moreau@example.com` (pending, Cora's, reissued; mentor Mark Mentor), Theo Brandt `theo.brandt@example.com` (expired), Maya Lindqvist `maya.lindqvist@example.com` (revoked, none open: New link creates one), Arjun `arjun@example.com` (no last name; Ada's student-only invitation extended by Cora; mentor Mark Mentor), Lena Vogel `lena.vogel@example.com` (Ada's mentor+student invitation: 409 `invitation-exists`). Mark Mentor (`mentor@mentorhub.local`) sees the mark on Ines and Arjun. Ada Admin sees the six invitations and "Created by enrollment" in the five histories. Data in `db/sample/users.sql` and `enrollments.sql`.
+- T7: code done, frontend green (700 tests); not looked at in a browser (stale stack). Its details, all accepted under the last decision: the mark is `app-not-signed-in-mark` (`features/tracks/`) in the existing info badge tone, so no `theme-contrast.spec.ts` pair; "Who to enroll" is native radios styled as a segmented control, labelled by a visible caption; the link view has optional inputs `wording`, `enrolledText`, `reused`, and a new `enrollment-link-dialog.ts` shows a new link and the clipboard fallback; the link-refusal messages are the mockup's; new-student field errors "Enter a first name", "Enter an email", "Enter a valid email address", "Use at most 254 characters", shown after the first submit; a server last-name error falls back to the generic snackbar; `sendEmail` only sent when email is enabled; New link offers no email (ENR-7 names none); the history reloads after a new link; `enrollNew` and `trackName` optional in the dialog data; `PROBLEM.userExists`, `studentSignedIn`.
+- T7 manual checks 1 to 10 (for the numbered run): 1 Cora sees the five marked on Software Engineering, ended rows not; 2 Ines's menu order Assign mentor, Copy link, New link, End enrollment, Copy link gives "Link copied"; 3 Theo New link says the previous link stops working, confirm shows a link; 4 Maya New link says a new invitation is created, confirm shows a link; 5 New student focus on First name, a fresh email enrolls and shows "<Name> is enrolled on Software Engineering." with Copy link and Done; 6 an email with an administrator's student-only invitation shows the reuse notice; 7 `lena.vogel@example.com` shows the `invitation-exists` message under Email with values kept; 8 an existing user's email shows `user-exists`; 9 Mark Mentor sees the mark on Ines and Arjun, no actions; 10 the dialog at 390 px and dark, against variant A frames.
+- Stack: run token `45250f`, started by this session on 2026-12-17 23:36 after the owner agreed to stop the stale one of 2026-12-16 (token `c91556`); `node scripts/stack.mjs stop 45250f` at the end. The script lost that run after the host slept: issue #93 (owner: "запиши пометку о фиксе скрипта, чтобы не потерять"), outside this change.
+- Screen run 20261217-2337: all as the requirements say. Fixed after it (frontend-dev): error border and icon, 390 px gaps and one-line "New student", desktop alignment, bold selected radio, monospace email in the enrollment link view. Kept, for the final report: Cancel and Enroll side by side at 390 px (as every app dialog; the mockup stacks them); student names plain text (the mockup drew links); New link on an `invitation-exists` student refuses without a confirmation (the read comes first); the link field selected and scrolled to its end on open (the shared link view's existing behavior). Re-check 20261217-2349: all six states PASS, the reuse notice with `sam.taylor@example.com`, `invitation-exists` with `leo.martin@mentorhub.local` (the sample center already holds both; no data added). Not reached: the pilot variant (this stack has email enabled), covered by unit tests.
+- Stack: restarted as run `9efe88` after the fixes.
 - Mockup: the designer did not read `track-page.html`/`track-page.ts` (rows drawn from `track-enrollments.ts`, which holds the list); the chosen variants only add a mode to the dialog and items to the existing menu. The assertive messages it wrote for the link errors (`student-signed-in`, `student-not-eligible`, `invitation-exists` on a link, a closed or expired link) are details for T7's list.
 
 ## Red tests
@@ -125,12 +130,12 @@ Commit: 2c9a316
 
 ## Handover
 
-- Waiting for: nothing; T6 (sample center, backend-dev) runs, then T7 (frontend-dev)
-- To read: this plan; the commits after 2c9a316
+- Waiting for: the owner to restart the backend and the frontend from this checkout (both were started before this change's backend, the frontend from an unknown checkout); then the screen run, the numbered run of the T7 checks, the interaction run, and the review
+- To read: this plan; the commits after 2c9a316 and the uncommitted T7 frontend
 - Documents changed (against `main`): as in the red commit; no document changed since
-- State: T1 to T5 done; backend `./mvnw -B verify` green, 1059 tests; backend committed after the red commit; the backend checkpoint is skipped in this run
-- Open questions: none for the owner now; the ENR-3 mark and the `RESENT` reason go to the final report
-- On approval: n/a
+- State: T1 to T6 done and committed (6da7496, 37a50e0); backend verify green, 1059 tests; T7 code done, frontend format, lint, 700 tests and build pass, uncommitted, not seen in a browser
+- Open questions: none for the owner but the stack; the ENR-3 mark and the `RESENT` reason go to the final report
+- On approval: `node scripts/stack.mjs status`, then `manual-tester` on the changed screens with the mockup, then the numbered run, then the interaction run
 - On remarks: n/a
 
 ## Agents
@@ -145,3 +150,7 @@ Commit: 2c9a316
 | backend-dev | definition default | a74edbbaf79c96d2d | implementation: T4 (157k, next task to a fresh one) |
 | test-engineer | definition default | a27931c284037ee0e | implementation: support fix |
 | backend-dev | definition default | aa43661486f233608 | implementation: T5, T6 |
+| frontend-dev | definition default | a31ee7a625a9cacfb | implementation: T7 (142k) |
+| manual-tester | definition default | a1e5d26c32ecf21fa | implementation: screen run |
+| backend-dev | definition default | aec09386d8f990819 | implementation: sample check, no change |
+| manual-tester | definition default | a38b97819732ff3c9 | implementation: re-check |

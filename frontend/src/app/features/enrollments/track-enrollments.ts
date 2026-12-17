@@ -46,6 +46,11 @@ import { endEnrollment } from '../../core/api/fn/enrollments/end-enrollment';
 import { returnEnrollment } from '../../core/api/fn/enrollments/return-enrollment';
 import { removeEnrollmentMentor } from '../../core/api/fn/enrollments/remove-enrollment-mentor';
 import { enrollStudent } from '../../core/api/fn/enrollments/enroll-student';
+import { enrollNewStudent } from '../../core/api/fn/enrollments/enroll-new-student';
+import { getEnrollmentInvitationLink } from '../../core/api/fn/enrollments/get-enrollment-invitation-link';
+import { reissueEnrollmentInvitationLink } from '../../core/api/fn/enrollments/reissue-enrollment-invitation-link';
+import { InvitationLink } from '../../core/api/models/invitation-link';
+import { EnrollmentLinkDialog, EnrollmentLinkDialogData } from './enrollment-link-dialog';
 import { listEnrollmentCandidates } from '../../core/api/fn/enrollments/list-enrollment-candidates';
 import { listTrackEnrollments } from '../../core/api/fn/enrollments/list-track-enrollments';
 import { Cohort } from '../../core/api/models/cohort';
@@ -63,6 +68,7 @@ import { ScrollIntoViewOnChange } from '../../shared/scroll/scroll-into-view-on-
 import { ToastService } from '../../shared/toast/toast.service';
 import { BelowHeaderScrolls } from '../../shared/popover/below-header-scroll';
 import { AssignmentMark } from '../tracks/assignment-mark';
+import { NotSignedInMark } from '../tracks/not-signed-in-mark';
 import {
   AssignCohortMentorsDialog,
   AssignCohortMentorsDialogData,
@@ -136,6 +142,17 @@ const ASSIGN_ITEM: ActionMenuItem = {
   testId: 'enrollment-menu-assign-mentor',
 };
 
+const COPY_LINK_ITEM: ActionMenuItem = {
+  key: 'copy-link',
+  label: 'Copy link',
+  testId: 'enrollment-menu-copy-link',
+};
+const NEW_LINK_ITEM: ActionMenuItem = {
+  key: 'new-link',
+  label: 'New link',
+  testId: 'enrollment-menu-new-link',
+};
+
 const studentsText = (n: number) => `${n} ${n === 1 ? 'student' : 'students'}`;
 const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollments'}`;
 
@@ -152,6 +169,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
     HlmButton,
     HlmCardImports,
     AssignmentMark,
+    NotSignedInMark,
     CohortMentorsButton,
     CohortMentorsLine,
     HlmBadge,
@@ -455,6 +473,9 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                               }
                               @if (e.status === 'ACTIVE' && !e.student.studentRole) {
                                 <app-assignment-mark label="No student role" />
+                              }
+                              @if (e.status === 'ACTIVE' && !e.student.signedIn) {
+                                <app-not-signed-in-mark />
                               }
                             </div>
                             <span
@@ -876,11 +897,14 @@ export class TrackEnrollments {
         (this.loaded()?.items ?? []).map((e) => {
           // A mentor is not assigned to a student who is disabled or without the student role (ENR-7).
           const assign = e.student.disabled || !e.student.studentRole ? [] : [ASSIGN_ITEM];
+          // The invitation of a student who has not signed in (ENR-7); the server refuses a disabled student's.
+          const links = e.student.signedIn ? [] : [COPY_LINK_ITEM, NEW_LINK_ITEM];
           return [
             e.id,
             e.cohort
               ? [
                   ...assign,
+                  ...links,
                   END_ITEM,
                   {
                     key: 'take-out',
@@ -889,7 +913,7 @@ export class TrackEnrollments {
                     destructive: true,
                   },
                 ]
-              : [...assign, END_ITEM],
+              : [...assign, ...links, END_ITEM],
           ] as const;
         }),
       ),
@@ -1029,6 +1053,10 @@ export class TrackEnrollments {
   protected onRowAction(e: TrackEnrollment, key: string): void {
     if (key === 'assign') {
       void this.assignMentor(e.id, e.student.name);
+    } else if (key === 'copy-link') {
+      void this.copyLink(e);
+    } else if (key === 'new-link') {
+      void this.newLink(e);
     } else if (key === 'end') {
       this.endDialog(e);
     } else if (e.cohort) {
@@ -1302,6 +1330,7 @@ export class TrackEnrollments {
     const id = this.trackId();
     const data: EnrollStudentDialogData = {
       cohorts: this.cohortItems(),
+      trackName: this.trackName(),
       load: async (q) => {
         try {
           return await this.api.invoke(listEnrollmentCandidates, {
@@ -1341,8 +1370,181 @@ export class TrackEnrollments {
         this.enrolled.emit();
         return true;
       },
+      enrollNew: async (input) => {
+        let created;
+        try {
+          created = await this.api.invoke(enrollNewStudent, {
+            id,
+            body: {
+              firstName: input.firstName,
+              ...(input.lastName ? { lastName: input.lastName } : {}),
+              email: input.email,
+              startDate: input.startDate,
+              ...(input.cohortId ? { cohortId: input.cohortId } : {}),
+              ...(input.sendEmail === null ? {} : { sendEmail: input.sendEmail }),
+            },
+          });
+        } catch (error) {
+          if (this.explainRefusal(error)) {
+            return true;
+          }
+          const problem = problemOf(error);
+          if (problem?.type === PROBLEM.userExists) {
+            return {
+              field: 'email' as const,
+              message:
+                'This person is already in MentorHub. If they can be enrolled, choose them under "Existing student".',
+            };
+          }
+          if (problem?.type === PROBLEM.invitationExists) {
+            return {
+              field: 'email' as const,
+              message:
+                'This person is already invited with other roles. They can be enrolled once they accept the invitation or an administrator revokes it.',
+            };
+          }
+          const fieldError = problem?.errors.find(
+            (e) =>
+              problem.type === PROBLEM.validationFailed &&
+              ['firstName', 'email', 'startDate'].includes(e.field),
+          );
+          if (fieldError) {
+            return {
+              field: fieldError.field as 'firstName' | 'email' | 'startDate',
+              message: fieldError.message,
+            };
+          }
+          if (problem?.status !== 403) {
+            this.say('Could not enroll the student. Try again.');
+          }
+          return false;
+        }
+        this.say('Student enrolled', { duration: 5000, politeness: 'polite' });
+        this.reload();
+        this.enrolled.emit();
+        return created;
+      },
     };
-    this.dialog.open(EnrollStudentDialog, { contentClass: 'sm:max-w-[520px]', context: data });
+    this.dialog.open(EnrollStudentDialog, {
+      contentClass: 'sm:max-w-[520px]',
+      context: data,
+      autoFocus: '#enroll-student-search',
+    });
+  }
+
+  /** Copies the link of the invitation of the enrollment's student (ENR-7); the clipboard write starts inside the click. */
+  protected async copyLink(e: TrackEnrollment): Promise<void> {
+    const fetched = this.api.invoke(getEnrollmentInvitationLink, { id: e.id });
+    fetched.catch(() => undefined);
+    try {
+      let copied = false;
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        const blob = fetched.then((l) => new Blob([l.link], { type: 'text/plain' }));
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+          copied = true;
+        } catch {
+          // fall back to writeText below
+        }
+      }
+      const link = await fetched;
+      if (!copied) {
+        try {
+          await navigator.clipboard.writeText(link.link);
+          copied = true;
+        } catch {
+          // no clipboard at all: the copy view lets the user copy by hand
+        }
+      }
+      if (copied) {
+        this.say('Link copied', { duration: 5000, politeness: 'polite' });
+      } else {
+        this.dialog.open<void, EnrollmentLinkDialogData>(EnrollmentLinkDialog, {
+          contentClass: 'sm:max-w-[520px]',
+          context: { link, mode: 'copy' },
+          autoFocus: '#invitation-link-field',
+        });
+      }
+    } catch (error) {
+      this.linkFailed(error, e);
+    }
+  }
+
+  /** Gives a new link (or a new invitation) after a confirmation that says which of the two happens (ENR-7). */
+  protected async newLink(e: TrackEnrollment): Promise<void> {
+    const name = e.student.name;
+    let open = true;
+    try {
+      await this.api.invoke(getEnrollmentInvitationLink, { id: e.id });
+    } catch (error) {
+      const problem = problemOf(error);
+      if (problem?.type === PROBLEM.invitationClosed) {
+        open = false;
+      } else if (problem?.type !== PROBLEM.invitationExpired) {
+        this.linkFailed(error, e);
+        return;
+      }
+    }
+    const ref = this.dialog.open<boolean, ConfirmDialogData>(ConfirmDialog, {
+      contentClass: 'sm:max-w-[420px]',
+      context: {
+        title: `Get a new link for ${e.student.email}?`,
+        text: open
+          ? `The previous link will stop working. The new link is shown to you, to pass on to ${name}.`
+          : `No invitation is open for this student, so a new invitation is created. Its link is shown to you, to pass on to ${name}.`,
+        confirmLabel: 'Get a new link',
+      },
+    });
+    if (!(await firstValueFrom(ref.closed$))) {
+      return;
+    }
+    let link: InvitationLink;
+    try {
+      link = await this.api.invoke(reissueEnrollmentInvitationLink, { id: e.id });
+    } catch (error) {
+      this.linkFailed(error, e);
+      return;
+    }
+    // The old link is already invalid, and a created invitation is new history.
+    this.enrolled.emit();
+    this.dialog.open<void, EnrollmentLinkDialogData>(EnrollmentLinkDialog, {
+      contentClass: 'sm:max-w-[520px]',
+      context: { link, mode: 'new' },
+      autoFocus: '#invitation-link-field',
+    });
+  }
+
+  private linkFailed(error: unknown, e: TrackEnrollment): void {
+    const problem = problemOf(error);
+    const name = e.student.name;
+    const assertive = { politeness: 'assertive' } as const;
+    if (problem?.type === PROBLEM.invitationClosed || problem?.type === PROBLEM.invitationExpired) {
+      this.say(
+        `The invitation of ${name} is closed or has expired. Use "New link" to get one.`,
+        assertive,
+      );
+    } else if (problem?.type === PROBLEM.studentSignedIn) {
+      this.say(
+        `${name} has already signed in, so there is no invitation to share. The enrollments are shown as they are now.`,
+        assertive,
+      );
+      this.reload();
+      this.refused.emit();
+    } else if (problem?.type === PROBLEM.studentNotEligible) {
+      this.say(
+        'No link was given: the student is disabled or no longer has the student role. The enrollments are shown as they are now.',
+        assertive,
+      );
+      this.reload();
+      this.refused.emit();
+    } else if (problem?.type === PROBLEM.invitationExists) {
+      this.say(
+        'This student has an invitation with other roles, so no link can be given here. An administrator can handle it.',
+        assertive,
+      );
+    } else if (!this.explainProblem(problem) && problem?.status !== 403) {
+      this.say('Something went wrong. Try again.');
+    }
   }
 
   protected async assignMentor(enrollmentId: string, studentName: string): Promise<void> {
