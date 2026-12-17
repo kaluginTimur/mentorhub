@@ -208,11 +208,31 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 <input
                   hlmInput
                   id="enroll-last-name"
+                  [forceInvalid]="!!lastNameError()"
                   autocomplete="off"
-                  aria-describedby="enroll-last-name-hint"
+                  [attr.aria-invalid]="lastNameError() ? 'true' : null"
+                  [attr.aria-describedby]="
+                    lastNameError()
+                      ? 'enroll-last-name-hint enroll-last-name-error'
+                      : 'enroll-last-name-hint'
+                  "
                   [value]="lastName()"
-                  (input)="lastName.set($any($event.target).value)"
+                  (input)="lastName.set($any($event.target).value); serverErrors.set({})"
                 />
+                @if (lastNameError(); as message) {
+                  <p
+                    id="enroll-last-name-error"
+                    class="flex items-start gap-1.5 text-xs text-destructive"
+                    role="alert"
+                  >
+                    <ng-icon
+                      name="lucideCircleAlert"
+                      size="14"
+                      class="mt-px shrink-0"
+                      aria-hidden="true"
+                    /><span>{{ message }}</span>
+                  </p>
+                }
               </div>
             </div>
             <div class="flex flex-col gap-2.5">
@@ -485,6 +505,7 @@ export class EnrollStudentDialog {
     }
     return this.submitted() && this.firstName().trim() === '' ? 'Enter a first name' : '';
   });
+  protected readonly lastNameError = computed(() => this.serverErrors().lastName ?? '');
   protected readonly emailError = computed(() => {
     if (this.serverErrors().email) {
       return this.serverErrors().email;
@@ -569,7 +590,7 @@ export class EnrollStudentDialog {
   }
 
   private async submitNew(): Promise<void> {
-    if (this.firstNameError() || this.emailError() || this.dateError()) {
+    if (this.firstNameError() || this.lastNameError() || this.emailError() || this.dateError()) {
       return;
     }
     const sendEmail = this.emailEnabled ? this.sendEmail() : null;

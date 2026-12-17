@@ -9,6 +9,7 @@ import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.STUDEN
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.STUDENT_SIGNED_IN;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.TRACK_ARCHIVED;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.inParallel;
+import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.invitationAudit;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.json;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.tokenOf;
 import static com.mentorhub.users.internal.security.ProblemAssertions.assertProblem;
@@ -110,6 +111,14 @@ class StudentInvitationLinkEndpointTests {
                 .isCloseTo(Instant.now().plus(7, ChronoUnit.DAYS), within(2, ChronoUnit.MINUTES));
         assertThat(api.preview(invitation.token())).hasStatus(HttpStatus.NOT_FOUND);
         assertThat(api.preview(tokenOf(newLink))).hasStatusOk();
+        // AUD-7: the new link is audited with the coordinator who gave it and the new expiry.
+        assertThat(invitationAudit(jdbc, "nina@x.test")).hasSize(1).first().satisfies(entry -> {
+            assertThat(entry)
+                    .containsEntry("action", "INVITATION_LINK_REISSUED")
+                    .containsEntry("actor", second);
+            assertThat(Instant.parse((String) entry.get("expires_at")))
+                    .isCloseTo(Instant.parse(json(reissued, "$.expiresAt")), within(1, ChronoUnit.SECONDS));
+        });
     }
 
     @Test
@@ -153,6 +162,13 @@ class StudentInvitationLinkEndpointTests {
                 .asArray()
                 .containsExactly("STUDENT");
         assertThat(users.count("invitations")).isEqualTo(3);
+        // AUD-7: a renewed invitation is audited as a new link, a new one as created, both by the coordinator.
+        assertThat(invitationAudit(jdbc, "first@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"))
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("INVITATION_LINK_REISSUED", clara));
+        assertThat(invitationAudit(jdbc, "second@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"), e -> e.get("roles"))
+                .containsExactly(org.assertj.core.groups.Tuple.tuple("INVITATION_CREATED", clara, "[\"STUDENT\"]"));
     }
 
     @Test

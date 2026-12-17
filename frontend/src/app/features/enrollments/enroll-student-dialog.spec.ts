@@ -163,3 +163,42 @@ describe('EnrollStudentDialog calendar popup keyboard', () => {
     expect(calendar()).not.toBeNull();
   });
 });
+
+describe('EnrollStudentDialog server errors of a new student', () => {
+  it('shows a server error on the last name under the Last name field', async () => {
+    const page: EnrollmentCandidatePage = { items: [], page: 0, size: 25, totalItems: 0 };
+    const ref = TestBed.inject(HlmDialogService).open(EnrollStudentDialog, {
+      context: {
+        load: async () => page,
+        enroll: async () => true,
+        enrollNew: async () => ({
+          field: 'lastName' as const,
+          message: 'Use at most 100 characters',
+        }),
+      } satisfies EnrollStudentDialogData,
+    });
+    const typeInto = (selector: string, value: string) => {
+      const input = overlay().querySelector<HTMLInputElement>(selector);
+      if (input) {
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    };
+    await vi.waitFor(() => expect(field()).not.toBeNull());
+    overlay().querySelector<HTMLInputElement>('input[name="enroll-mode"][value="new"]')?.click();
+    await vi.waitFor(() => expect(overlay().querySelector('#enroll-first-name')).not.toBeNull());
+    typeInto('#enroll-first-name', 'Nina');
+    typeInto('#enroll-last-name', 'x');
+    typeInto('#enroll-email', 'nina@example.com');
+    await flush();
+    overlay().querySelector<HTMLFormElement>('form')?.requestSubmit();
+
+    await vi.waitFor(() =>
+      expect(overlay().querySelector('#enroll-last-name-error')?.textContent).toContain(
+        'Use at most 100 characters',
+      ),
+    );
+    expect(overlay().querySelector('#enroll-last-name')?.getAttribute('aria-invalid')).toBe('true');
+    ref.close();
+  });
+});

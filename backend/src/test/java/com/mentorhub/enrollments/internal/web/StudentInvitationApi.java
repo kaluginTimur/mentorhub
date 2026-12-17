@@ -6,6 +6,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -15,6 +16,7 @@ import java.util.concurrent.Future;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MockMvcTester.MockMvcRequestBuilder;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -106,6 +108,22 @@ final class StudentInvitationApi {
 
     static <T> T read(MvcTestResult result, String path) {
         return JsonPath.read(new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8), path);
+    }
+
+    /**
+     * The audit entries about the invitations for an email (AUD-7), oldest first, with the columns action, actor,
+     * email, roles, reason and expires_at; what an entry does not carry is null. Invitations are not audited by the
+     * API's views, so the entries are read from the table.
+     */
+    static List<Map<String, Object>> invitationAudit(JdbcClient jdbc, String email) {
+        return jdbc.sql("""
+                        select a.action, a.actor_user_id as actor, a.details->>'email' as email,
+                               a.details->>'roles' as roles, a.details->>'reason' as reason,
+                               a.details->>'expiresAt' as expires_at
+                        from audit_log a join invitations i on i.id = a.subject_id
+                        where a.subject_type = 'INVITATION' and lower(i.email) = lower(:email)
+                        order by a.occurred_at, a.id
+                        """).param("email", email).query().listOfRows();
     }
 
     static String tokenOf(String link) {

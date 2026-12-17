@@ -508,6 +508,57 @@ describe('TrackEnrollments, a new student and the invitation of a student who ha
       await vi.waitFor(() => expect(snack()).toContain('Link copied'));
     });
 
+    it('INV-17.1 opens the copy view with the link selected when the clipboard is not allowed', async () => {
+      vi.stubGlobal('ClipboardItem', undefined);
+      vi.stubGlobal('navigator', {});
+      api.resolve(listTrackEnrollments, enrollmentPage([notSignedIn()]));
+      api.resolve(getEnrollmentInvitationLink, {
+        link: 'http://localhost:4200/invite/Xf3abc',
+        email: 'sam@example.com',
+        expiresAt: '2026-12-24T12:00:00Z',
+      });
+      const { element, settle } = await open();
+      await openMenu(element, settle, 'Sam Student');
+
+      menuItem('enrollment-menu-copy-link')?.click();
+      await settle();
+
+      await vi.waitFor(() =>
+        expect(fieldLabelled(overlay(), 'Invitation link')?.value).toBe(
+          'http://localhost:4200/invite/Xf3abc',
+        ),
+      );
+      expect(text(overlay())).toContain('sam@example.com');
+      expect(text(overlay())).toContain('24 Dec 2026');
+      const input = fieldLabelled(overlay(), 'Invitation link');
+      expect(input?.selectionStart).toBe(0);
+      expect(input?.selectionEnd).toBe('http://localhost:4200/invite/Xf3abc'.length);
+      expect(snack()).not.toContain('Link copied');
+    });
+
+    it.each([
+      [409, 'invitation-closed', /closed/i],
+      [404, 'not-found', /closed/i],
+      [409, 'invitation-expired', /expired/i],
+    ])(
+      'INV-17.3 shows the message and reloads the enrollments on "Copy link" with %i %s',
+      async (status, type_, wording) => {
+        vi.stubGlobal('ClipboardItem', undefined);
+        vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn() } });
+        api.resolve(listTrackEnrollments, enrollmentPage([notSignedIn()]));
+        api.reject(getEnrollmentInvitationLink, problem(status, `urn:mentorhub:problem:${type_}`));
+        const { element, settle } = await open();
+        await openMenu(element, settle, 'Sam Student');
+        expect(api.callsFor(listTrackEnrollments)).toHaveLength(1);
+
+        menuItem('enrollment-menu-copy-link')?.click();
+        await settle();
+
+        await vi.waitFor(() => expect(snack()).toMatch(wording));
+        await vi.waitFor(() => expect(api.callsFor(listTrackEnrollments)).toHaveLength(2));
+      },
+    );
+
     describe('New link', () => {
       beforeEach(() => api.resolve(listTrackEnrollments, enrollmentPage([notSignedIn()])));
 

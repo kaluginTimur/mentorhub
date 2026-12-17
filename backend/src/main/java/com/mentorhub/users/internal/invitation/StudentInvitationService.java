@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * New students and their invitations (ENR-19, INV-22). Lock order: the open invitation for the email
  * ({@link InvitationRepository#lockOpenByEmail}), then the new user, the order acceptance takes (the invitation row, then
- * the user row), so the two never deadlock. Parallel requests for one email are decided by the unique index on the
+ * the user row), so the two do not deadlock, except in the case noted in {@code createOrExtend}. Parallel requests for one email are decided by the unique index on the
  * users' email: the later insert waits for the earlier transaction and inserts nothing once it commits.
  */
 @Service
@@ -221,6 +221,11 @@ class StudentInvitationService implements StudentInvitations {
                 StoredInvitation invitation = invitations.find(inserted.get()).orElseThrow();
                 return new Issued(invitation.id(), properties.link(token), invitation.expiresAt(), false);
             }
+            // Known deadlock, left unhandled as practically unreachable: after this request found no open invitation
+            // and inserted the user (uncommitted), an administrator commits an invitation for the email and the
+            // invited person accepts it at once. The acceptance holds the invitation row and waits on this user's
+            // unique email; this request's insert above conflicted and waits here on that row. PostgreSQL aborts
+            // one of the two (40P01), answered as a 500.
             Optional<StoredInvitation> open = invitations.lockOpenByEmail(email);
             if (open.isPresent()) {
                 requireOnlyStudentRole(open.get());

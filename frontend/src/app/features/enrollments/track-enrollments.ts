@@ -1406,11 +1406,11 @@ export class TrackEnrollments {
           const fieldError = problem?.errors.find(
             (e) =>
               problem.type === PROBLEM.validationFailed &&
-              ['firstName', 'email', 'startDate'].includes(e.field),
+              ['firstName', 'lastName', 'email', 'startDate'].includes(e.field),
           );
           if (fieldError) {
             return {
-              field: fieldError.field as 'firstName' | 'email' | 'startDate',
+              field: fieldError.field as 'firstName' | 'lastName' | 'email' | 'startDate',
               message: fieldError.message,
             };
           }
@@ -1466,7 +1466,7 @@ export class TrackEnrollments {
         });
       }
     } catch (error) {
-      this.linkFailed(error, e);
+      this.linkFailed(error, e, true);
     }
   }
 
@@ -1514,11 +1514,27 @@ export class TrackEnrollments {
     });
   }
 
-  private linkFailed(error: unknown, e: TrackEnrollment): void {
+  /** `fromCopy`: the failure is that of "Copy link", where a closed or expired invitation also means the list is out of date (INV-17.3). */
+  private linkFailed(error: unknown, e: TrackEnrollment, fromCopy = false): void {
     const problem = problemOf(error);
     const name = e.student.name;
     const assertive = { politeness: 'assertive' } as const;
-    if (problem?.type === PROBLEM.invitationClosed || problem?.type === PROBLEM.invitationExpired) {
+    if (fromCopy && (problem?.type === PROBLEM.invitationClosed || problem?.status === 404)) {
+      this.say(
+        `The invitation of ${name} is closed. The enrollments are shown as they are now.`,
+        assertive,
+      );
+      this.reload();
+    } else if (fromCopy && problem?.type === PROBLEM.invitationExpired) {
+      this.say(
+        `The invitation of ${name} has expired. Use "New link" to get a new one.`,
+        assertive,
+      );
+      this.reload();
+    } else if (
+      problem?.type === PROBLEM.invitationClosed ||
+      problem?.type === PROBLEM.invitationExpired
+    ) {
       this.say(
         `The invitation of ${name} is closed or has expired. Use "New link" to get one.`,
         assertive,

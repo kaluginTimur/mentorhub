@@ -1,5 +1,6 @@
 package com.mentorhub.enrollments.internal.web;
 
+import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.invitationAudit;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.json;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.newStudentBody;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -124,5 +125,13 @@ class NewStudentEmailTests {
                     .asArray()
                     .hasSize(1);
         }
+        // AUD-7: each request is audited with its reason and the coordinator as the actor.
+        assertThat(invitationAudit(jdbc, "nina@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"), e -> e.get("reason"))
+                .contains(org.assertj.core.groups.Tuple.tuple("INVITATION_EMAIL_REQUESTED", coordinator, "CREATED"));
+        assertThat(invitationAudit(jdbc, "sam@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"), e -> e.get("reason"))
+                .contains(org.assertj.core.groups.Tuple.tuple(
+                        "INVITATION_EMAIL_REQUESTED", coordinator, "LINK_REISSUED"));
     }
 }

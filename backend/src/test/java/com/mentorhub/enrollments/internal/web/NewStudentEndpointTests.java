@@ -6,12 +6,14 @@ import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.INVITA
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.LINK_PATTERN;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.TRACK_ARCHIVED;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.USER_EXISTS;
+import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.invitationAudit;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.json;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.newStudentBody;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.read;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.tokenOf;
 import static com.mentorhub.users.internal.security.ProblemAssertions.assertProblem;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.mentorhub.enrollments.internal.TestCohorts;
 import com.mentorhub.enrollments.internal.TestEnrollments;
@@ -153,6 +155,11 @@ class NewStudentEndpointTests {
                 .extractingPath("$.items[*].actor.id")
                 .asArray()
                 .containsOnly(coordinator.toString());
+        // AUD-7: the invitation of the new student is created by the coordinator.
+        assertThat(invitationAudit(jdbc, "nina@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"), e -> e.get("email"), e -> e.get("roles"))
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(
+                        "INVITATION_CREATED", coordinator, "nina@x.test", "[\"STUDENT\"]"));
     }
 
     @Test
@@ -261,6 +268,12 @@ class NewStudentEndpointTests {
         assertThat(list).bodyJson().extractingPath("$.items[0].status").isEqualTo("PENDING");
         assertThat(list).bodyJson().extractingPath("$.items[0].createdBy.id").isEqualTo(admin.toString());
         assertThat(api.preview(existing.token())).hasStatusOk();
+        // AUD-7: the open invitation is extended by the person who enrolled; no invitation is created.
+        assertThat(invitationAudit(jdbc, "nina@x.test")).hasSize(1).first().satisfies(entry -> {
+            assertThat(entry).containsEntry("action", "INVITATION_EXTENDED").containsEntry("actor", coordinator);
+            assertThat(Instant.parse((String) entry.get("expires_at")))
+                    .isCloseTo(expiresAt, within(1, ChronoUnit.SECONDS));
+        });
     }
 
     @Test

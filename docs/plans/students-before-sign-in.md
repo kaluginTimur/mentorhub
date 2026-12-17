@@ -95,6 +95,9 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - Interaction run (`.bombadil/runs/2026-12-17T19-00-30/`, `2026-12-17T19-06-38/`): no defect of this change. For the final report: `label-content-name-mismatch` on the account menu (`shell.html`, not changed; likely the randomized long names); `target-size` on row text links of `/users` and `/tracks/:id` (6 of 12 runs, links not changed by this change); tooltip after a failed mentor removal, `focusKeptWhenOverlayCloses` and `aria-required-attr` on `#assign-mentor-search` (single or misfiring, not of this change); a coordinator's controls stay after the run removed them as coordinator (403s, not of this change); the runner crashed once at `frontend/scripts/bombadil.mjs:450` (`violations` of a state without `metadata`); the enrollment link dialog was not reached (0 of 2 branches), covered by the screen runs.
 - Mockup: the designer did not read `track-page.html`/`track-page.ts` (rows drawn from `track-enrollments.ts`, which holds the list); the chosen variants only add a mode to the dialog and items to the existing menu. The assertive messages it wrote for the link errors (`student-signed-in`, `student-not-eligible`, `invitation-exists` on a link, a closed or expired link) are details for T7's list.
 
+- Review (2026-12-18, `reviewer` on `main...HEAD`): NON-BLOCKING, six minors, all fixed at the coordinator's judgment (last decision): (1) row "Copy link" on 409 `invitation-closed`/`invitation-expired` and 404 says closed/expired and reloads (INV-17.3 via ENR-7); the read before "New link" unchanged (closed/expired there lead to the confirmation, ENR-7); (2) tests of the AUD-7 invitation entries; (3) `@WebMvcTest` slice tests of the three operations; (4) a server `lastName` error shows under Last name; (5) README sample counts (57 users, Software Engineering 34 enrollments, two ended, five "Not signed in yet"; Quality Assurance 7, already stale on main; Mark Mentor 31); (6) a comment on the practically unreachable deadlock in `StudentInvitationService.createOrExtend`, class Javadoc corrected. Not re-reviewed: production changes small.
+- Review fixes, tests with ids: `test-engineer` extended (assertions added, none changed) ENR-19.1, ENR-19.6, INV-22.1, INV-22.2, IEM-3.4 with audit entries, and added INV-17.1 and INV-17.3 (409 closed, 409 expired, 404) for the enrollment row, against unambiguous requirements (INV-17.3 lists 404; ENR-7 refers to it without exception). `frontend-dev` added an ordinary test for the `lastName` error. Fix-round messages: closed/404 "The invitation of <name> is closed. The enrollments are shown as they are now."; expired "The invitation of <name> has expired. Use "New link" to get a new one." Not looked at in a browser; covered by tests.
+
 ## Red tests
 
 Commit: 2c9a316
@@ -128,17 +131,18 @@ Commit: 2c9a316
 
 - 2026-12-17 (coordinator, as the last decision allows): mockup `.screens/students-before-sign-in/mockups/enroll-new-student.html`, dialog variant A (a radiogroup "Who to enroll": "Existing student" default, "New student") with rows variant A ("Copy link" and "New link" in the existing "Actions for <name>" menu), as `ui-designer` recommended: A keeps today's dialog as the default with one visible choice for the new path; rows A add no control to every row and keep the menu's name.
 - 2026-12-17 (coordinator): ENR-3 candidates carry no "not signed in yet" mark, as the approved ENR-4 says, though the owner's decision of the same day names ENR-3; listed for the final report.
+- 2026-12-18: the final report accepted, "Коммить": the review fixes committed with the plan and the usage record.
 
 ## Handover
 
-- Waiting for: the owner's `/clear` (main session context 192k at the end of implementation), then `/feature students-before-sign-in` to run the review loop
-- To read: this plan; the diff `git diff main...HEAD` (commits 2c9a316 red tests, 6da7496 backend, 37a50e0 sample data, d99f9ae frontend)
-- Documents changed (against `main`, all committed in 2c9a316): changed `docs/requirements/enrollments.md` (ENR-1, ENR-4, ENR-4.5, ENR-7, ENR-7.1, ENR-7.2, ENR-19, Known limitations), `invitations.md` (INV-1, INV-3, INV-3.5, INV-7, INV-9, INV-22, Known limitation, Out of scope), `invitation-emails.md` (IEM-1.1, IEM-2, IEM-3, IEM-3.4, IEM-5), `authorization.md` (PERM-1), `audit.md` (AUD-7), `user-administration.md` (USR-10), `docs/roadmap.md` (Next 2 narrowed, Next 3 and 4 added); changed `api/openapi.yaml` (`enrollNewStudent`, the two `/enrollments/{id}/invitation-link` operations, `EnrolledStudent.signedIn`, `USER_CREATED`, `user-exists`, `student-signed-in`). No guide changed. `check-docs` reminded that `backend.md:51` refers to `web/Problems.java`, which T5 changed (`student-not-eligible` moved there): the reviewer checks the guide is still accurate.
-- State: T1 to T7 done and committed; backend `./mvnw -B verify` green (1059 tests), frontend format, lint, 700 tests and build green; screen run, re-check and interaction run done, no open defect of this change (Notes). Stack up from this checkout, run token `fdbcdd`, sample data fresh; stop it with `node scripts/stack.mjs stop fdbcdd` at the end. The owner's look at the screens, the backend checkpoint and the stop after the screen runs are skipped in this run (Decisions).
-- Open questions: none for the owner now; for the final report: the ENR-3 mark, the `RESENT` reason, the details in Notes (T2, T4, T5, T7), the kept mockup differences and the interaction-run items, issue #93
-- On approval: n/a
-- On remarks: n/a
-- Next step after `/clear`: review loop of the `/feature` skill: `reviewer` on `main...HEAD` with this plan; blockers and majors fixed by the owning agent (fresh ones, briefed from this plan), minors at the coordinator's judgment; re-review on `sonnet` if the fixes were substantial; then `verifier` with scope `all`, the final report and the stop for the owner's acceptance
+- Waiting for: stage 7, shown to the owner (accepted and committed 2026-12-18)
+- To read: this plan; `git diff main...HEAD` and the uncommitted review fixes (`git diff`)
+- Documents changed (against `main`): in 2c9a316 `docs/requirements/enrollments.md` (ENR-1, ENR-4, ENR-4.5, ENR-7, ENR-7.1, ENR-7.2, ENR-19, Known limitations), `invitations.md` (INV-1, INV-3, INV-3.5, INV-7, INV-9, INV-22, Known limitation, Out of scope), `invitation-emails.md` (IEM-1.1, IEM-2, IEM-3, IEM-3.4, IEM-5), `authorization.md` (PERM-1), `audit.md` (AUD-7), `user-administration.md` (USR-10), `docs/roadmap.md` (Next 2 narrowed, Next 3 and 4 added), `api/openapi.yaml` (`enrollNewStudent`, the two `/enrollments/{id}/invitation-link` operations, `EnrolledStudent.signedIn`, `USER_CREATED`, `user-exists`, `student-signed-in`); in the review-fix commit: `README.md` (sample center counts). No guide changed.
+- State: T1 to T7 done and committed; review done, six minors fixed and committed. `verifier` all PASS: backend 1072 tests, frontend format, lint, 705 tests, build, docs `check-docs`, requirements tests, `trace` 367 of 367 (4 manual). Stack up from this checkout, run token `fdbcdd`; stop it with `node scripts/stack.mjs stop fdbcdd` at the end.
+- Open questions: none beyond the acceptance
+- On approval: stage 7 (decisions: none expected; guides: none; delete the roadmap item Next 2, the plan and `.screens/students-before-sign-in/`), shown to the owner; commit stage 7 only on the owner's word; then `/pr`, `/usage-review`
+- On remarks: relay to the owning agent
+- Next step: as On approval
 
 ## Agents
 
@@ -157,3 +161,8 @@ Commit: 2c9a316
 | backend-dev | definition default | aec09386d8f990819 | implementation: sample check, no change |
 | manual-tester | definition default | a38b97819732ff3c9 | implementation: re-check |
 | manual-tester | definition default | ac8cd28f747c4662f | implementation: interaction run |
+| reviewer | definition default | adc67fd3280f4dd4d | review: main...HEAD (196k) |
+| test-engineer | definition default | a9fb93b6a90cd1bb3 | review: tests of findings 1-3 (115k) |
+| frontend-dev | definition default | a12847e98ff20f9dc | review: findings 1, 4 (61k) |
+| backend-dev | definition default | ab58d62fdc502a454 | review: findings 5, 6 (74k) |
+| verifier | definition default | a7503d1086ab97269 | verify: all |
