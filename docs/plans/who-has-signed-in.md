@@ -49,7 +49,7 @@ Taken from the mockup, variant A.
 - In the student cell of an active enrollment whose student has not signed in, under the "Not signed in yet" mark, for a viewer who may enroll on the track: one `role="group"` with accessible name "Invitation" per row, plain text lines, icons `aria-hidden`. Absent for other viewers, on ended enrollments and for signed-in students: the row then is as now.
 - Invitation line: "Invitation pending until <d MMM y>", "Invitation expired <d MMM y>", "No invitation open" (then no email line).
 - Email line, only when email is enabled (IEM-10) and the invitation has a latest email: "Sending email…" (queued), "Email sent <d MMM y HH:mm>", "Email failed <d MMM y HH:mm>" (error color and an alert icon, the words carry the meaning), "Email not sent" (skipped). A sub-line under every email state: "Requested by <name>, <d MMM y HH:mm>"; for skipped followed by " The invitation was no longer pending."
-- Times in the center's time zone, as the invitations list shows them.
+- Times (`expiresAt`, `requestedAt`, `finishedAt`) are instants: shown in the browser's zone with Angular's date pipe, as the invitations list and the track history do (decision 0008). (Corrected after the review: the plan first said the center's zone, which was wrong.)
 - Track history: the text of `TRACK_STUDENT_SIGNED_IN` (`track-history-text.ts`) is the frontend developer's choice in T6; test-engineer only asserts that the student is named.
 - Tests with ids the mockup changes: none found by the designer in `track-enrollments.spec.ts`; it could not search the other specs. `test-engineer` checks the `track-enrollments*.spec.ts` files, `track-page.spec.ts` and any spec of `not-signed-in-mark`, and updates one whose texts or structure change.
 
@@ -82,6 +82,8 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T5 → T6: as Cora on Software Engineering (several pages): Ines sent, Hugo queued (stays queued), Sana failed, Mateo skipped on a pending invitation (requested by Ada Admin), Arjun and Lena pending with no email, Theo expired, Maya none open, Elif signed in (no group; her "signed in" entry in the track's history). Viewers who may not enroll: the Mentor persona, or Irene (QA coordinator) on SWE. Email is enabled in `dev` (Mailpit).
 - T6: new component `features/enrollments/student-invitation-state.ts`; times in the center's zone through its `Intl` helper (Angular's date pipe takes no zone name). Details chosen by the developer (accepted under the note at the top): history text "<student> signed in for the first time"; `Intl` formatting; icons per state, expired as a warning; the block also hidden on the client for viewers who may not enroll; 48 px right padding on the phone; "Invitation pending until …" wraps on desktop, column widths unchanged.
 - T6 screen runs (`.screens/who-has-signed-in/20261219-0055/`, re-check `20261219-0059/`): all five manual checks PASS in the screen run itself. Differences from the mockup: icons of "Email not sent" and "No invitation open" fixed (circle-minus), re-check matches; left as they are, for the final report: the student column is narrower than the mockup's beside the cohort rail, so the mark and the invitation lines wrap on desktop (the page's layout, roadmap "The track page reorganized"); an empty mentors cell reads "—" on the phone, not "Mentor: —" (as before this change).
+- Review (`reviewer`, non-blocking): 1 major fixed: instants were shown in the center's zone against decision 0008 (the plan's mistake); `frontend-dev` moved them to the date pipe, `test-engineer` made the detail spec tell the zones apart (stub center zone `Pacific/Kiritimati`; this machine is in Asia/Yekaterinburg, so the first version passed without the fix). Minor 3 fixed: the ENR-4.7 test (an id test) changed by `test-engineer` against an unambiguous requirement: Rita is now named on the track and removed, as the GIVEN says. Minor 2 (a guide rule for in-transaction callbacks between modules) is for stage 7, owner's call. Minor 4: handover updated. No re-review: the fixes were small.
+- Interaction run: the repository's runner crashes when Bombadil 0.8.1 ends a trace with a time-limited action record without `metadata` (`frontend/scripts/bombadil.mjs`, `readTrace`/`violations`; not this branch's fault, seen in a trace of 2026-12-17 too). Proposed one-line fix (`.filter((record) => record.metadata)` after the `JSON.parse` map in `readTrace`) not applied: a tooling change outside this feature, owner's call. A run from a scratch copy with the fix completed: 6 violations, none in this change (label-content-name-mismatch on cohort mentors buttons, target-size on the track mentors' name links, focusKeptWhenOverlayCloses not reproduced; single runs: aria-required-attr on `#add-track-mentor-search`, expected 409s, a tooltip after a Remove dialog). The runner's persona list lacks a coordinator of another track.
 - T0 → T6: on the phone the student cell needs a right padding of about 48 px so the 44 px actions menu never overlaps a long name; the designer's "Cora Coordinator" is a placeholder name.
 
 ## Red tests
@@ -106,18 +108,18 @@ Commit: 297b08c
 
 ## Handover
 
-- Waiting for: nothing; T3 (backend) next.
-- To read: this plan; ENR-7 (`node scripts/requirements.mjs show ENR-7`); `frontend/src/app/features/enrollments/track-enrollments-invitation.spec.ts`.
+- Waiting for: the owner's final acceptance (the report in the session; this handover holds its substance).
+- To read: the diff `2cb7ef6..HEAD` plus the uncommitted review fixes (committed at this stop as "fix: review findings"); screenshots `.screens/who-has-signed-in/20261219-0055/` and `20261219-0059/`; the mockup `.screens/who-has-signed-in/mockups/track-enrollments.html` (variant A).
 - Documents changed:
   - `docs/requirements/enrollments.md`: changed; ENR-4, ENR-6, ENR-7 changed; ENR-4.6, ENR-4.7, ENR-6.5, ENR-6.6 added.
   - `docs/requirements/audit.md`: changed; AUD-7 row `TRACK_STUDENT_SIGNED_IN`.
-  - `docs/roadmap.md`: changed; Next item 6 "Known limitations and Out of scope gated like guides" added, later items renumbered.
-  - `api/openapi.yaml`: changed, new since the last stop; `TrackEnrollment.invitation` (`StudentInvitation`, `StudentInvitationStatus` `PENDING`/`EXPIRED`/`NONE`, `lastEmail` as `InvitationEmail`), `TrackHistoryAction.TRACK_STUDENT_SIGNED_IN`.
-  - No migration.
-- State: T0 mockup (variant A taken), T1 contract and stubs (both builds green), T2 red tests written: backend 4 failing on assertions, frontend 4 failing on assertions, `trace` passes. Nothing committed.
-- Open questions: none. (Settled: ENR-7 has no scenario for the invitation state in the rows, so the four frontend tests carry no id; the test engineer recommends adding ENR-7.3. Coordinator's recommendation: no new scenario. `docs/development/docs.md` (Requirements) lets a requirement go without a scenario when a mistake is seen at once on the ordinary path, and hiding from a viewer is enforced by the server, already tested by ENR-4.7; the frontend tests stay as detail tests. Owner agreed, Decisions.)
-- On approval (no scenario): commit the requirements, contract, stubs, plan, red tests and usage record; then T3.
-- On "add the scenario": write ENR-7.3 in `docs/requirements/enrollments.md`, the owner reads it, `test-engineer` puts its id on the frontend tests, then the red commit.
+  - `docs/roadmap.md`: changed; Next item 6 "Known limitations and Out of scope gated like guides" added, later items renumbered. Item 2 (this change) is deleted at stage 7.
+  - `api/openapi.yaml`: changed; `TrackEnrollment.invitation` (`StudentInvitation`, `StudentInvitationStatus`), `TrackHistoryAction.TRACK_STUDENT_SIGNED_IN`.
+  - No migration; no guide changed yet.
+- State: T0 to T6 done; review: 1 major and 1 minor fixed; verification `all` PASS (backend 1076 tests, frontend 710 tests, format, lint, build, check-docs, requirements tests, `trace` 371 of 371).
+- Open questions: (1) apply the Bombadil runner's one-line fix here or in a separate chore; recommendation: a separate small chore, since it is not this feature's. (2) Stage 7: a guide passage in `docs/development/backend.md` on in-transaction callbacks between modules (review minor 2), with the four answers; recommendation in the report.
+- On approval: stage 7: delete the roadmap item 2, the plan and `.screens/who-has-signed-in/`; the guide passage only if the owner agrees; commit with the usage record on the owner's word; then `/pr`, and `/usage-review` once it is open.
+- On remarks: relay them to the owning agent (fresh ones, briefed from this plan), re-verify, and come back here.
 
 ## Agents
 
@@ -131,3 +133,8 @@ Commit: 297b08c
 | backend-dev | definition default | a06209b7121f470ad | implementation: T5 |
 | frontend-dev | definition default | a1a139b7b3fdc1c8f | implementation: T6 |
 | manual-tester | definition default | a28fce8be4bb71858, ad99a246244bbe26c | implementation: screen run, re-check |
+| manual-tester | definition default | a896c8e92f6c48678, a3ab0c04e1846b8a5 | implementation: interaction run (NOT RUN), triage of the scratch run |
+| general-purpose | sonnet | a7d556b528f4b3546 | implementation: Bombadil crash investigation |
+| reviewer | definition default | a404b2b36c40b2b1a | review |
+| test-engineer | definition default | a57f54e161fdf81f5 | review fixes (tests) |
+| verifier | definition default | abaad4878e2b7d64f | verify: all |

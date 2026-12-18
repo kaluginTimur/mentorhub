@@ -55,6 +55,23 @@ const invitationOf = (root: ParentNode, name: string) =>
     (g) => nameOf(g) === 'Invitation',
   );
 
+// An instant as the date pipe shows it, 'd MMM y HH:mm' in the browser's zone (decision 0008).
+const browserTime = (iso: string) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(new Date(iso))
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts['day']} ${parts['month']} ${parts['year']} ${parts['hour']}:${parts['minute']}`;
+};
+
 const mail = (status: InvitationEmailStatus, finishedAt?: string): InvitationEmail => ({
   status,
   requestedAt: '2026-12-19T09:05:00Z',
@@ -97,10 +114,14 @@ describe('TrackEnrollments, the invitation of a student who has not signed in', 
   });
 
   async function open(emailEnabled: boolean) {
-    // The center's time zone is UTC+5, as the track history shows times.
+    // The center's time zone is set, but an instant is shown in the browser's zone (decision 0008).
+    // The center's zone differs from the browser's, so the two cannot be mistaken for each other.
+    const browserZone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const centerZone =
+      browserZone === 'Pacific/Kiritimati' ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
     TestBed.inject(ClientConfigService).apply({
       invitationEmails: emailEnabled,
-      timeZone: 'Asia/Yekaterinburg',
+      timeZone: centerZone,
     } as ClientConfig);
     const harness = await RouterTestingHarness.create();
     const host = await harness.navigateByUrl('/', Host);
@@ -141,7 +162,7 @@ describe('TrackEnrollments, the invitation of a student who has not signed in', 
     }
   });
 
-  it('shows the latest email of the invitation, who requested it and when, in the center time zone', async () => {
+  it('shows the latest email of the invitation, who requested it and when, in the browser time zone', async () => {
     const pending = (lastEmail: InvitationEmail): StudentInvitation => ({
       status: 'PENDING',
       expiresAt: '2026-12-26T09:00:00Z',
@@ -176,17 +197,21 @@ describe('TrackEnrollments, the invitation of a student who has not signed in', 
     await vi.waitFor(() => expect(invitationOf(element, 'Quinn Queued')).toBeDefined());
     const queued = text(invitationOf(element, 'Quinn Queued'));
     expect(queued).toContain('Sending email…');
-    expect(queued).toContain('Requested by Cora Coordinator, 19 Dec 2026 14:05');
+    expect(queued).toContain(
+      `Requested by Cora Coordinator, ${browserTime('2026-12-19T09:05:00Z')}`,
+    );
     const sent = text(invitationOf(element, 'Sid Sent'));
-    expect(sent).toContain('Email sent 19 Dec 2026 14:06');
-    expect(sent).toContain('Requested by Cora Coordinator, 19 Dec 2026 14:05');
+    expect(sent).toContain(`Email sent ${browserTime('2026-12-19T09:06:00Z')}`);
+    expect(sent).toContain(`Requested by Cora Coordinator, ${browserTime('2026-12-19T09:05:00Z')}`);
     const failed = text(invitationOf(element, 'Fay Failed'));
-    expect(failed).toContain('Email failed 19 Dec 2026 09:32');
-    expect(failed).toContain('Requested by Cora Coordinator, 19 Dec 2026 09:31');
+    expect(failed).toContain(`Email failed ${browserTime('2026-12-19T04:32:00Z')}`);
+    expect(failed).toContain(
+      `Requested by Cora Coordinator, ${browserTime('2026-12-19T04:31:00Z')}`,
+    );
     const skipped = text(invitationOf(element, 'Sue Skipped'));
     expect(skipped).toContain('Email not sent');
     expect(skipped).toContain(
-      'Requested by Cora Coordinator, 9 Dec 2026 23:59. The invitation was no longer pending.',
+      `Requested by Cora Coordinator, ${browserTime('2026-12-09T18:59:00Z')}. The invitation was no longer pending.`,
     );
     expect(text(invitationOf(element, 'Noa None'))).toContain('No invitation open');
     expect(text(invitationOf(element, 'Noa None'))).not.toMatch(/Email|Requested by/);

@@ -124,8 +124,13 @@ class EnrollmentInvitationEndpointTests {
     void callersWhoMayNotEnrollOnTheTrackSeeNoInvitation() {
         UUID elsewhere = coordinator("cora@x.test", "cora");
         tracks.addCoordinator(tracks.active("SWE", "Software Engineering"), elsewhere);
-        // Keeps the coordinator role, but is not named on the track.
-        coordinator("rita@x.test", "rita");
+        // Keeps the coordinator role, but has been removed from the track.
+        UUID rita = coordinator("rita@x.test", "rita");
+        tracks.addCoordinator(track, rita);
+        jdbc.sql("delete from track_coordinators where track_id = :track and user_id = :user")
+                .param("track", track)
+                .param("user", rita)
+                .update();
         UUID mentor = users.create("mia@x.test", UserStatus.ACTIVE, Role.MENTOR);
         users.link(mentor, "mia");
         UUID student = student("nina@x.test");
