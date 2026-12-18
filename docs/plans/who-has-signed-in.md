@@ -63,7 +63,7 @@ Taken from the mockup, variant A.
 | T3 Backend: the invitation in the enrollments list | ENR-4, ENR-4.6, ENR-4.7 | backend-dev | done |
 | T4 Backend: the first sign-in in the track's history | ENR-6, ENR-6.5, ENR-6.6, AUD-7 | backend-dev | done |
 | T5 Backend: sample center: students who have not signed in with each email outcome (queued, sent, failed, skipped, none), expired, none open, and a student whose sign-in is in the track's history | — | backend-dev | done |
-| T6 Frontend: the invitation state in the rows, the history text | ENR-7, TRK-7 text | frontend-dev | pending |
+| T6 Frontend: the invitation state in the rows, the history text | ENR-7, TRK-7 text | frontend-dev | done |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
@@ -80,6 +80,8 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T3/T4: the first sign-in reaches `enrollments` through `users.FirstSignIns`, a callback interface called inside the acceptance's transaction (Modulith events run after commit, which could not give both entries or neither); `FirstSignInRecorder` relies on the student's row lock the acceptance holds. Every `TrackEnrollment` answer carries the invitation, so the `enrollment` in `enrollNewStudent`'s answer has a `PENDING` one.
 - T3 → T5: no identity row means not signed in; a `TRACK_STUDENT_SIGNED_IN` row (`subject_type 'TRACK'`, the student as actor, details `{"userId": ...}`) derived with `insert ... select` next to the student's `USER_INVITATION_ACCEPTED` entry with `identityLinked: true`, at the same time; the student needs a linked identity and an accepted invitation.
 - T5 → T6: as Cora on Software Engineering (several pages): Ines sent, Hugo queued (stays queued), Sana failed, Mateo skipped on a pending invitation (requested by Ada Admin), Arjun and Lena pending with no email, Theo expired, Maya none open, Elif signed in (no group; her "signed in" entry in the track's history). Viewers who may not enroll: the Mentor persona, or Irene (QA coordinator) on SWE. Email is enabled in `dev` (Mailpit).
+- T6: new component `features/enrollments/student-invitation-state.ts`; times in the center's zone through its `Intl` helper (Angular's date pipe takes no zone name). Details chosen by the developer (accepted under the note at the top): history text "<student> signed in for the first time"; `Intl` formatting; icons per state, expired as a warning; the block also hidden on the client for viewers who may not enroll; 48 px right padding on the phone; "Invitation pending until …" wraps on desktop, column widths unchanged.
+- T6 screen runs (`.screens/who-has-signed-in/20261219-0055/`, re-check `20261219-0059/`): all five manual checks PASS in the screen run itself. Differences from the mockup: icons of "Email not sent" and "No invitation open" fixed (circle-minus), re-check matches; left as they are, for the final report: the student column is narrower than the mockup's beside the cohort rail, so the mark and the invitation lines wrap on desktop (the page's layout, roadmap "The track page reorganized"); an empty mentors cell reads "—" on the phone, not "Mentor: —" (as before this change).
 - T0 → T6: on the phone the student cell needs a right padding of about 48 px so the 44 px actions menu never overlaps a long name; the designer's "Cora Coordinator" is a placeholder name.
 
 ## Red tests
@@ -127,3 +129,5 @@ Commit: 297b08c
 | test-engineer | definition default | a5cd3c8789a0a938f | tests: T2 |
 | backend-dev | definition default | a764d3c239ac38bf5 | implementation: T3, T4 (finished at 150k) |
 | backend-dev | definition default | a06209b7121f470ad | implementation: T5 |
+| frontend-dev | definition default | a1a139b7b3fdc1c8f | implementation: T6 |
+| manual-tester | definition default | a28fce8be4bb71858, ad99a246244bbe26c | implementation: screen run, re-check |

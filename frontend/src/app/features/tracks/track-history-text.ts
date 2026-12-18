@@ -52,8 +52,7 @@ export function describeTrackEntry(entry: TrackHistoryEntry): string {
       return from ? `Took ${user} out of the cohort ${from.name}` : `Changed the cohort of ${user}`;
     }
     case 'TRACK_STUDENT_SIGNED_IN':
-      // Placeholder until the history text of the first sign-in lands.
-      return `${user} signed in`;
+      return `${user} signed in for the first time`;
     default: {
       const unreachable: never = entry.action;
       return unreachable;
