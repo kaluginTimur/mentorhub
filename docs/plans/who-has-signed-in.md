@@ -62,7 +62,7 @@ Taken from the mockup, variant A.
 | T2 Red tests | ENR-4.6, ENR-4.7, ENR-6.5, ENR-6.6, AUD-7, ENR-7 | test-engineer | done |
 | T3 Backend: the invitation in the enrollments list | ENR-4, ENR-4.6, ENR-4.7 | backend-dev | done |
 | T4 Backend: the first sign-in in the track's history | ENR-6, ENR-6.5, ENR-6.6, AUD-7 | backend-dev | done |
-| T5 Backend: sample center: students who have not signed in with each email outcome (queued, sent, failed, skipped, none), expired, none open, and a student whose sign-in is in the track's history | — | backend-dev | pending |
+| T5 Backend: sample center: students who have not signed in with each email outcome (queued, sent, failed, skipped, none), expired, none open, and a student whose sign-in is in the track's history | — | backend-dev | done |
 | T6 Frontend: the invitation state in the rows, the history text | ENR-7, TRK-7 text | frontend-dev | pending |
 
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
@@ -79,6 +79,7 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T2: red tests: backend `enrollments/internal/web/EnrollmentInvitationEndpointTests.java` (ENR-4.6, ENR-4.7) and `StudentSignedInHistoryEndpointTests.java` (ENR-6.5, ENR-6.6 with a positive control; AUD-7 row through ENR-6.5); frontend `enrollments/track-enrollments-invitation.spec.ts` (four tests without an id, group found by `role=group` named "Invitation", times in `Asia/Yekaterinburg`; one test feeds an invitation to a viewer who may not enroll and expects the client to hide it) and a detail test in `track-history-text.spec.ts` (green already on T1's placeholder). No existing id test changed. `trace`: 371 of 371.
 - T3/T4: the first sign-in reaches `enrollments` through `users.FirstSignIns`, a callback interface called inside the acceptance's transaction (Modulith events run after commit, which could not give both entries or neither); `FirstSignInRecorder` relies on the student's row lock the acceptance holds. Every `TrackEnrollment` answer carries the invitation, so the `enrollment` in `enrollNewStudent`'s answer has a `PENDING` one.
 - T3 → T5: no identity row means not signed in; a `TRACK_STUDENT_SIGNED_IN` row (`subject_type 'TRACK'`, the student as actor, details `{"userId": ...}`) derived with `insert ... select` next to the student's `USER_INVITATION_ACCEPTED` entry with `identityLinked: true`, at the same time; the student needs a linked identity and an accepted invitation.
+- T5 → T6: as Cora on Software Engineering (several pages): Ines sent, Hugo queued (stays queued), Sana failed, Mateo skipped on a pending invitation (requested by Ada Admin), Arjun and Lena pending with no email, Theo expired, Maya none open, Elif signed in (no group; her "signed in" entry in the track's history). Viewers who may not enroll: the Mentor persona, or Irene (QA coordinator) on SWE. Email is enabled in `dev` (Mailpit).
 - T0 → T6: on the phone the student cell needs a right padding of about 48 px so the 44 px actions menu never overlaps a long name; the designer's "Cora Coordinator" is a placeholder name.
 
 ## Red tests
@@ -125,3 +126,4 @@ Commit: 297b08c
 | backend-dev | definition default | a764d3c239ac38bf5 | plan: T1 |
 | test-engineer | definition default | a5cd3c8789a0a938f | tests: T2 |
 | backend-dev | definition default | a764d3c239ac38bf5 | implementation: T3, T4 (finished at 150k) |
+| backend-dev | definition default | a06209b7121f470ad | implementation: T5 |

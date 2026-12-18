@@ -18,7 +18,9 @@
 --                                              enrollment times 100 plus the mentor's place in the end's list; the
 --                                              student's access that followed (ENR-18), with the number of the
 --                                              enrollment: 9203 and 9204 the roles and the status after an end, 9205
---                                              and 9206 after a return, 9207 and 9208 after an enrollment
+--                                              and 9206 after a return, 9207 and 9208 after an enrollment; 9104 a
+--                                              student's first sign-in in the track's history, with the number of
+--                                              the enrollment
 --   cohorts      00000000-0000-4000-9900-...   1 to 99
 --
 -- Every enrollment is one the application could have recorded: the student was active with the student role, the
@@ -35,7 +37,7 @@
 --
 -- The cohorts (COH). Software Engineering has four: Intake A and Intake B with students, the Evening Intake whose only
 -- enrollment has ended, and Intake C starting in about seven weeks, still empty; a misspelled Intake B was deleted at
--- once; Marcus Lane, Nadia Rahman, Sienna Holt and the students who have not signed in are in no cohort. Frontend
+-- once; Marcus Lane, Nadia Rahman, Sienna Holt and the students enrolled before they signed in are in no cohort. Frontend
 -- Development keeps the empty cohort it had planned before it was closed. Quality Assurance and the other tracks have
 -- none. A cohort was created by a coordinator of its track at that moment.
 with sample (n, track, name, start_ago, created_ago, created_by, deleted_ago, deleted_by) as (
@@ -131,6 +133,15 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
             interval '-9 days'),
            (43, 1, 'lena.vogel@example.com', 'coordinator@mentorhub.local', interval '12 days' - interval '1 second',
             interval '3 days'),
+           (44, 1, 'hugo.lefebvre@example.com', 'coordinator@mentorhub.local',
+            interval '15 minutes' - interval '1 second', interval '-9 days'),
+           (45, 1, 'sana.qureshi@example.com', 'coordinator@mentorhub.local', interval '3 days' - interval '1 second',
+            interval '-9 days'),
+           (46, 1, 'mateo.rossi@example.com', 'coordinator@mentorhub.local', interval '9 days' - interval '1 second',
+            interval '7 days'),
+           -- Enrolled before she signed in, like them; her first sign-in is in the track's history (below).
+           (47, 1, 'elif.yildiz@example.com', 'coordinator@mentorhub.local', interval '4 days' - interval '1 second',
+            interval '2 days'),
            -- Quality Assurance. Helen Park was enrolled before the track had a coordinator.
            (28, 2, 'helen.park@example.com', 'admin@mentorhub.local', interval '260 days', interval '255 days'),
            (29, 2, 'student@mentorhub.local', 'laura.chen@mentorhub.local', interval '141 days', interval '140 days'),
@@ -243,8 +254,8 @@ from enrollments e
 -- mentor's email. Every mentor was assigned while active with the mentor role, after the enrollment, by an
 -- administrator or a coordinator of the track at that moment, before the enrollment ended; the end removed the
 -- enrollment's mentors (ENR-16, below), so an ended enrollment has none. Mark Mentor leads every active Software
--- Engineering student but Alexandra Konstantinopoulou and three of the five who have not signed in (Ines Moreau and
--- Arjun he leads), Noah Bennett only through Intake A since his end and return, and three of Quality Assurance, more
+-- Engineering student but Alexandra Konstantinopoulou and the students enrolled before they signed in, of whom he
+-- leads Ines Moreau and Arjun, Noah Bennett only through Intake A since his end and return, and three of Quality Assurance, more
 -- than one page, among them Zoe Palmer and Ruby Hughes since disabled and Helen Park without the student role; he led
 -- Lily Barnes, Owen Fisher and the Student persona on Frontend Development until their ends, and was removed from Mia
 -- Foster. Daniel Kim led Henry Ellis until his end. Alma Admin-Mentor leads four, Milo Mentor-Coordinator none. The
@@ -713,3 +724,20 @@ from (values (6, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemo
          as s (n, base, kind, step, action, details)
          join audit_log change
               on change.id = ('00000000-0000-4000-920' || s.base || '-' || lpad(s.n::text, 12, '0'))::uuid;
+
+-- The first sign-in of each student enrolled before signing in (ENR-6, AUD-7): the acceptance that linked the first
+-- identity of a user with an active enrollment, in the track's history at the moment of the acceptance, by the student.
+insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
+select ('00000000-0000-4000-9104-' || right(e.id::text, 12))::uuid,
+       accepted.occurred_at,
+       accepted.subject_id,
+       'TRACK_STUDENT_SIGNED_IN',
+       'TRACK',
+       e.track_id,
+       jsonb_build_object('userId', e.student_id)
+from audit_log accepted
+         join enrollments e
+              on e.student_id = accepted.subject_id and e.created_at < accepted.occurred_at
+                  and (e.ended_at is null or e.ended_at > accepted.occurred_at)
+where accepted.action = 'USER_INVITATION_ACCEPTED'
+  and (accepted.details ->> 'identityLinked')::boolean;
