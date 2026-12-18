@@ -3284,7 +3284,9 @@ components:
           the track was put into a cohort, moved to another or taken out;
         - `TRACK_COHORT_MENTOR_ASSIGNED`: details `cohort`, `mentor`; the mentor was assigned to the cohort;
         - `TRACK_COHORT_MENTOR_REMOVED`: details `cohort`, `mentor`; the mentor was removed from the cohort, the
-          cohort was deleted, or the cohort finished.
+          cohort was deleted, or the cohort finished;
+        - `TRACK_STUDENT_SIGNED_IN`: details `user`; accepting an invitation linked the first sign-in identity of the
+          student `user`, who has an active enrollment on the track; the actor is the student.
       enum:
         - TRACK_CREATED
         - TRACK_UPDATED
@@ -3304,6 +3306,7 @@ components:
         - TRACK_ENROLLMENT_COHORT_CHANGED
         - TRACK_COHORT_MENTOR_ASSIGNED
         - TRACK_COHORT_MENTOR_REMOVED
+        - TRACK_STUDENT_SIGNED_IN
     TrackHistoryEntry:
       type: object
       description: |
@@ -3339,8 +3342,8 @@ components:
         user:
           $ref: '#/components/schemas/HistoryActor'
           description: |
-            The user named or removed as a coordinator or a mentor of the track, or the student of the enrollment,
-            with their name as it is now.
+            The user named or removed as a coordinator or a mentor of the track, the student of the enrollment, or
+            the student who signed in, with their name as it is now.
         startDate:
           type: string
           format: date
@@ -3587,7 +3590,11 @@ components:
       type: object
       description: |
         An enrollment as the enrollments of its track show it. `endDate` and `outcome` are present only on an ended
-        enrollment, absent (not `null`) on an active one.
+        enrollment, absent (not `null`) on an active one. `invitation` is present only on an active enrollment whose
+        student has no linked sign-in identity (`EnrolledStudent.signedIn` is `false`), and only for a caller who may
+        enroll on the track: `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the
+        track at the time of the request; absent (not `null`) otherwise. The same holds in every response that
+        carries a `TrackEnrollment`.
       additionalProperties: false
       required: [id, student, startDate, status, cohort, mentors]
       properties:
@@ -3622,6 +3629,32 @@ components:
             name (case-insensitive), then by email; may be empty, and always empty for an ended enrollment.
           items:
             $ref: '#/components/schemas/EnrollmentMentor'
+        invitation:
+          $ref: '#/components/schemas/StudentInvitation'
+    StudentInvitationStatus:
+      type: string
+      description: |
+        - `PENDING`: an invitation for the student's email is open, and its link is valid;
+        - `EXPIRED`: an invitation for the student's email is open, and its expiry has passed;
+        - `NONE`: no invitation for the student's email is open.
+      enum: [PENDING, EXPIRED, NONE]
+    StudentInvitation:
+      type: object
+      description: |
+        The invitation of an enrollment's student who has not signed in: the open invitation for the student's email,
+        whoever created it. `expiresAt` is present unless the status is `NONE`, `lastEmail` only when an email was
+        ever requested for the open invitation; absent (not `null`) otherwise. The link is never part of it.
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          $ref: '#/components/schemas/StudentInvitationStatus'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link of the open invitation expires, or expired.
+        lastEmail:
+          $ref: '#/components/schemas/InvitationEmail'
     EnrollmentMentor:
       type: object
       description: |

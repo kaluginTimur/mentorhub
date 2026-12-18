@@ -30,6 +30,7 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { StudentInvitationState } from './student-invitation-state';
 import { Api } from '../../core/api/api';
 import { endCohort } from '../../core/api/fn/cohorts/end-cohort';
 import { createCohort } from '../../core/api/fn/cohorts/create-cohort';
@@ -170,6 +171,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
     HlmCardImports,
     AssignmentMark,
     NotSignedInMark,
+    StudentInvitationState,
     CohortMentorsButton,
     CohortMentorsLine,
     HlmBadge,
@@ -452,7 +454,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                       <tr
                         class="border-b border-border last:border-b-0 max-md:relative max-md:flex max-md:flex-col max-md:gap-1.5 max-md:py-3"
                       >
-                        <td class="min-w-0 py-2.5 pe-3 align-middle max-md:py-0">
+                        <td class="min-w-0 py-2.5 pe-3 align-middle max-md:py-0 max-md:pe-12">
                           <div class="flex min-w-0 flex-col gap-1">
                             <div class="flex flex-wrap items-center gap-2">
                               @if (canOpenUsers()) {
@@ -483,6 +485,12 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                               [attr.title]="e.student.email"
                               >{{ e.student.email }}</span
                             >
+                            @if (
+                              canEnroll() && e.status === 'ACTIVE' && e.invitation;
+                              as invitation
+                            ) {
+                              <app-student-invitation-state [invitation]="invitation" />
+                            }
                           </div>
                         </td>
                         <td class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0">

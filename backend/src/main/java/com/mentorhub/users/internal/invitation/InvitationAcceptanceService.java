@@ -1,5 +1,6 @@
 package com.mentorhub.users.internal.invitation;
 
+import com.mentorhub.users.FirstSignIns;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.internal.domain.Caller;
 import com.mentorhub.users.internal.domain.InvitationStatus;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +50,7 @@ public class InvitationAcceptanceService {
     private final StoredRoles storedRoles;
     private final UserAuditTrail userAuditTrail;
     private final MeService meService;
+    private final ObjectProvider<FirstSignIns> firstSignIns;
 
     InvitationAcceptanceService(
             CurrentCaller currentCaller,
@@ -55,7 +58,9 @@ public class InvitationAcceptanceService {
             UserRepository users,
             StoredRoles storedRoles,
             UserAuditTrail userAuditTrail,
-            MeService meService) {
+            MeService meService,
+            ObjectProvider<FirstSignIns> firstSignIns) {
+        this.firstSignIns = firstSignIns;
         this.currentCaller = currentCaller;
         this.invitations = invitations;
         this.users = users;
@@ -119,6 +124,7 @@ public class InvitationAcceptanceService {
         boolean userCreated = users.insertUserIfAbsent(invitation.email(), caller.givenName(), caller.familyName()) > 0;
         UUID userId = users.findUserIdByEmail(invitation.email()).orElseThrow();
         users.lockUser(userId);
+        boolean firstIdentity = !users.hasIdentity(userId);
         boolean identityLinked = users.linkIdentityIfAbsent(userId, caller.issuer(), caller.subject()) > 0;
         UUID linkedUserId = users.findLinkedUser(caller.issuer(), caller.subject())
                 .orElseThrow()
@@ -157,6 +163,9 @@ public class InvitationAcceptanceService {
                         enabled,
                         names(added),
                         names(removed)));
+        if (identityLinked && firstIdentity) {
+            firstSignIns.orderedStream().forEach(listener -> listener.signedInFirst(userId));
+        }
         return meService.forLinkedUser(userId);
     }
 

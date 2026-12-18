@@ -15,6 +15,17 @@ describe('describeTrackEntry', () => {
     expect(describeTrackEntry(entry)).toContain('Sam Student');
   });
 
+  it('names the student who signed in', () => {
+    const entry: TrackHistoryEntry = {
+      ...base,
+      action: 'TRACK_STUDENT_SIGNED_IN',
+      actor: { id: 's1', name: 'Sam Student' },
+      user: { id: 's1', name: 'Sam Student' },
+    };
+
+    expect(describeTrackEntry(entry)).toContain('Sam Student');
+  });
+
   // The date reads as in the enrollments list ("29 Jun 2026"), not as stored.
   it('shows the start date of an enrollment as the enrollments list does', () => {
     const entry: TrackHistoryEntry = {

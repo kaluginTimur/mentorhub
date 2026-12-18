@@ -22,6 +22,13 @@ final class EnrollmentRules {
         }
     }
 
+    /** Whether the caller may enroll on the track (ENR-1), by the permission and the relation alone. */
+    static boolean mayEnroll(TrackDirectory tracks, CurrentUser caller, UUID trackId) {
+        return caller.has(Permission.ENROLLMENTS_MANAGE)
+                || (caller.has(Permission.ENROLLMENTS_MANAGE_COORDINATED)
+                        && tracks.isCoordinator(trackId, caller.id()));
+    }
+
     static ConflictException trackArchived(String detail) {
         return new ConflictException(Problems.TRACK_ARCHIVED, detail);
     }

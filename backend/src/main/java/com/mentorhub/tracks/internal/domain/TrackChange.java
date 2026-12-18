@@ -267,4 +267,16 @@ public sealed interface TrackChange {
             return TrackAuditAction.TRACK_COHORT_MENTOR_REMOVED;
         }
     }
+
+    /** @param userId {@code users.id} of the student whose first sign-in identity was linked */
+    record StudentSignedIn(UUID userId) implements TrackChange {
+        public StudentSignedIn {
+            Objects.requireNonNull(userId, "userId");
+        }
+
+        @Override
+        public TrackAuditAction action() {
+            return TrackAuditAction.TRACK_STUDENT_SIGNED_IN;
+        }
+    }
 }

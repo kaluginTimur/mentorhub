@@ -3,15 +3,18 @@ package com.mentorhub.users.internal.invitation;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.StudentInvitations;
 import com.mentorhub.users.internal.domain.InvitationEmailReason;
+import com.mentorhub.users.internal.domain.InvitationStatus;
 import com.mentorhub.users.internal.domain.UserChange;
 import com.mentorhub.users.internal.domain.UserStatus;
 import com.mentorhub.users.internal.persistence.InvitationAuditTrail;
 import com.mentorhub.users.internal.persistence.InvitationRepository;
 import com.mentorhub.users.internal.persistence.StoredInvitation;
 import com.mentorhub.users.internal.persistence.StoredInvitationLink;
+import com.mentorhub.users.internal.persistence.StoredStudentInvitation;
 import com.mentorhub.users.internal.persistence.StoredUser;
 import com.mentorhub.users.internal.persistence.UserAuditTrail;
 import com.mentorhub.users.internal.persistence.UserRepository;
+import com.mentorhub.users.internal.service.HistoryActor;
 import com.mentorhub.users.internal.service.ProfileRules;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
@@ -20,10 +23,13 @@ import com.mentorhub.web.ValidationException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -130,6 +136,33 @@ class StudentInvitationService implements StudentInvitations {
                         InvitationProblems.INVITATION_EXPIRED, "This invitation has expired. Get a new link.");
             case ACCEPTED, REVOKED -> throw closed();
         };
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, StudentInvitation> invitationsOf(Collection<UUID> studentIds) {
+        return invitations.findOpenOfUsersWithoutIdentity(studentIds).stream()
+                .collect(
+                        Collectors.toMap(StoredStudentInvitation::userId, StudentInvitationService::studentInvitation));
+    }
+
+    private static StudentInvitation studentInvitation(StoredStudentInvitation stored) {
+        InvitationStatus status = stored.status();
+        if (status == null) {
+            return new StudentInvitation(StudentInvitationStatus.NONE, null, null);
+        }
+        StoredStudentInvitation.LatestEmail email = stored.lastEmail();
+        return new StudentInvitation(
+                status == InvitationStatus.EXPIRED ? StudentInvitationStatus.EXPIRED : StudentInvitationStatus.PENDING,
+                stored.expiresAt(),
+                email == null
+                        ? null
+                        : new InvitationEmail(
+                                InvitationEmailStatus.valueOf(email.status().name()),
+                                email.requestedAt(),
+                                email.requestedBy().id(),
+                                HistoryActor.of(email.requestedBy()).name(),
+                                email.finishedAt()));
     }
 
     /**

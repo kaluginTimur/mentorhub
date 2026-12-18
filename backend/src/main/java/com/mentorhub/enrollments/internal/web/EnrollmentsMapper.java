@@ -13,6 +13,9 @@ import com.mentorhub.api.model.EnrollmentInvitationLink;
 import com.mentorhub.api.model.EnrollmentMentor;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.EnrollmentStatus;
+import com.mentorhub.api.model.HistoryActor;
+import com.mentorhub.api.model.InvitationEmail;
+import com.mentorhub.api.model.InvitationEmailStatus;
 import com.mentorhub.api.model.InvitationLink;
 import com.mentorhub.api.model.MentorAssignmentCandidate;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
@@ -21,6 +24,8 @@ import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollment;
 import com.mentorhub.api.model.MyEnrollmentList;
 import com.mentorhub.api.model.NewStudentEnrollment;
+import com.mentorhub.api.model.StudentInvitation;
+import com.mentorhub.api.model.StudentInvitationStatus;
 import com.mentorhub.api.model.TrackEnrollment;
 import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.api.model.TrackReference;
@@ -36,9 +41,12 @@ import com.mentorhub.shared.ResultPage;
 import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
+import com.mentorhub.users.StudentInvitations;
 import com.mentorhub.users.StudentInvitations.ReissuedLink;
 import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.UserContact;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -74,7 +82,31 @@ final class EnrollmentsMapper {
                         .toList());
         enrollment.setEndDate(item.endDate());
         enrollment.setOutcome(outcome(item.outcome()));
+        enrollment.setInvitation(studentInvitation(item.invitation()));
         return enrollment;
+    }
+
+    private static @Nullable StudentInvitation studentInvitation(StudentInvitations.@Nullable StudentInvitation item) {
+        if (item == null) {
+            return null;
+        }
+        StudentInvitation invitation = new StudentInvitation(
+                StudentInvitationStatus.valueOf(item.status().name()));
+        invitation.setExpiresAt(dateTime(item.expiresAt()));
+        StudentInvitations.InvitationEmail email = item.lastEmail();
+        if (email != null) {
+            InvitationEmail lastEmail = new InvitationEmail(
+                    InvitationEmailStatus.valueOf(email.status().name()),
+                    email.requestedAt().atOffset(ZoneOffset.UTC),
+                    new HistoryActor(email.requestedBy(), email.requestedByName()));
+            lastEmail.setFinishedAt(dateTime(email.finishedAt()));
+            invitation.setLastEmail(lastEmail);
+        }
+        return invitation;
+    }
+
+    private static @Nullable OffsetDateTime dateTime(@Nullable Instant instant) {
+        return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
 
     static NewStudentEnrollment newStudentEnrollment(NewStudentEnrollmentItem item) {

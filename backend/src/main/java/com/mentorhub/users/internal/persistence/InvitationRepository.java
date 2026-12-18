@@ -1,6 +1,7 @@
 package com.mentorhub.users.internal.persistence;
 
 import com.mentorhub.users.Role;
+import com.mentorhub.users.internal.domain.InvitationEmailStatus;
 import com.mentorhub.users.internal.domain.InvitationStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -104,6 +105,55 @@ public class InvitationRepository {
                 .param("email", email)
                 .query(InvitationRepository::invitation)
                 .optional());
+    }
+
+    /**
+     * The open invitation, with its latest email, for each of the users who have no linked identity, in one query; the
+     * users with one, and ids no user has, are left out.
+     */
+    public List<StoredStudentInvitation> findOpenOfUsersWithoutIdentity(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.sql("""
+                        select u.id as user_id, case when i.id is null then null else %s end as status, i.expires_at,
+                               e.status as email_status, e.requested_at, e.finished_at,
+                               r.id as requester_id, r.email as requester_email,
+                               r.first_name as requester_first_name, r.last_name as requester_last_name
+                        from users u
+                        left join invitations i
+                               on lower(i.email) = lower(u.email) and i.accepted_at is null and i.revoked_at is null
+                        left join lateral (
+                            select le.status, le.requested_at, le.finished_at, le.requested_by
+                            from invitation_emails le
+                            where le.invitation_id = i.id
+                            order by le.requested_at desc, le.id desc
+                            limit 1) e on true
+                        left join users r on r.id = e.requested_by
+                        where u.id in (:ids)
+                          and not exists (select 1 from user_identities ui where ui.user_id = u.id)
+                        """.formatted(STATUS))
+                .param("ids", List.copyOf(userIds))
+                .query((rs, rowNum) -> {
+                    String status = rs.getString("status");
+                    String emailStatus = rs.getString("email_status");
+                    return new StoredStudentInvitation(
+                            rs.getObject("user_id", UUID.class),
+                            status == null ? null : InvitationStatus.valueOf(status),
+                            nullableInstant(rs, "expires_at"),
+                            emailStatus == null
+                                    ? null
+                                    : new StoredStudentInvitation.LatestEmail(
+                                            InvitationEmailStatus.valueOf(emailStatus),
+                                            instant(rs, "requested_at"),
+                                            new UserName(
+                                                    rs.getObject("requester_id", UUID.class),
+                                                    rs.getString("requester_email"),
+                                                    rs.getString("requester_first_name"),
+                                                    rs.getString("requester_last_name")),
+                                            nullableInstant(rs, "finished_at")));
+                })
+                .list();
     }
 
     public Optional<StoredInvitation> find(UUID id) {

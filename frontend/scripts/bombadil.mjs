@@ -437,10 +437,14 @@ function readTrace(file) {
     allowFailure: true,
   });
   if (result.status !== 0) return [];
-  return result.stdout
-    .split('\n')
-    .filter(Boolean)
-    .map((line) => JSON.parse(line));
+  return (
+    result.stdout
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line))
+      // Bombadil 0.8.1 may end a trace with a time-limited action record that has no metadata.
+      .filter((record) => record.metadata)
+  );
 }
 
 /** One key per property, and per axe rule for the axe property, with the first state that violated it. */

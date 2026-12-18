@@ -437,6 +437,7 @@ public class TrackService {
             case TrackChange.StudentEnrolled(var userId, var _, var _) -> userId;
             case TrackChange.EnrollmentEnded(var userId, var _, var _, var _) -> userId;
             case TrackChange.EnrollmentReturned(var userId) -> userId;
+            case TrackChange.StudentSignedIn(var userId) -> userId;
             case TrackChange.EnrollmentMentorAssigned(var userId, var _) -> userId;
             case TrackChange.EnrollmentMentorRemoved(var userId, var _) -> userId;
             case TrackChange.EnrollmentCohortChanged(var userId, var _, var _) -> userId;

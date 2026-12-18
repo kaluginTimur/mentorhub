@@ -15,9 +15,9 @@
 --                                              e300 invitation revoked, e400 email requested (number of the email),
 --                                              e500 the roles of Daniel Kim
 --
--- The audit history is consistent with the data: every user except the bootstrapped administrator and the students who
--- have not signed in joined by an accepted invitation, and the current status, roles and profile are the result of the
--- entries about the user.
+-- The audit history is consistent with the data: every user except the bootstrapped administrator and the new students
+-- a coordinator created (ENR-19) joined by an accepted invitation, and the current status, roles and profile are the
+-- result of the entries about the user.
 -- Times inside the details are relative to the start like the time columns, and are taken from the rows they describe:
 -- the new expiry of a link is the expires_at of its invitation (DEV-2.1 leaves times out of the comparison).
 
@@ -191,11 +191,16 @@ from users;
 
 -- Students who have not signed in yet (ENR-19, INV-22): created by the Coordinator persona as new students of
 -- Software Engineering (enrollments.sql), with the student role and no linked identity, so they are added after the
--- identities above. Ines Moreau has a pending invitation that Cora gave a new link; Theo Brandt's expired; Maya
--- Lindqvist's was revoked by an administrator, so none is open; Arjun, without a last name, was invited by an
--- administrator before Cora enrolled him, which kept that invitation and restarted its expiry; Lena Vogel's was
--- revoked and replaced by an administrator's with the mentor and student roles, which only an administrator handles.
--- Each was created a second before the enrollment of the same request, so the creation comes first in the history.
+-- identities above. The track page shows each state of their invitations (ENR-4) to Cora, the latest email included:
+-- Ines Moreau has a pending invitation whose email was sent, then Cora gave it a new link without one; Theo Brandt's
+-- expired with no email; Maya Lindqvist's was revoked by an administrator, so none is open; Arjun, without a last
+-- name, was invited by an administrator with no email before Cora enrolled him, which kept that invitation and
+-- restarted its expiry; Lena Vogel's was revoked and replaced by an administrator's with the mentor and student roles,
+-- which only an administrator handles; Hugo Lefebvre's email is still queued, Sana Qureshi's failed, and Mateo Rossi's
+-- was skipped: an administrator sent it again a minute before the link expired, and Cora gave a new link afterwards.
+-- Elif Yildiz has signed in since: her identity is linked below, and her first sign-in is in the track's history
+-- (enrollments.sql). Each was created a second before the enrollment of the same request, so the creation comes first
+-- in the history.
 with sample (id, email, first_name, last_name, created_ago) as (
     values ('00000000-0000-4000-a000-000000000154'::uuid, 'ines.moreau@example.com', 'Ines', 'Moreau',
             interval '5 days'),
@@ -203,7 +208,12 @@ with sample (id, email, first_name, last_name, created_ago) as (
            ('00000000-0000-4000-a000-000000000156', 'maya.lindqvist@example.com', 'Maya', 'Lindqvist',
             interval '20 days'),
            ('00000000-0000-4000-a000-000000000157', 'arjun@example.com', 'Arjun', null, interval '2 days'),
-           ('00000000-0000-4000-a000-000000000158', 'lena.vogel@example.com', 'Lena', 'Vogel', interval '12 days')),
+           ('00000000-0000-4000-a000-000000000158', 'lena.vogel@example.com', 'Lena', 'Vogel', interval '12 days'),
+           ('00000000-0000-4000-a000-000000000159', 'hugo.lefebvre@example.com', 'Hugo', 'Lefebvre',
+            interval '15 minutes'),
+           ('00000000-0000-4000-a000-000000000160', 'sana.qureshi@example.com', 'Sana', 'Qureshi', interval '3 days'),
+           ('00000000-0000-4000-a000-000000000161', 'mateo.rossi@example.com', 'Mateo', 'Rossi', interval '9 days'),
+           ('00000000-0000-4000-a000-000000000162', 'elif.yildiz@example.com', 'Elif', 'Yildiz', interval '4 days')),
      inserted as (
          insert into users (id, email, first_name, last_name, status, created_at)
              select id, email, first_name, last_name, 'ACTIVE', now() - created_ago
@@ -212,6 +222,11 @@ insert
 into user_roles (user_id, role)
 select id, 'STUDENT'
 from sample;
+
+-- Elif Yildiz linked her identity by accepting her invitation (invitation 163 below).
+insert into user_identities (id, user_id, issuer, subject)
+values ('00000000-0000-4000-b000-000000000162', '00000000-0000-4000-a000-000000000162',
+        'http://localhost:8180/realms/mentorhub', '00000000-0000-4000-8000-000000000162');
 
 -- Invitations. The token is sample-center-invitation-token- and the number in 12 digits. README.md documents the
 -- link of invitation 1, which the persona Not invited can accept. A link lasts 7 days, the default link lifetime,
@@ -264,8 +279,14 @@ with sample (n, email, created_by, created_ago, link_ago, accepted_ago, revoked_
             'admin@mentorhub.local', interval '4 days', array ['STUDENT']),
            (18, 'lena.vogel@example.com', 'admin@mentorhub.local', interval '4 days' - interval '1 minute', null, null,
             null, null, array ['MENTOR', 'STUDENT']),
+           (19, 'hugo.lefebvre@example.com', 'coordinator@mentorhub.local', interval '15 minutes', null, null, null,
+            null, array ['STUDENT']),
+           (20, 'sana.qureshi@example.com', 'coordinator@mentorhub.local', interval '3 days', null, null, null, null,
+            array ['STUDENT']),
+           (21, 'mateo.rossi@example.com', 'coordinator@mentorhub.local', interval '9 days', interval '1 day', null,
+            null, null, array ['STUDENT']),
 
-           -- Accepted: how every user but the bootstrapped administrator joined.
+           -- Accepted: how every user but the bootstrapped administrator and the new students joined.
            (101, 'mentor@mentorhub.local', 'admin@mentorhub.local', interval '295 days', null,
             interval '294 days', null, null, array ['MENTOR']),
            (102, 'paul.becker@mentorhub.local', 'admin@mentorhub.local', interval '290 days', null,
@@ -390,7 +411,10 @@ with sample (n, email, created_by, created_ago, link_ago, accepted_ago, revoked_
            (161, 'alexandra.konstantinopoulou@students.northbridge-training-academy.example.com',
             'admin@mentorhub.local', interval '42 days', null, interval '41 days', null, null, array ['STUDENT']),
            (162, 'rosa.delgado@example.com', 'admin@mentorhub.local', interval '149 days', null,
-            interval '148 days', null, null, array ['STUDENT'])),
+            interval '148 days', null, null, array ['STUDENT']),
+           -- Elif Yildiz, created by Cora as a new student: accepting linked her identity, with no new user or role.
+           (163, 'elif.yildiz@example.com', 'coordinator@mentorhub.local', interval '4 days', null, interval '3 days',
+            null, null, array ['STUDENT'])),
      inserted as (
          insert into invitations (id, email, created_at, created_by, expires_at, accepted_at, accepted_user_id,
                                   revoked_at, revoked_by, token)
@@ -437,7 +461,16 @@ from (values (1, 1, 'CREATED', 'admin@mentorhub.local', interval '1 day', 'SENT'
              (10, 11, 'CREATED', 'admin@mentorhub.local', interval '30 days', 'SKIPPED',
               interval '2 minutes 5 seconds', null),
              -- Ines Moreau's, requested by Cora with the new student; her new link sent none.
-             (11, 13, 'CREATED', 'coordinator@mentorhub.local', interval '5 days', 'SENT', interval '3 seconds', null))
+             (11, 13, 'CREATED', 'coordinator@mentorhub.local', interval '5 days', 'SENT', interval '3 seconds', null),
+             -- Of the new students Cora created with an email: Hugo Lefebvre's stays QUEUED, as invitation 2's does.
+             (12, 19, 'CREATED', 'coordinator@mentorhub.local', interval '15 minutes', 'QUEUED', null, null),
+             (13, 20, 'CREATED', 'coordinator@mentorhub.local', interval '3 days', 'FAILED', interval '5 seconds',
+              'Mail server connection failed: Couldn''t connect to host, port: localhost, 1025, timeout: 5000'),
+             -- Mateo Rossi's first link expired two days ago; the email an administrator asked for a minute before was
+             -- delivered after it and skipped. Cora's new link a day later sent none, so it is still the latest.
+             (14, 21, 'CREATED', 'coordinator@mentorhub.local', interval '9 days', 'SENT', interval '3 seconds', null),
+             (15, 21, 'RESENT', 'admin@mentorhub.local', interval '2 days 1 minute', 'SKIPPED',
+              interval '2 minutes 5 seconds', null))
          as s (n, invitation, reason, requested_by, requested_ago, status, finished_after, failure)
          join users requester on requester.email = s.requested_by;
 
@@ -490,7 +523,7 @@ select ('00000000-0000-4000-e300-' || right(id::text, 12))::uuid,
 from invitations
 where revoked_at is not null;
 
--- The new links of invitations 5 and 13, and the expiry of invitation 16 restarted by enrolling Arjun, each expiring at
+-- The new links of invitations 5, 13 and 21, and the expiry of invitation 16 restarted by enrolling Arjun, each expiring at
 -- the invitation's expires_at, a link lifetime after the change. The application writes the expiry as
 -- Instant.toString(): UTC, with no fraction, milliseconds or microseconds, whichever is exact.
 insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
@@ -509,7 +542,8 @@ select ('00000000-0000-4000-e000-' || lpad(s.n::text, 12, '0'))::uuid,
            || 'Z')
 from (values (20, 5, 'admin@mentorhub.local', 'INVITATION_LINK_REISSUED'),
              (28, 13, 'coordinator@mentorhub.local', 'INVITATION_LINK_REISSUED'),
-             (29, 16, 'coordinator@mentorhub.local', 'INVITATION_EXTENDED'))
+             (29, 16, 'coordinator@mentorhub.local', 'INVITATION_EXTENDED'),
+             (40, 21, 'coordinator@mentorhub.local', 'INVITATION_LINK_REISSUED'))
          as s (n, invitation, actor, action)
          join invitations i on i.id = ('00000000-0000-4000-c000-' || lpad(s.invitation::text, 12, '0'))::uuid
          cross join lateral (select i.expires_at at time zone 'UTC' as expiry,
@@ -529,9 +563,10 @@ select ('00000000-0000-4000-e000-' || lpad((30 + row_number() over (order by u.i
                                             'roles', jsonb_build_array('STUDENT')))
 from users u
          join users coordinator on coordinator.email = 'coordinator@mentorhub.local'
-where u.id between '00000000-0000-4000-a000-000000000154' and '00000000-0000-4000-a000-000000000158';
+where u.id between '00000000-0000-4000-a000-000000000154' and '00000000-0000-4000-a000-000000000162';
 
--- A first acceptance created the user and linked the identity; a later one is written below.
+-- A first acceptance created the user and linked the identity, unless a coordinator had created the user; a later one
+-- and that one are written below.
 insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
 select ('00000000-0000-4000-e200-' || right(i.id::text, 12))::uuid,
        i.accepted_at,
@@ -556,7 +591,27 @@ where i.accepted_at is not null
   and not exists (select 1
                   from invitations earlier
                   where earlier.accepted_user_id = i.accepted_user_id
-                    and earlier.accepted_at < i.accepted_at);
+                    and earlier.accepted_at < i.accepted_at)
+  and i.id <> '00000000-0000-4000-c000-000000000163';
+
+-- Elif Yildiz, created by Cora with the student role, accepts: only her identity is linked.
+insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
+select ('00000000-0000-4000-e200-' || right(i.id::text, 12))::uuid,
+       i.accepted_at,
+       i.accepted_user_id,
+       'USER_INVITATION_ACCEPTED',
+       'USER',
+       i.accepted_user_id,
+       jsonb_build_object(
+               'invitationId', i.id,
+               'invitedBy', i.created_by,
+               'userCreated', false,
+               'identityLinked', true,
+               'enabled', false,
+               'rolesAdded', '[]'::jsonb,
+               'rolesRemoved', '[]'::jsonb)
+from invitations i
+where i.id = '00000000-0000-4000-c000-000000000163';
 
 -- Helen Park, disabled as a graduate, accepts an invitation as a mentor: enabled with exactly its roles.
 insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
