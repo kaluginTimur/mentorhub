@@ -2,6 +2,8 @@ package com.mentorhub.users;
 
 import java.net.URI;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -66,6 +68,15 @@ public interface StudentInvitations {
     ReissuedLink reissue(UUID actorUserId, UUID studentId, boolean sendEmail);
 
     /**
+     * The invitation of each of the students who have no linked identity (ENR-4): the open invitation for their email,
+     * whoever created it and whatever roles it grants, with its latest email, or that none is open. Students with a
+     * linked identity, and ids no user has, are left out. Read for all of them at once; reads only and takes no lock.
+     *
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    Map<UUID, StudentInvitation> invitationsOf(Collection<UUID> studentIds);
+
+    /**
      * A new student's profile and email, as {@link #validate} returns them.
      *
      * @param email trimmed, compared ignoring case
@@ -84,6 +95,47 @@ public interface StudentInvitations {
      * @param invitationReused whether an open invitation for the email was used instead of a new one
      */
     record InvitedStudent(UUID userId, URI link, Instant expiresAt, boolean invitationReused) {}
+
+    /**
+     * The invitation of a student who has not signed in.
+     *
+     * @param expiresAt {@code null} when none is open
+     * @param lastEmail the latest email requested for the open invitation; {@code null} when none is open or no email
+     *     was requested
+     */
+    record StudentInvitation(
+            StudentInvitationStatus status,
+            @Nullable Instant expiresAt,
+            @Nullable InvitationEmail lastEmail) {}
+
+    enum StudentInvitationStatus {
+        PENDING,
+        EXPIRED,
+        /** No invitation for the student's email is open. */
+        NONE
+    }
+
+    /**
+     * The latest email of an invitation (IEM-9); never the failure reason.
+     *
+     * @param requestedBy {@code users.id} of who requested it
+     * @param requestedByName their name as it is now: first and last name joined by a space, or the email when both
+     *     are missing
+     * @param finishedAt {@code null} while {@link InvitationEmailStatus#QUEUED}
+     */
+    record InvitationEmail(
+            InvitationEmailStatus status,
+            Instant requestedAt,
+            UUID requestedBy,
+            String requestedByName,
+            @Nullable Instant finishedAt) {}
+
+    enum InvitationEmailStatus {
+        QUEUED,
+        SENT,
+        FAILED,
+        SKIPPED
+    }
 
     /** The link of a pending invitation, with the email it is for. */
     record StudentLink(URI link, String email, Instant expiresAt) {}

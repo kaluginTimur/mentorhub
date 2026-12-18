@@ -60,8 +60,8 @@ Taken from the mockup, variant A.
 | T0 Mockup of the invitation state in the rows | ENR-7 | ui-designer | done |
 | T1 Contract and stubs (backend and frontend builds green, generated types), schema check | (all, shape) | backend-dev | done |
 | T2 Red tests | ENR-4.6, ENR-4.7, ENR-6.5, ENR-6.6, AUD-7, ENR-7 | test-engineer | done |
-| T3 Backend: the invitation in the enrollments list | ENR-4, ENR-4.6, ENR-4.7 | backend-dev | pending |
-| T4 Backend: the first sign-in in the track's history | ENR-6, ENR-6.5, ENR-6.6, AUD-7 | backend-dev | pending |
+| T3 Backend: the invitation in the enrollments list | ENR-4, ENR-4.6, ENR-4.7 | backend-dev | done |
+| T4 Backend: the first sign-in in the track's history | ENR-6, ENR-6.5, ENR-6.6, AUD-7 | backend-dev | done |
 | T5 Backend: sample center: students who have not signed in with each email outcome (queued, sent, failed, skipped, none), expired, none open, and a student whose sign-in is in the track's history | — | backend-dev | pending |
 | T6 Frontend: the invitation state in the rows, the history text | ENR-7, TRK-7 text | frontend-dev | pending |
 
@@ -77,11 +77,13 @@ Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" 
 - T1 → T5: sample rows: `action = 'TRACK_STUDENT_SIGNED_IN'`, `subject_type = 'TRACK'`, details `{"userId": ...}`, the student as the actor.
 - T1 → T6: replace the placeholder `${user} signed in` in `track-history-text.ts`; its spec has no case for the new action yet.
 - T2: red tests: backend `enrollments/internal/web/EnrollmentInvitationEndpointTests.java` (ENR-4.6, ENR-4.7) and `StudentSignedInHistoryEndpointTests.java` (ENR-6.5, ENR-6.6 with a positive control; AUD-7 row through ENR-6.5); frontend `enrollments/track-enrollments-invitation.spec.ts` (four tests without an id, group found by `role=group` named "Invitation", times in `Asia/Yekaterinburg`; one test feeds an invitation to a viewer who may not enroll and expects the client to hide it) and a detail test in `track-history-text.spec.ts` (green already on T1's placeholder). No existing id test changed. `trace`: 371 of 371.
+- T3/T4: the first sign-in reaches `enrollments` through `users.FirstSignIns`, a callback interface called inside the acceptance's transaction (Modulith events run after commit, which could not give both entries or neither); `FirstSignInRecorder` relies on the student's row lock the acceptance holds. Every `TrackEnrollment` answer carries the invitation, so the `enrollment` in `enrollNewStudent`'s answer has a `PENDING` one.
+- T3 → T5: no identity row means not signed in; a `TRACK_STUDENT_SIGNED_IN` row (`subject_type 'TRACK'`, the student as actor, details `{"userId": ...}`) derived with `insert ... select` next to the student's `USER_INVITATION_ACCEPTED` entry with `identityLinked: true`, at the same time; the student needs a linked identity and an accepted invitation.
 - T0 → T6: on the phone the student cell needs a right padding of about 48 px so the 44 px actions menu never overlaps a long name; the designer's "Cora Coordinator" is a placeholder name.
 
 ## Red tests
 
-Commit: <the commit holding the requirements, the contract, this plan and the red tests>
+Commit: 297b08c
 
 ## Decisions
 
@@ -96,6 +98,7 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 - 2026-12-19: Review of the requirements: findings 1 to 4 applied (a removed coordinator in ENR-4.7, "none is open" part of the invitation and not a mark, ENR-6 cites ENR-19 and INV-12, the email line only when email is enabled); "перечни без USERS_READ не трогай".
 - 2026-12-19 (coordinator, under the note at the top): mockup variant A of `.screens/who-has-signed-in/mockups/track-enrollments.html`, the designer's recommendation: everything the coordinator needs is in the row with no click, as plain text in the pattern of the invitations list; B (chips and a popover) and C (a collapsible summary) hide who and when behind a click. The designer's two questions taken as it recommended: no hint such as "Use New link" on a failed or expired state (the row's menu has "New link"); the invitations list's wording with "Invitation" in front ("Invitation expired <date>").
 - 2026-12-19: No scenario for the invitation state in the rows (ENR-7): "это же визуальный элемент. мы не пишем требования к дизайну сайта, нет?"; the four frontend tests stay detail tests without an id.
+- 2026-12-19: For `/usage-review`: "да, отметь это для usage-review". The ENR-7 question came from the plan, not from the requirements: the coordinator put ENR-7, a requirement without scenarios, in T2's Scenarios column and briefed tests of "ENR-7's invitation state", so `test-engineer` looked for an id `trace` refuses and proposed a scenario for a visual element, which cost an owner's stop. Lesson for the plan template or the feature skill: the Scenarios column names scenarios only, and a requirement covered by detail tests is written as such (e.g. "ENR-7, no scenario: detail tests").
 - 2026-12-18: The UI stays minimal (roadmap item "The track page reorganized"): a compact status line under the "not signed in" mark, no new column.
 
 ## Handover
@@ -121,3 +124,4 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 | ui-designer | definition default | a64e84b2fe3a0ab9b | plan: T0 mockup (finished at 193k; a fresh one for any further round) |
 | backend-dev | definition default | a764d3c239ac38bf5 | plan: T1 |
 | test-engineer | definition default | a5cd3c8789a0a938f | tests: T2 |
+| backend-dev | definition default | a764d3c239ac38bf5 | implementation: T3, T4 (finished at 150k) |

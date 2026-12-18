@@ -24,6 +24,7 @@ import com.mentorhub.users.StudentInvitations;
 import com.mentorhub.users.StudentInvitations.InvitedStudent;
 import com.mentorhub.users.StudentInvitations.NewStudent;
 import com.mentorhub.users.StudentInvitations.ReissuedLink;
+import com.mentorhub.users.StudentInvitations.StudentInvitation;
 import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.UserDirectory;
 import com.mentorhub.users.UserEnrollmentHistory;
@@ -118,6 +119,8 @@ public class EnrollmentService {
      * @param mentorId narrows to the enrollments the user leads (ENR-15); {@code null} for all
      * @param cohortId narrows to the enrollments in the cohort (ENR-4); a cohort of another track, or an id no cohort
      *     has, gives an empty page; {@code null} for all
+     * @return with the invitation of each student of an active enrollment who has not signed in when the caller may
+     *     enroll on the track (ENR-1), read for the page at once
      */
     @Transactional(readOnly = true)
     public ResultPage<TrackEnrollmentItem> listOfTrack(
@@ -143,6 +146,9 @@ public class EnrollmentService {
         int to = (int) Math.min((long) from + size, all.size());
         List<StoredEnrollment> onPage = all.subList(from, to);
         Map<UUID, List<LeadingMentor>> mentors = leadingMentors(onPage);
+        Map<UUID, StudentInvitation> invitations = EnrollmentRules.mayEnroll(tracks, currentUser.currentUser(), trackId)
+                ? invitations(onPage, studentOf.subList(from, to))
+                : Map.of();
         Map<UUID, StoredCohort> cohortById = cohorts.findAll(onPage.stream()
                 .map(StoredEnrollment::cohortId)
                 .filter(Objects::nonNull)
@@ -154,7 +160,8 @@ public class EnrollmentService {
                     enrollment,
                     studentOf.get(from + i),
                     namedCohort(cohortById, enrollment.cohortId()),
-                    mentors.getOrDefault(enrollment.id(), List.of())));
+                    mentors.getOrDefault(enrollment.id(), List.of()),
+                    enrollment.status() == EnrollmentStatus.ACTIVE ? invitations.get(enrollment.studentId()) : null));
         }
         return new ResultPage<>(items, page, size, all.size());
     }
@@ -593,6 +600,7 @@ public class EnrollmentService {
                 .collect(Collectors.toMap(TrackSummary::id, Function.identity()));
     }
 
+    /** For the answer of a change, whose caller may enroll on the track: with the invitation, as ENR-4 says. */
     private TrackEnrollmentItem item(StoredEnrollment enrollment) {
         DirectoryUser student = users.findUsers(List.of(enrollment.studentId())).getFirst();
         UUID cohortId = enrollment.cohortId();
@@ -600,7 +608,23 @@ public class EnrollmentService {
                 enrollment,
                 student,
                 cohortId == null ? null : namedCohort(cohorts.findAll(List.of(cohortId)), cohortId),
-                leadingMentors(List.of(enrollment)).getOrDefault(enrollment.id(), List.of()));
+                leadingMentors(List.of(enrollment)).getOrDefault(enrollment.id(), List.of()),
+                invitations(List.of(enrollment), List.of(student)).get(student.id()));
+    }
+
+    /**
+     * The invitations of the students of the active enrollments who have not signed in, by student; {@code students}
+     * holds the student of each enrollment, in the same order.
+     */
+    private Map<UUID, StudentInvitation> invitations(List<StoredEnrollment> list, List<DirectoryUser> students) {
+        Set<UUID> notSignedIn = new HashSet<>();
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i).status() == EnrollmentStatus.ACTIVE
+                    && !students.get(i).signedIn()) {
+                notSignedIn.add(students.get(i).id());
+            }
+        }
+        return notSignedIn.isEmpty() ? Map.of() : studentInvitations.invitationsOf(notSignedIn);
     }
 
     /**
@@ -722,7 +746,8 @@ public class EnrollmentService {
             StoredEnrollment enrollment,
             DirectoryUser student,
             @Nullable NamedCohort cohort,
-            List<LeadingMentor> mentors) {
+            List<LeadingMentor> mentors,
+            @Nullable StudentInvitation invitation) {
         return new TrackEnrollmentItem(
                 enrollment.id(),
                 student,
@@ -731,7 +756,8 @@ public class EnrollmentService {
                 enrollment.endDate(),
                 enrollment.outcome(),
                 cohort,
-                mentors);
+                mentors,
+                invitation);
     }
 
     // An enrollment's cohort is a stored cohort: the foreign key keeps it from being deleted.

@@ -49,6 +49,14 @@ public interface TrackEnrollmentHistory {
     void recordEnrollmentReturned(UUID actorUserId, UUID trackId, UUID studentId);
 
     /**
+     * Records that accepting an invitation linked the first sign-in identity of the student of an active enrollment on
+     * the track, in the caller's transaction; the student is the actor.
+     *
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    void recordStudentSignedIn(UUID trackId, UUID studentId);
+
+    /**
      * Records that the mentor was assigned to the student's enrollment on the track, in the caller's transaction.
      *
      * @param actorUserId {@code users.id} of who assigned the mentor
