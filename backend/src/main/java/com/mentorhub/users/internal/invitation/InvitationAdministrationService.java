@@ -32,7 +32,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -44,8 +43,8 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Email requests: stored, audited and published as
  * {@link InvitationEmailRequested} in the changing transaction; {@link InvitationEmailSender} sends them after the
- * commit. Whether email is enabled is checked after the invitation's own errors, so a refused request rolls back
- * the whole change.
+ * commit. They are requested after the invitation's own errors (IEM-5), and {@link InvitationEmailRequests} checks
+ * whether email is enabled, so a refused request rolls back the whole change.
  */
 @Service
 public class InvitationAdministrationService {
@@ -126,8 +125,7 @@ public class InvitationAdministrationService {
         UUID invitationId = insert(validEmail, token, callerId, invitedRoles);
         auditTrail.created(callerId, invitationId, validEmail, invitedRoles);
         if (sendEmail) {
-            // After the insert, which decides invitation-exists; the exception rolls the insert back.
-            emailRequests.requireEnabled();
+            // After the insert, which decides invitation-exists; a refusal rolls the insert back.
             emailRequests.request(invitationId, InvitationEmailReason.CREATED, callerId);
         }
         return new IssuedInvitation(details(load(invitationId)), properties.link(token));
@@ -184,9 +182,6 @@ public class InvitationAdministrationService {
     public IssuedInvitation reissueLink(UUID invitationId, boolean sendEmail) {
         UUID callerId = currentUser.currentUser().id();
         lockOpen(invitationId);
-        if (sendEmail) {
-            emailRequests.requireEnabled();
-        }
         String token = InvitationTokens.newToken();
         invitations.replaceToken(invitationId, token, properties.linkLifetime());
         StoredInvitation invitation = load(invitationId);
@@ -234,22 +229,8 @@ public class InvitationAdministrationService {
             case EXPIRED -> throw expired();
             case ACCEPTED, REVOKED -> throw closed();
         }
-        emailRequests.requireEnabled();
-        if (emailRequests.isQueued(invitationId)) {
-            throw emailQueued();
-        }
-        try {
-            emailRequests.request(invitationId, InvitationEmailReason.RESENT, callerId);
-        } catch (DuplicateKeyException e) {
-            // Not expected while the invitation row is locked; the aborted transaction can only roll back.
-            throw emailQueued();
-        }
+        emailRequests.requestAgain(invitationId, InvitationEmailReason.RESENT, callerId);
         return details(load(invitationId));
-    }
-
-    private static ConflictException emailQueued() {
-        return new ConflictException(
-                InvitationProblems.EMAIL_QUEUED, "An email for this invitation is already queued.");
     }
 
     private static ConflictException expired() {

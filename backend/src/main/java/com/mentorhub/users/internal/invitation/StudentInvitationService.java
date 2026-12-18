@@ -103,8 +103,7 @@ class StudentInvitationService implements StudentInvitations {
         Issued issued =
                 open.isPresent() ? extend(actorUserId, open.get().id()) : createOrExtend(actorUserId, student.email());
         if (sendEmail) {
-            // After the conflicts of the user and the invitation (IEM-5); the exception rolls everything back.
-            emailRequests.requireEnabled();
+            // After the conflicts of the user and the invitation (IEM-5); a refusal rolls everything back.
             if (issued.reused()) {
                 // The link has not changed, so the email sends the current link again.
                 emailRequests.requestUnlessQueued(issued.invitationId(), InvitationEmailReason.RESENT, actorUserId);
@@ -147,9 +146,6 @@ class StudentInvitationService implements StudentInvitations {
             if (open.isPresent()) {
                 lockAndCheckStudent(studentId);
                 requireOnlyStudentRole(open.get());
-                if (sendEmail) {
-                    emailRequests.requireEnabled();
-                }
                 UUID invitationId = open.get().id();
                 String token = InvitationTokens.newToken();
                 invitations.replaceToken(invitationId, token, properties.linkLifetime());
@@ -168,9 +164,6 @@ class StudentInvitationService implements StudentInvitations {
             if (inserted.isPresent()) {
                 // A refusal below rolls the insert back with the caller's transaction.
                 lockAndCheckStudent(studentId);
-                if (sendEmail) {
-                    emailRequests.requireEnabled();
-                }
                 invitationAuditTrail.created(actorUserId, inserted.get(), email, roles);
                 if (sendEmail) {
                     emailRequests.request(inserted.get(), InvitationEmailReason.CREATED, actorUserId);
