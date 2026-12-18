@@ -22,7 +22,8 @@ public enum TrackAuditAction {
     TRACK_COHORT_DELETED(TrackChange.CohortDeleted.class),
     TRACK_ENROLLMENT_COHORT_CHANGED(TrackChange.EnrollmentCohortChanged.class),
     TRACK_COHORT_MENTOR_ASSIGNED(TrackChange.CohortMentorAssigned.class),
-    TRACK_COHORT_MENTOR_REMOVED(TrackChange.CohortMentorRemoved.class);
+    TRACK_COHORT_MENTOR_REMOVED(TrackChange.CohortMentorRemoved.class),
+    TRACK_STUDENT_SIGNED_IN(TrackChange.StudentSignedIn.class);
 
     public static final String SUBJECT_TYPE = "TRACK";
 
