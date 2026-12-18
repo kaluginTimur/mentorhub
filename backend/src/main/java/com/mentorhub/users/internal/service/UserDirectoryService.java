@@ -141,7 +141,8 @@ class UserDirectoryService implements UserDirectory {
                 name(user.id(), user.email(), user.firstName(), user.lastName()),
                 user.email(),
                 user.status() == UserStatus.DISABLED,
-                storedRoles.roles(user.roleNames()));
+                storedRoles.roles(user.roleNames()),
+                user.signedIn());
     }
 
     private static String name(UUID id, String email, @Nullable String firstName, @Nullable String lastName) {

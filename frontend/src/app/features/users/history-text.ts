@@ -72,6 +72,12 @@ export function describeEntry(entry: HistoryEntry): string {
       }
       return parts.join('; ');
     }
+    case 'USER_CREATED': {
+      const added = (entry.rolesAdded ?? []).map((r) => ROLE_LABELS[r]);
+      return added.length > 0
+        ? `Created by enrollment; roles added: ${added.join(', ')}`
+        : 'Created by enrollment';
+    }
     case 'USER_TRACK_COORDINATOR_ADDED':
       return `Named a coordinator of ${trackName(entry)}`;
     case 'USER_TRACK_COORDINATOR_REMOVED':

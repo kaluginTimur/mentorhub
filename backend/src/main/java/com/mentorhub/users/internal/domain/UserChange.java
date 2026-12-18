@@ -115,6 +115,25 @@ public sealed interface UserChange {
         }
     }
 
+    /**
+     * The user was created as a new student (ENR-19), with the profile and the roles they were created with. Role names
+     * as stored; a reader keeps only the roles it knows.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Created(String email, String firstName, @Nullable String lastName, List<String> roles)
+            implements UserChange {
+        public Created {
+            Objects.requireNonNull(email, "email");
+            Objects.requireNonNull(firstName, "firstName");
+            roles = List.copyOf(roles);
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_CREATED;
+        }
+    }
+
     /** The user was named a coordinator of the track, given with its code and name at that moment. */
     record TrackCoordinatorAdded(HistoryTrack track) implements UserChange {
         public TrackCoordinatorAdded {

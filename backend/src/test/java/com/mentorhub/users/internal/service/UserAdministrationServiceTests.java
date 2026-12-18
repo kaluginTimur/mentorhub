@@ -623,7 +623,7 @@ class UserAdministrationServiceTests {
         }
 
         @Test
-        @DisplayName("USR-10.1 An acceptance entry names the administrator who invited")
+        @DisplayName("USR-10.1 An acceptance entry names the person who invited")
         void invitationAcceptedEntryHasTheInviterAndKnownRoles() {
             UUID user = user("b@x.test", "B", "B", UserStatus.ACTIVE);
             UUID invitation = UUID.fromString("5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d");

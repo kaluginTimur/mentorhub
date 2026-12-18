@@ -38,7 +38,8 @@ public class UserRepository {
             Arrays.stream(Role.values()).map(Role::name).toList();
 
     private static final String SUMMARY_SELECT = """
-            select u.id, u.email, u.first_name, u.last_name, u.status
+            select u.id, u.email, u.first_name, u.last_name, u.status,
+                   exists (select 1 from user_identities ui where ui.user_id = u.id) as signed_in
             from users u
             """;
 
@@ -136,6 +137,13 @@ public class UserRepository {
                 .optional();
     }
 
+    public boolean hasIdentity(UUID userId) {
+        return jdbc.sql("select exists (select 1 from user_identities where user_id = :id)")
+                .param("id", userId)
+                .query(Boolean.class)
+                .single();
+    }
+
     public boolean exists(UUID userId) {
         return jdbc.sql("select exists (select 1 from users where id = :id)")
                 .param("id", userId)
@@ -175,10 +183,7 @@ public class UserRepository {
         String where = where(search, params);
         params.put("limit", limit);
         params.put("offset", offset);
-        List<StoredUserSummary> users = jdbc.sql("""
-                        select u.id, u.email, u.first_name, u.last_name, u.status
-                        from users u
-                        """ + where + """
+        List<StoredUserSummary> users = jdbc.sql(SUMMARY_SELECT + where + """
                         order by lower(u.last_name) asc nulls last, lower(u.first_name) asc nulls last,
                                  lower(u.email), u.id
                         limit :limit offset :offset
@@ -436,11 +441,13 @@ public class UserRepository {
                 .optional();
     }
 
-    public Optional<UUID> findActiveUserIdByEmail(String email) {
-        return jdbc.sql("select id from users where lower(email) = lower(:email) and status = 'ACTIVE'")
-                .param("email", email)
-                .query(UUID.class)
-                .optional();
+    /** An active user with the email (ignoring case) to whom a sign-in identity is linked. */
+    public Optional<UUID> findActiveLinkedUserIdByEmail(String email) {
+        return jdbc.sql("""
+                        select u.id from users u
+                        where lower(u.email) = lower(:email) and u.status = 'ACTIVE'
+                          and exists (select 1 from user_identities ui where ui.user_id = u.id)
+                        """).param("email", email).query(UUID.class).optional();
     }
 
     /** Returns the number of inserted rows: 0 when the identity is already linked to any user. */
@@ -537,6 +544,7 @@ public class UserRepository {
                 rs.getString("first_name"),
                 rs.getString("last_name"),
                 UserStatus.valueOf(rs.getString("status")),
+                rs.getBoolean("signed_in"),
                 List.of());
     }
 
@@ -560,6 +568,7 @@ public class UserRepository {
                         user.firstName(),
                         user.lastName(),
                         user.status(),
+                        user.signedIn(),
                         roles.getOrDefault(user.id(), List.of())))
                 .toList();
     }

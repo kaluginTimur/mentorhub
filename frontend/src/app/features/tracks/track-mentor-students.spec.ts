@@ -41,6 +41,7 @@ function students(count: number, prefix = 'Student'): TrackEnrollment[] {
         email: `${prefix.toLowerCase()}${i + 1}@example.com`,
         disabled: false,
         studentRole: true,
+        signedIn: true,
       },
     }),
   );
@@ -214,6 +215,23 @@ describe('the students of the mentors on the track page', () => {
     await vi.waitFor(() => expect(text(element)).toContain('Student 01'));
     expect(text(element)).not.toContain('No student role');
     expect(text(element)).toContain('Disabled');
+  });
+
+  it('shows the mark "Not signed in yet" under a mentor, for a student who has not signed in and only on an active enrollment', async () => {
+    const list = students(3);
+    list[0].student.signedIn = false;
+    list[1].student.signedIn = false;
+    list[1].status = 'ENDED';
+    list[1].endDate = '2026-11-01';
+    list[1].outcome = 'GRADUATED';
+    leads(list);
+    const { element, expand } = await open();
+
+    await expand('Mia Mentor');
+
+    await vi.waitFor(() => expect(text(element)).toContain('Student 01'));
+    const marks = text(element).match(/Not signed in yet/g) ?? [];
+    expect(marks).toHaveLength(1);
   });
 
   it('lets several mentors stay open at once', async () => {

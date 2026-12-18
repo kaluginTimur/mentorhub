@@ -68,6 +68,16 @@ public final class TestUsers {
                 .update();
     }
 
+    /** Disables the user with a comment, which the reason {@code OTHER} requires. */
+    public void disable(UUID userId, String reason, String comment) {
+        jdbc.sql("update users set status = 'DISABLED', disabled_reason = :reason, disabled_comment = :comment"
+                        + " where id = :id")
+                .param("reason", reason)
+                .param("comment", comment)
+                .param("id", userId)
+                .update();
+    }
+
     public void assignStoredRole(UUID userId, String role) {
         jdbc.sql("insert into user_roles (user_id, role) values (:userId, :role)")
                 .param("userId", userId)

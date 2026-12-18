@@ -123,11 +123,13 @@ The system SHALL write exactly the entries of the catalog below, at the moment, 
 | `USER_ROLES_CHANGED` | user | An administrator sets roles that differ from the user's current roles, or the end, the return or the start of an enrollment removes or adds the student role (ENR-18) | the administrator, or the person who ended, returned or enrolled | the roles added and the roles removed |
 | `USER_PROFILE_UPDATED` | user | An administrator saves another user's profile, or a user saves their own, and at least one value changes | the person who saved | each changed field (first name, last name, phone) with its old and new value |
 | `USER_BOOTSTRAPPED_ADMIN` | user | The administrator bootstrap changes anything | none (the system) | whether it created the user, linked the sign-in identity, enabled the user and added the administrator role |
-| `USER_INVITATION_ACCEPTED` | user | A person accepts an invitation | the accepting user | the invitation, the administrator who created it, whether the user was created, the identity linked and the user enabled, and the roles added and removed |
-| `INVITATION_CREATED` | invitation | An administrator creates an invitation | the administrator | the email and the roles |
-| `INVITATION_LINK_REISSUED` | invitation | An administrator gives an open invitation a new link | the administrator | the new expiry time |
+| `USER_INVITATION_ACCEPTED` | user | A person accepts an invitation | the accepting user | the invitation, the person who created it, whether the user was created, the identity linked and the user enabled, and the roles added and removed |
+| `USER_CREATED` | user | A new student is enrolled (ENR-19) | the person who enrolled | the profile (first name, last name, email) and the roles |
+| `INVITATION_CREATED` | invitation | An administrator creates an invitation, a new student is enrolled (ENR-19), or a new link for a student who has not signed in creates one (INV-22) | the person who created it | the email and the roles |
+| `INVITATION_LINK_REISSUED` | invitation | An administrator gives an open invitation a new link, or a caller gives one to a student who has not signed in (INV-22) | the person who gave it | the new expiry time |
+| `INVITATION_EXTENDED` | invitation | Enrolling a new student uses an open invitation for their email (ENR-19) | the person who enrolled | the new expiry time |
 | `INVITATION_REVOKED` | invitation | An administrator revokes an open invitation | the administrator | none |
-| `INVITATION_EMAIL_REQUESTED` | invitation | An invitation email is requested: with a new invitation, with a new link, or by sending again | the administrator | the reason: created, link reissued or resent |
+| `INVITATION_EMAIL_REQUESTED` | invitation | An invitation email is requested: with a new invitation, a new student included, with a new link, or by sending again | the person who asked | the reason: created, link reissued or resent |
 | `TRACK_CREATED` | track | An administrator creates a track | the administrator | the code and the name |
 | `TRACK_UPDATED` | track | An administrator saves a track and at least one value changes | the administrator | each changed field (code, name) with its old and new value |
 | `TRACK_ARCHIVED` | track | An administrator archives an active track | the administrator | none |

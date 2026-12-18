@@ -278,6 +278,12 @@ public class UserAdministrationService {
                         accepted.enabled(),
                         names(storedRoles.roles(accepted.rolesAdded())),
                         names(storedRoles.roles(accepted.rolesRemoved())));
+            case UserChange.Created created ->
+                new UserChange.Created(
+                        created.email(),
+                        created.firstName(),
+                        created.lastName(),
+                        names(storedRoles.roles(created.roles())));
             default -> change;
         };
     }

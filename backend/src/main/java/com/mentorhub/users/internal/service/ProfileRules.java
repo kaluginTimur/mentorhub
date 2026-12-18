@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  * these rules (user decision), so every profile write goes through here.
  */
 @Component
-class ProfileRules {
+public class ProfileRules {
 
     static final int MAX_NAME_LENGTH = 100;
 
@@ -39,7 +39,8 @@ class ProfileRules {
         return new ValidProfile(firstName, lastName, phone);
     }
 
-    private static @Nullable String name(String field, @Nullable String value, List<FieldViolation> errors) {
+    /** The trimmed name, {@code null} when blank, after adding a violation for {@code field} when it is too long. */
+    public static @Nullable String name(String field, @Nullable String value, List<FieldViolation> errors) {
         String name = TextInput.trimToNull(value);
         if (name != null && TextInput.length(name) > MAX_NAME_LENGTH) {
             errors.add(new FieldViolation(field, "must be at most " + MAX_NAME_LENGTH + " characters"));

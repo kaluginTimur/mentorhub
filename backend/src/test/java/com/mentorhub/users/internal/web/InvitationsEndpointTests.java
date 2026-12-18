@@ -200,6 +200,23 @@ class InvitationsEndpointTests {
     }
 
     @Test
+    @DisplayName("INV-3.5 A user who has not signed in yet does not block")
+    void aUserWhoHasNotSignedInYetDoesNotBlock() {
+        UUID student = users.create(INVITED_EMAIL, UserStatus.ACTIVE, Role.STUDENT);
+        int usersBefore = users.count("users");
+
+        MvcTestResult created = createRequest("IVAN@x.test", "[\"STUDENT\"]");
+
+        assertThat(created).hasStatus(HttpStatus.CREATED);
+        MvcTestResult accepted = accept(tokenOf(created), "stranger", INVITED_EMAIL, true);
+        assertThat(accepted).hasStatusOk();
+        assertThat(body(accepted, "user.id")).isEqualTo(student.toString());
+        assertThat(users.count("users")).isEqualTo(usersBefore);
+        assertThat(users.roles(student)).containsExactly("STUDENT");
+        assertThat(send(HttpMethod.GET, "/api/v1/me", "", "stranger")).hasStatusOk();
+    }
+
+    @Test
     @DisplayName("INV-7.2 An expired invitation is renewed")
     void anExpiredInvitationIsRenewed() {
         InvitationRef expired = create(INVITED_EMAIL, "[]");

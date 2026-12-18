@@ -26,6 +26,7 @@ export function enrolledStudent(overrides: Partial<EnrolledStudent> = {}): Enrol
     email: 'sam@example.com',
     disabled: false,
     studentRole: true,
+    signedIn: true,
     ...overrides,
   };
 }

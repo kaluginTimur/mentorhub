@@ -17,6 +17,7 @@ import { Paginator } from '../../shared/paginator/paginator';
 import { trackLabel } from '../../shared/track-label/track-label';
 import { Unavailable } from '../../shared/unavailable/unavailable';
 import { AssignmentMark } from '../tracks/assignment-mark';
+import { NotSignedInMark } from '../tracks/not-signed-in-mark';
 
 const PAGE_SIZE = 25;
 
@@ -34,6 +35,7 @@ const PAGE_SIZE = 25;
     Unavailable,
     Paginator,
     AssignmentMark,
+    NotSignedInMark,
   ],
   providers: [provideIcons({ lucideUsers })],
   template: `
@@ -72,6 +74,9 @@ const PAGE_SIZE = 25;
                             }
                             @if (!e.student.studentRole) {
                               <app-assignment-mark label="No student role" />
+                            }
+                            @if (e.status === 'ACTIVE' && !e.student.signedIn) {
+                              <app-not-signed-in-mark />
                             }
                             @if (e.throughCohort && e.cohort) {
                               <span hlmBadge variant="outline" class="border-input text-foreground">

@@ -3,13 +3,14 @@ import {
   Component,
   ElementRef,
   afterNextRender,
+  computed,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCopy } from '@ng-icons/lucide';
+import { lucideCopy, lucideInfo } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogFooter, HlmDialogHeader, HlmDialogTitle } from '@spartan-ng/helm/dialog';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -32,7 +33,7 @@ import { Email } from '../../shared/email/email';
     HlmInput,
     HlmLabel,
   ],
-  providers: [provideIcons({ lucideCopy })],
+  providers: [provideIcons({ lucideCopy, lucideInfo })],
   template: `
     <div class="flex flex-col gap-5">
       <div hlmDialogHeader>
@@ -42,21 +43,39 @@ import { Email } from '../../shared/email/email';
       </div>
 
       <div class="space-y-4">
+        @if (enrolledText(); as enrolled) {
+          <p class="text-sm">{{ enrolled }}</p>
+        }
+        @if (reused()) {
+          <p
+            role="status"
+            class="flex items-start gap-2 rounded-lg border border-border bg-mh-info-soft p-3 text-sm text-mh-info-soft-foreground"
+          >
+            <ng-icon name="lucideInfo" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+            <span
+              >An invitation for this email already existed, so it was used instead of a new one.
+              Its link has not changed and is now valid until
+              {{ link().expiresAt | date: 'd MMM y' }}.</span
+            >
+          </p>
+        }
         @if (mode() === 'new' && emailRequested()) {
           <p class="text-sm text-muted-foreground">
-            An email with this link is on its way to <app-email [value]="link().email" />. It
-            expires on {{ link().expiresAt | date: 'd MMM y' }}. You can also copy the link, and
-            copy it again from the invitations list while it is pending.
+            An email with this link is on its way to
+            <app-email [class.font-mono]="mono()" [value]="link().email" />. It expires on
+            {{ link().expiresAt | date: 'd MMM y' }}. You can also copy the link, and copy it again
+            from {{ again() }}.
           </p>
         } @else if (mode() === 'new') {
           <p class="text-sm text-muted-foreground">
-            Send this link to <app-email [value]="link().email" />. It expires on
-            {{ link().expiresAt | date: 'd MMM y' }}. You can copy it again from the invitations
-            list while it is pending.
+            Send this link to
+            <app-email [class.font-mono]="mono()" [value]="link().email" />. It expires on
+            {{ link().expiresAt | date: 'd MMM y' }}. You can copy it again from {{ again() }}.
           </p>
         } @else {
           <p class="text-sm text-muted-foreground">
-            Copy this link and send it to <app-email [value]="link().email" />. It expires on
+            Copy this link and send it to
+            <app-email [class.font-mono]="mono()" [value]="link().email" />. It expires on
             {{ link().expiresAt | date: 'd MMM y' }}.
           </p>
         }
@@ -111,7 +130,20 @@ export class LinkView {
   readonly mode = input<'new' | 'copy'>('new');
   /** The invitation email was requested together with this link. */
   readonly emailRequested = input(false);
+  /** Where the link can be copied again: the invitations page, or the enrollments list (ENR-19). */
+  readonly wording = input<'invitations' | 'enrollments'>('invitations');
+  /** A first line saying who was enrolled, for a new student. */
+  readonly enrolledText = input<string | null>(null);
+  /** An existing invitation was used for the new student (ENR-19.6). */
+  readonly reused = input(false);
   readonly done = output();
+
+  protected readonly mono = computed(() => this.wording() === 'enrollments');
+  protected readonly again = computed(() =>
+    this.wording() === 'enrollments'
+      ? 'the enrollments list while the student has not signed in'
+      : 'the invitations list while it is pending',
+  );
 
   protected async copy(): Promise<void> {
     try {

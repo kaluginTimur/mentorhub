@@ -22,6 +22,7 @@ import { DATE_FORMAT } from '../../shared/date/date-format';
 import { Email } from '../../shared/email/email';
 import { OutcomeBadge } from '../../shared/enrollment-outcome/outcome-badge';
 import { AssignmentMark } from './assignment-mark';
+import { NotSignedInMark } from './not-signed-in-mark';
 
 const PAGE_SIZE = 100;
 /** More students than this get the foot with the way back to the top. */
@@ -42,6 +43,7 @@ const LONG_LIST = 8;
     Avatar,
     Email,
     AssignmentMark,
+    NotSignedInMark,
     OutcomeBadge,
   ],
   providers: [provideIcons({ lucideChevronUp, lucideUsers })],
@@ -150,6 +152,9 @@ const LONG_LIST = 8;
                             @if (e.status === 'ACTIVE' && !e.student.studentRole) {
                               <app-assignment-mark label="No student role" />
                             }
+                            @if (e.status === 'ACTIVE' && !e.student.signedIn) {
+                              <app-not-signed-in-mark />
+                            }
                             @if (through) {
                               <span hlmBadge variant="outline" class="border-input text-foreground">
                                 <ng-icon name="lucideUsers" aria-hidden="true" />
@@ -239,7 +244,9 @@ export class MentorStudents {
 
   /** The student's marks show only on an active enrollment (ENR-7). */
   protected marked(e: TrackEnrollment): boolean {
-    return e.status === 'ACTIVE' && (e.student.disabled || !e.student.studentRole);
+    return (
+      e.status === 'ACTIVE' && (e.student.disabled || !e.student.studentRole || !e.student.signedIn)
+    );
   }
 
   /** The cohort's name when the mentor leads the enrollment only through its cohort (ENR-7). */

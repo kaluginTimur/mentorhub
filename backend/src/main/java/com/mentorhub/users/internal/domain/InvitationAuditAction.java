@@ -8,6 +8,8 @@ public enum InvitationAuditAction {
     INVITATION_CREATED,
     /** Details: {@code expiresAt}, the new expiry. */
     INVITATION_LINK_REISSUED,
+    /** Details: {@code expiresAt}, the new expiry; the link is unchanged (ENR-19). */
+    INVITATION_EXTENDED,
     /** No details. */
     INVITATION_REVOKED,
     /** Details: {@code reason}, an {@link InvitationEmailReason}. */
