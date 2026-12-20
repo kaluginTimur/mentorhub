@@ -76,6 +76,8 @@ For the plan stage: the contract of `/enrollments/{id}/invitation-link` still sa
 - Found outside the change (for the owner): the contract's `additionalProperties: false` is not enforced; unknown body properties are ignored on every operation. backend-dev recommends an issue now and strict binding as a separate change.
 - Verification `all`: PASS (backend 1138 tests, frontend 719 tests, lint, format, build, check-docs, trace 388 of 388).
 
+- 2026-12-20 owner: the unknown-property binding is already an idea in `docs/roadmap.md` (Ideas); nothing to file. The link view shows the link from its start ("исправляем показ ссылки"): `features/invitations/link-view.ts` scrolls the field back to the start after selecting, with an ordinary test in `link-view.spec.ts`; frontend verification PASS (720 tests).
+
 ## Partial work
 
 ## Notes for later tasks
@@ -112,9 +114,9 @@ Commit: the commit "test: red tests for correcting a new student before they sig
 ## Handover
 
 - Waiting for: the owner's acceptance of the final result (report in the conversation: built per requirement, the verification, open items).
-- State: T1 to T4 done, review and re-review done, verification `all` passes; all committed.
+- State: T1 to T4 done, review and re-review done, verification `all` passes; the owner's link-view fix done; all committed.
 - Documents changed: the requirements, contract and plan as in the red-tests commit `ef758eb`; later only `api/openapi.yaml` (`EnrolledStudent.firstName`/`lastName`, their descriptions).
-- Open questions: the unknown-property binding (Notes); the link view field scrolled to the end of the URL (screen run, doubtful).
+- Open questions: none.
 - On acceptance: stage 7: delete the roadmap item, this plan and `.screens/student-before-sign-in/`; no decision or guide passage expected; commit with the usage record; then `/pr`.
 - On remarks: brief the owning agent with them, then re-verify.
 
