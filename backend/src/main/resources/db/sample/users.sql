@@ -193,7 +193,9 @@ from users;
 -- Software Engineering (enrollments.sql), with the student role and no linked identity, so they are added after the
 -- identities above. The track page shows each state of their invitations (ENR-4) to Cora, the latest email included:
 -- Ines Moreau has a pending invitation whose email was sent, then Cora gave it a new link without one; Theo Brandt's
--- expired with no email; Maya Lindqvist's was revoked by an administrator, so none is open; Arjun, without a last
+-- expired with no email; Maya Lindqvist's, for the misspelt email she was enrolled with, was revoked by an
+-- administrator, so none is open, and Cora corrected her email afterwards (ENR-20), which changed only the email; Arjun,
+-- without a last
 -- name, was invited by an administrator with no email before Cora enrolled him, which kept that invitation and
 -- restarted its expiry; Lena Vogel's was revoked and replaced by an administrator's with the mentor and student roles,
 -- which only an administrator handles; Hugo Lefebvre's email is still queued, Sana Qureshi's failed, and Mateo Rossi's
@@ -270,7 +272,8 @@ with sample (n, email, created_by, created_ago, link_ago, accepted_ago, revoked_
             null, null, array ['STUDENT']),
            (14, 'theo.brandt@example.com', 'coordinator@mentorhub.local', interval '10 days', null, null, null, null,
             array ['STUDENT']),
-           (15, 'maya.lindqvist@example.com', 'coordinator@mentorhub.local', interval '20 days', null, null,
+           -- For the email Maya Lindqvist was enrolled with, before Cora corrected it.
+           (15, 'maya.lindkvist@example.com', 'coordinator@mentorhub.local', interval '20 days', null, null,
             'admin@mentorhub.local', interval '6 days', array ['STUDENT']),
            -- Its expiry restarted when Cora enrolled Arjun, two days ago.
            (16, 'arjun@example.com', 'admin@mentorhub.local', interval '6 days', interval '2 days', null, null, null,
@@ -559,7 +562,12 @@ select ('00000000-0000-4000-e000-' || lpad((30 + row_number() over (order by u.i
        'USER_CREATED',
        'USER',
        u.id,
-       jsonb_strip_nulls(jsonb_build_object('email', u.email, 'firstName', u.first_name, 'lastName', u.last_name,
+       -- Maya Lindqvist was created with the email Cora corrected later (entry 41).
+       jsonb_strip_nulls(jsonb_build_object('email', case u.email
+                                                         when 'maya.lindqvist@example.com'
+                                                             then 'maya.lindkvist@example.com'
+                                                         else u.email end,
+                                            'firstName', u.first_name, 'lastName', u.last_name,
                                             'roles', jsonb_build_array('STUDENT')))
 from users u
          join users coordinator on coordinator.email = 'coordinator@mentorhub.local'
@@ -687,7 +695,10 @@ from (values (1, interval '300 days', null, 'USER_BOOTSTRAPPED_ADMIN', 'admin@me
              -- Lily Barnes, disabled by the end of her enrollment 51 days ago (enrollments.sql), enabled after her
              -- appeal.
              (27, interval '20 days', 'admin@mentorhub.local', 'USER_ENABLED', 'lily.barnes@example.com',
-              '{"reason": "EXPELLED"}'))
+              '{"reason": "EXPELLED"}'),
+             -- Cora corrected the email of Maya Lindqvist, whose invitation was no longer open (ENR-20).
+             (41, interval '1 day', 'coordinator@mentorhub.local', 'USER_EMAIL_CHANGED', 'maya.lindqvist@example.com',
+              '{"oldEmail": "maya.lindkvist@example.com", "newEmail": "maya.lindqvist@example.com"}'))
          as s (n, ago, actor, action, subject, details)
          join users subject on subject.email = s.subject
          left join users actor on actor.email = s.actor;

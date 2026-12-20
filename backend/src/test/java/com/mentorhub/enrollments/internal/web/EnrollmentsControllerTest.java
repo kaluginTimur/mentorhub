@@ -95,7 +95,8 @@ class EnrollmentsControllerTest {
     static TrackEnrollmentItem newStudentEnrollmentItem() {
         return new TrackEnrollmentItem(
                 ENROLLMENT_ID,
-                new DirectoryUser(STUDENT_ID, "Ivan", "ivan@example.com", false, Set.of(Role.STUDENT), false),
+                new DirectoryUser(
+                        STUDENT_ID, "Ivan", "ivan@example.com", false, Set.of(Role.STUDENT), false, "Ivan", null),
                 LocalDate.parse("2026-09-01"),
                 EnrollmentStatus.ACTIVE,
                 null,
@@ -142,6 +143,7 @@ class EnrollmentsControllerTest {
                     "student": {
                       "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
                       "name": "Ivan",
+                      "firstName": "Ivan",
                       "email": "ivan@example.com",
                       "disabled": false,
                       "studentRole": true,

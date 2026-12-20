@@ -16,6 +16,7 @@ import com.mentorhub.users.internal.persistence.UserAuditTrail;
 import com.mentorhub.users.internal.persistence.UserRepository;
 import com.mentorhub.users.internal.service.HistoryActor;
 import com.mentorhub.users.internal.service.ProfileRules;
+import com.mentorhub.users.internal.service.ProfileWriter;
 import com.mentorhub.web.ConflictException;
 import com.mentorhub.web.FieldViolation;
 import com.mentorhub.web.Problems;
@@ -23,20 +24,23 @@ import com.mentorhub.web.ValidationException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * New students and their invitations (ENR-19, INV-22). Lock order: the open invitation for the email
+ * New students and their invitations (ENR-19, ENR-20, INV-22). Lock order: the open invitation for the email
  * ({@link InvitationRepository#lockOpenByEmail}), then the new user, the order acceptance takes (the invitation row, then
  * the user row), so the two do not deadlock, except in the case noted in {@code createOrExtend}. Parallel requests for one email are decided by the unique index on the
  * users' email: the later insert waits for the earlier transaction and inserts nothing once it commits.
@@ -47,6 +51,9 @@ class StudentInvitationService implements StudentInvitations {
     // An open invitation that blocks the insert can close before it is read back; then the insert is tried again.
     private static final int CREATE_ATTEMPTS = 3;
 
+    private static final Set<String> KNOWN_ROLES =
+            Arrays.stream(Role.values()).map(Role::name).collect(Collectors.toUnmodifiableSet());
+
     private final UserRepository users;
     private final InvitationRepository invitations;
     private final UserAuditTrail userAuditTrail;
@@ -54,6 +61,7 @@ class StudentInvitationService implements StudentInvitations {
     private final InvitationProperties properties;
     private final InvitationEmailAddress emailAddress;
     private final InvitationEmailRequests emailRequests;
+    private final ProfileWriter profileWriter;
 
     StudentInvitationService(
             UserRepository users,
@@ -62,7 +70,8 @@ class StudentInvitationService implements StudentInvitations {
             InvitationAuditTrail invitationAuditTrail,
             InvitationProperties properties,
             InvitationEmailAddress emailAddress,
-            InvitationEmailRequests emailRequests) {
+            InvitationEmailRequests emailRequests,
+            ProfileWriter profileWriter) {
         this.users = users;
         this.invitations = invitations;
         this.userAuditTrail = userAuditTrail;
@@ -70,6 +79,7 @@ class StudentInvitationService implements StudentInvitations {
         this.properties = properties;
         this.emailAddress = emailAddress;
         this.emailRequests = emailRequests;
+        this.profileWriter = profileWriter;
     }
 
     @Override
@@ -172,7 +182,8 @@ class StudentInvitationService implements StudentInvitations {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public ReissuedLink reissue(UUID actorUserId, UUID studentId, boolean sendEmail) {
-        // The email of a user never changes, so the one read before the locks is the one locked by.
+        // The email changes only by a correction, under the track's lock the caller holds too, so the one read before
+        // the locks is the one locked by.
         String email = users.findUser(studentId).orElseThrow().email();
         for (int attempt = 1; ; attempt++) {
             Optional<StoredInvitation> open = invitations.lockOpenByEmail(email);
@@ -208,6 +219,84 @@ class StudentInvitationService implements StudentInvitations {
                 throw new IllegalStateException("Could not insert an invitation for an email without open ones");
             }
         }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<CorrectedLink> correct(UUID actorUserId, UUID studentId, NewStudent corrected, boolean sendEmail) {
+        String oldEmail = users.findUser(studentId).orElseThrow().email();
+        String newEmail = corrected.email();
+        boolean emailMoves = !oldEmail.equalsIgnoreCase(newEmail);
+        // Both open invitations before the student's row, as acceptance locks its invitation before the user's row;
+        // in the order of the emails, so that two corrections that swap emails do not deadlock.
+        Optional<StoredInvitation> oldOpen = Optional.empty();
+        Optional<StoredInvitation> newOpen = Optional.empty();
+        if (emailMoves && newEmail.toLowerCase(Locale.ROOT).compareTo(oldEmail.toLowerCase(Locale.ROOT)) < 0) {
+            newOpen = invitations.lockOpenByEmail(newEmail);
+            oldOpen = invitations.lockOpenByEmail(oldEmail);
+        } else {
+            oldOpen = invitations.lockOpenByEmail(oldEmail);
+            if (emailMoves) {
+                newOpen = invitations.lockOpenByEmail(newEmail);
+            }
+        }
+        users.lockUser(studentId);
+        StoredUser student = correctableStudent(studentId);
+        if (!student.email().equals(oldEmail)) {
+            throw new IllegalStateException("The email of student " + studentId + " changed without the lock");
+        }
+        oldOpen.ifPresent(StudentInvitationService::requireOnlyStudentRole);
+        if (emailMoves) {
+            if (users.findUserIdByEmail(newEmail).isPresent()) {
+                throw userExists();
+            }
+            newOpen.ifPresent(StudentInvitationService::requireOnlyStudentRole);
+        }
+
+        profileWriter.writeNames(actorUserId, student, corrected.firstName(), corrected.lastName());
+        if (!oldEmail.equals(newEmail)) {
+            try {
+                users.updateEmail(studentId, newEmail);
+            } catch (DuplicateKeyException e) {
+                // A parallel correction or new student committed the email first (ENR-20.9).
+                throw userExists();
+            }
+            userAuditTrail.record(actorUserId, studentId, new UserChange.EmailChanged(oldEmail, newEmail));
+        }
+        if (!emailMoves || oldOpen.isEmpty()) {
+            if (sendEmail) {
+                // As every operation with sendEmail, though no email is requested here (IEM-3).
+                emailRequests.requireEnabled();
+            }
+            return Optional.empty();
+        }
+        invitations.markRevoked(oldOpen.get().id(), actorUserId);
+        invitationAuditTrail.revoked(actorUserId, oldOpen.get().id());
+        Issued issued =
+                newOpen.isPresent() ? extend(actorUserId, newOpen.get().id()) : createOrExtend(actorUserId, newEmail);
+        if (sendEmail) {
+            if (issued.reused()) {
+                emailRequests.requestUnlessQueued(issued.invitationId(), InvitationEmailReason.RESENT, actorUserId);
+            } else {
+                emailRequests.request(issued.invitationId(), InvitationEmailReason.CREATED, actorUserId);
+            }
+        }
+        return Optional.of(new CorrectedLink(issued.link(), issued.expiresAt(), issued.reused()));
+    }
+
+    /**
+     * A student whom whoever may enroll them may correct: no identity, active, the student role and no other role the
+     * running version knows, so that a correction never hands over more access than a student's.
+     */
+    private StoredUser correctableStudent(UUID studentId) {
+        StoredUser student = checkedStudent(studentId);
+        if (student.roleNames().stream()
+                .anyMatch(role -> !role.equals(Role.STUDENT.name()) && KNOWN_ROLES.contains(role))) {
+            throw new ConflictException(
+                    Problems.STUDENT_NOT_ELIGIBLE,
+                    "The student holds another role; only an administrator corrects their account.");
+        }
+        return student;
     }
 
     private void lockAndCheckStudent(UUID studentId) {

@@ -81,7 +81,8 @@ class InvitationEmailRequests {
         }
     }
 
-    private void requireEnabled() {
+    /** @throws ConflictException {@link InvitationProblems#EMAIL_UNAVAILABLE} without a mail server */
+    void requireEnabled() {
         if (!mail.isEnabled()) {
             throw new ConflictException(InvitationProblems.EMAIL_UNAVAILABLE, "Sending email is not available.");
         }

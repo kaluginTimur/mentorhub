@@ -12,9 +12,12 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Stores a validated profile and audits the changed fields; shared by both profile operations. */
+/**
+ * Stores a validated profile and audits the changed fields; shared by both profile operations and the correction of a
+ * student who has not signed in (ENR-20).
+ */
 @Component
-class ProfileWriter {
+public class ProfileWriter {
 
     private final UserRepository users;
     private final UserAuditTrail auditTrail;
@@ -22,6 +25,12 @@ class ProfileWriter {
     ProfileWriter(UserRepository users, UserAuditTrail auditTrail) {
         this.users = users;
         this.auditTrail = auditTrail;
+    }
+
+    /** Sets the names validated by {@link ProfileRules} and keeps the phone; as {@link #write}. */
+    public void writeNames(
+            UUID actorUserId, StoredUser current, @Nullable String firstName, @Nullable String lastName) {
+        write(actorUserId, current, new ValidProfile(firstName, lastName, current.phone()));
     }
 
     /** Call with the user's row locked. Writes nothing when no value changes. */

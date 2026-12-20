@@ -3718,7 +3718,7 @@ components:
         The student of an enrollment. The enrollment stays when the user is later disabled or loses the `STUDENT`
         role.
       additionalProperties: false
-      required: [id, name, email, disabled, studentRole, signedIn]
+      required: [id, name, firstName, email, disabled, studentRole, signedIn]
       properties:
         id:
           type: string
@@ -3728,6 +3728,15 @@ components:
           type: string
           description: First and last name joined by a space, or the email when both are missing.
           examples: [Ivan Sidorov]
+        firstName:
+          type: [string, 'null']
+          description: |
+            The user's first name; `null` when they have none, which a student who has not signed in never has.
+          examples: [Ivan]
+        lastName:
+          type: string
+          description: The user's last name; absent when they have none.
+          examples: [Sidorov]
         email:
           type: string
           examples: [ivan@example.com]

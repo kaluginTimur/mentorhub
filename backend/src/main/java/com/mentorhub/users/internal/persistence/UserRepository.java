@@ -494,6 +494,20 @@ public class UserRepository {
                 .update();
     }
 
+    /**
+     * Sets the user's email. A parallel transaction that gave the email (ignoring case) to another user makes this
+     * wait for it and, once it commits, fail on the unique index.
+     *
+     * @throws org.springframework.dao.DuplicateKeyException when another user has the email; the transaction is then
+     *     aborted
+     */
+    public void updateEmail(UUID userId, String email) {
+        jdbc.sql("update users set email = :email, updated_at = now() where id = :id")
+                .param("id", userId)
+                .param("email", email)
+                .update();
+    }
+
     public void updateProfile(
             UUID userId, @Nullable String firstName, @Nullable String lastName, @Nullable String phone) {
         jdbc.sql("""

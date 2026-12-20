@@ -5,6 +5,7 @@ import com.mentorhub.api.model.CohortCandidate;
 import com.mentorhub.api.model.CohortCandidatePage;
 import com.mentorhub.api.model.CohortMentor;
 import com.mentorhub.api.model.CohortReference;
+import com.mentorhub.api.model.CorrectedEnrolledStudent;
 import com.mentorhub.api.model.EnrolledStudent;
 import com.mentorhub.api.model.EnrollmentCandidate;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
@@ -31,6 +32,7 @@ import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.api.model.TrackReference;
 import com.mentorhub.enrollments.internal.service.CohortCandidateItem;
 import com.mentorhub.enrollments.internal.service.CohortItem;
+import com.mentorhub.enrollments.internal.service.CorrectedStudentItem;
 import com.mentorhub.enrollments.internal.service.MentorCandidateItem;
 import com.mentorhub.enrollments.internal.service.MentoredEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.NamedCohort;
@@ -42,6 +44,7 @@ import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.StudentInvitations;
+import com.mentorhub.users.StudentInvitations.CorrectedLink;
 import com.mentorhub.users.StudentInvitations.ReissuedLink;
 import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.UserContact;
@@ -228,13 +231,27 @@ final class EnrollmentsMapper {
     }
 
     private static EnrolledStudent enrolledStudent(DirectoryUser student) {
-        return new EnrolledStudent(
+        EnrolledStudent dto = new EnrolledStudent(
                 student.id(),
                 student.name(),
+                student.firstName(),
                 student.email(),
                 student.disabled(),
                 student.roles().contains(Role.STUDENT),
                 student.signedIn());
+        dto.setLastName(student.lastName());
+        return dto;
+    }
+
+    static CorrectedEnrolledStudent correctedEnrolledStudent(CorrectedStudentItem item) {
+        CorrectedEnrolledStudent dto = new CorrectedEnrolledStudent(trackEnrollment(item.enrollment()));
+        CorrectedLink link = item.link();
+        if (link != null) {
+            dto.setLink(link.link());
+            dto.setExpiresAt(link.expiresAt().atOffset(ZoneOffset.UTC));
+            dto.setInvitationReused(link.invitationReused());
+        }
+        return dto;
     }
 
     private static TrackReference trackReference(TrackSummary track) {

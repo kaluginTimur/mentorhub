@@ -25,9 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 /**
  * The {@code Enrollments} tag. Parameter names equal the request parameter names, because method validation reports
@@ -102,8 +100,14 @@ class EnrollmentsController implements EnrollmentsApi {
     @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
     public CorrectedEnrolledStudent correctEnrollmentStudent(
             UUID id, EnrolledStudentCorrection enrolledStudentCorrection) {
-        // Stub until the correction is implemented (plan student-before-sign-in, T3).
-        throw new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+        CorrectedEnrolledStudent corrected = EnrollmentsMapper.correctedEnrolledStudent(enrollments.correctStudent(
+                id,
+                enrolledStudentCorrection.getFirstName(),
+                enrolledStudentCorrection.getLastName(),
+                enrolledStudentCorrection.getEmail(),
+                Boolean.TRUE.equals(enrolledStudentCorrection.getSendEmail())));
+        noStore();
+        return corrected;
     }
 
     @Override
