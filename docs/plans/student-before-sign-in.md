@@ -72,6 +72,10 @@ For the plan stage: the contract of `/enrollments/{id}/invitation-link` still sa
 - Screen run 20261220-2002: every state as the requirements say; doubtful: the link field of the link view is scrolled to the end of the URL (as the other link views). Not reached: `invitation-exists`, narrow width, dark theme. All of the developer's manual steps 1 to 8 covered by it (Ines: steps 2 to 5; Arjun: 6; Maya: 6; taken email: 7; Maya's history: 8), so no numbered run.
 - Interaction run 20261220-2012 (`.bombadil/runs/2026-12-20T15-06-47/report.md`): no violation in the new code; repeated ones are the DEV-3 widget (label-content-name-mismatch), the target size of the existing `student-link`, and a tooltip in the Mentors area; singles not checked. No backend restart needed.
 
+- Review (reviewer, base `0490c83`): NON-BLOCKING; all five findings fixed under the owner's go-ahead: (1, major) slice tests of `correctEnrollmentStudent` in `EnrollmentsControllerTest` (403, binding, strict JSON with and without the link, `no-store`); (2) the IEM-3.5 test moved into `NewStudentEmailTests`, `StudentCorrectionEmailTests` deleted; (3) `EnrolledStudent.firstName` description is "`null` when they have none"; (4) the dialog on Signal Forms, the email check shared in `shared/email/email-format.ts` by the correction, new student and invite dialogs; (5) the hint reads "The open invitation is closed and you get an invitation link for the new email." api-lookup confirmed that SQLSTATE 23505 becomes `DuplicateKeyException` (spring-jdbc 7.0.9, `SQLStateSQLExceptionTranslator`). Re-review (sonnet): no findings.
+- Found outside the change (for the owner): the contract's `additionalProperties: false` is not enforced; unknown body properties are ignored on every operation. backend-dev recommends an issue now and strict binding as a separate change.
+- Verification `all`: PASS (backend 1138 tests, frontend 719 tests, lint, format, build, check-docs, trace 388 of 388).
+
 ## Partial work
 
 ## Notes for later tasks
@@ -107,11 +111,12 @@ Commit: the commit "test: red tests for correcting a new student before they sig
 
 ## Handover
 
-- Waiting for: nothing; the owner reviews only the final result (Decisions).
-- State: T1 to T4 done and committed; screen and interaction runs done. Next: the review (reviewer, base `0490c83`), fixes, the verification, the final report.
-- Documents changed (committed in the red-tests commit): `docs/requirements/enrollments.md` (ENR-20, ENR-21, ENR-1, ENR-7.1, Purpose, Known limitations, Out of scope), `invitations.md` (INV-6, INV-22, INV-22.5 removed), `invitation-emails.md` (IEM-2, 3, 3.5, 5, 10), `user-administration.md` (USR-1, USR-8, Out of scope), `audit.md` (AUD-7); `api/openapi.yaml` (`correctEnrollmentStudent`, `EmailChange`, `USER_EMAIL_CHANGED`, INV-22 alignment).
-- Open questions: none.
-- Next step: run reviewer on the branch from `0490c83` with this plan.
+- Waiting for: the owner's acceptance of the final result (report in the conversation: built per requirement, the verification, open items).
+- State: T1 to T4 done, review and re-review done, verification `all` passes; all committed.
+- Documents changed: the requirements, contract and plan as in the red-tests commit `ef758eb`; later only `api/openapi.yaml` (`EnrolledStudent.firstName`/`lastName`, their descriptions).
+- Open questions: the unknown-property binding (Notes); the link view field scrolled to the end of the URL (screen run, doubtful).
+- On acceptance: stage 7: delete the roadmap item, this plan and `.screens/student-before-sign-in/`; no decision or guide passage expected; commit with the usage record; then `/pr`.
+- On remarks: brief the owning agent with them, then re-verify.
 
 ## Agents
 
@@ -125,3 +130,9 @@ Commit: the commit "test: red tests for correcting a new student before they sig
 | frontend-dev | (definition) | ab6554eb2db70dda7 | implementation: T4 |
 | manual-tester | (definition) | ac2fe6cf4e2ccc366 | implementation: screen run |
 | manual-tester | (definition) | a1095a13b952834e7 | implementation: interaction run |
+| reviewer | (definition) | a8803d6ae9bdb646b | review |
+| api-lookup | (definition) | a93326300138685fa | review: DuplicateKeyException |
+| backend-dev | (definition) | ae5694e6398f123be | review fixes |
+| test-engineer | (definition) | a94899a7429db1be6 | review fix: IEM-3.5 move |
+| reviewer | sonnet | a75862054c7a347ee | re-review |
+| verifier | (definition) | a3cc6a1a9d91b2011 | verification all |

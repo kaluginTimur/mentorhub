@@ -1,7 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { FieldTree, FormField, form, submit, validate } from '@angular/forms/signals';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
-import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideCircleAlert } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import {
@@ -14,6 +13,7 @@ import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { CorrectedEnrolledStudent } from '../../core/api/models/corrected-enrolled-student';
 import { InvitationLink } from '../../core/api/models/invitation-link';
+import { emailFormatMessage } from '../../shared/email/email-format';
 import { ClientConfigService } from '../../core/client-config.service';
 import { LinkView } from '../invitations/link-view';
 
@@ -48,9 +48,6 @@ export interface CorrectStudentDialogData {
   ) => Promise<CorrectedEnrolledStudent | boolean | CorrectStudentFieldError>;
 }
 
-const EMAIL_LIMIT = 254;
-const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 /** Corrects the name and email of a student who has not signed in (ENR-21). */
 @Component({
   selector: 'app-correct-student-dialog',
@@ -63,10 +60,9 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     HlmInput,
     HlmLabel,
     HlmCheckbox,
+    FormField,
     LinkView,
-    NgIcon,
   ],
-  providers: [provideIcons({ lucideCircleAlert })],
   template: `
     @if (created(); as c) {
       <app-link-view
@@ -100,25 +96,23 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 hlmInput
                 id="correct-first-name"
                 autocomplete="off"
-                [forceInvalid]="!!firstNameError()"
-                [value]="firstName()"
-                [attr.aria-invalid]="firstNameError() ? 'true' : null"
-                [attr.aria-describedby]="firstNameError() ? 'correct-first-name-error' : null"
-                (input)="firstName.set($any($event.target).value); serverErrors.set({})"
+                [formField]="correctionForm.firstName"
+                [forceInvalid]="shown(correctionForm.firstName)"
+                [attr.aria-invalid]="shown(correctionForm.firstName) ? 'true' : null"
+                [attr.aria-describedby]="
+                  shown(correctionForm.firstName) ? 'correct-first-name-error' : null
+                "
               />
-              @if (firstNameError(); as message) {
-                <p
+              @if (shown(correctionForm.firstName)) {
+                <div
                   id="correct-first-name-error"
-                  class="flex items-start gap-1.5 text-xs text-destructive"
+                  class="space-y-0.5 text-xs text-destructive"
                   role="alert"
                 >
-                  <ng-icon
-                    name="lucideCircleAlert"
-                    size="14"
-                    class="mt-px shrink-0"
-                    aria-hidden="true"
-                  /><span>{{ message }}</span>
-                </p>
+                  @for (error of correctionForm.firstName().errors(); track error.message) {
+                    <p>{{ error.message }}</p>
+                  }
+                </div>
               }
             </div>
             <div class="flex flex-col gap-2.5">
@@ -132,29 +126,25 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
                 hlmInput
                 id="correct-last-name"
                 autocomplete="off"
-                [forceInvalid]="!!lastNameError()"
-                [value]="lastName()"
-                [attr.aria-invalid]="lastNameError() ? 'true' : null"
+                [formField]="correctionForm.lastName"
+                [forceInvalid]="shown(correctionForm.lastName)"
+                [attr.aria-invalid]="shown(correctionForm.lastName) ? 'true' : null"
                 [attr.aria-describedby]="
-                  lastNameError()
+                  shown(correctionForm.lastName)
                     ? 'correct-last-name-hint correct-last-name-error'
                     : 'correct-last-name-hint'
                 "
-                (input)="lastName.set($any($event.target).value); serverErrors.set({})"
               />
-              @if (lastNameError(); as message) {
-                <p
+              @if (shown(correctionForm.lastName)) {
+                <div
                   id="correct-last-name-error"
-                  class="flex items-start gap-1.5 text-xs text-destructive"
+                  class="space-y-0.5 text-xs text-destructive"
                   role="alert"
                 >
-                  <ng-icon
-                    name="lucideCircleAlert"
-                    size="14"
-                    class="mt-px shrink-0"
-                    aria-hidden="true"
-                  /><span>{{ message }}</span>
-                </p>
+                  @for (error of correctionForm.lastName().errors(); track error.message) {
+                    <p>{{ error.message }}</p>
+                  }
+                </div>
               }
             </div>
           </div>
@@ -165,29 +155,24 @@ const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
               id="correct-email"
               type="email"
               autocomplete="off"
-              [forceInvalid]="!!emailError()"
-              [value]="email()"
-              [attr.aria-invalid]="emailError() ? 'true' : null"
-              [attr.aria-describedby]="emailError() ? 'correct-email-error' : null"
-              (input)="email.set($any($event.target).value); serverErrors.set({})"
+              [formField]="correctionForm.email"
+              [forceInvalid]="shown(correctionForm.email)"
+              [attr.aria-invalid]="shown(correctionForm.email) ? 'true' : null"
+              [attr.aria-describedby]="shown(correctionForm.email) ? 'correct-email-error' : null"
             />
-            @if (emailError(); as message) {
-              <p
+            @if (shown(correctionForm.email)) {
+              <div
                 id="correct-email-error"
-                class="flex items-start gap-1.5 text-xs text-destructive"
+                class="space-y-0.5 text-xs text-destructive"
                 role="alert"
               >
-                <ng-icon
-                  name="lucideCircleAlert"
-                  size="14"
-                  class="mt-px shrink-0"
-                  aria-hidden="true"
-                /><span>{{ message }}</span>
-              </p>
+                @for (error of correctionForm.email().errors(); track error.message) {
+                  <p>{{ error.message }}</p>
+                }
+              </div>
             } @else if (data.hasOpenInvitation && emailChanged()) {
               <p class="text-xs text-muted-foreground">
-                The open invitation is closed and a new one is made for this email. You get its
-                link.
+                The open invitation is closed and you get an invitation link for the new email.
               </p>
             }
           </div>
@@ -225,49 +210,40 @@ export class CorrectStudentDialog {
   protected readonly ref = inject<BrnDialogRef<boolean>>(BrnDialogRef);
   private readonly emailEnabled = inject(ClientConfigService).invitationEmails();
 
-  protected readonly firstName = signal(this.data.firstName);
-  protected readonly lastName = signal(this.data.lastName);
-  protected readonly email = signal(this.data.email);
+  private readonly model = signal({
+    firstName: this.data.firstName,
+    lastName: this.data.lastName,
+    email: this.data.email,
+  });
+  protected readonly correctionForm = form(this.model, (path) => {
+    validate(path.firstName, ({ value }) =>
+      value().trim() === '' ? { kind: 'required', message: 'Enter a first name' } : undefined,
+    );
+    validate(path.email, ({ value }) => {
+      const text = value().trim();
+      if (text === '') {
+        return { kind: 'required', message: 'Enter an email' };
+      }
+      const message = emailFormatMessage(text);
+      return message ? { kind: 'email', message } : undefined;
+    });
+  });
   protected readonly sendEmail = signal(this.data.hadEmail);
-  protected readonly serverErrors = signal<
-    Partial<Record<CorrectStudentFieldError['field'], string>>
-  >({});
   protected readonly saving = signal(false);
-  private readonly submitted = signal(false);
   protected readonly created = signal<CorrectedEnrolledStudent | null>(null);
   protected readonly requested = signal(false);
 
   /** A change in capital letters only keeps the invitation (ENR-20). */
   protected readonly emailChanged = computed(
-    () => this.email().trim().toLowerCase() !== this.data.email.toLowerCase(),
+    () => this.model().email.trim().toLowerCase() !== this.data.email.toLowerCase(),
   );
   protected readonly choiceShown = computed(
     () => this.emailEnabled && this.data.hasOpenInvitation && this.emailChanged(),
   );
 
-  protected readonly firstNameError = computed(() => {
-    if (this.serverErrors().firstName) {
-      return this.serverErrors().firstName;
-    }
-    return this.submitted() && this.firstName().trim() === '' ? 'Enter a first name' : '';
-  });
-  protected readonly lastNameError = computed(() => this.serverErrors().lastName ?? '');
-  protected readonly emailError = computed(() => {
-    if (this.serverErrors().email) {
-      return this.serverErrors().email;
-    }
-    if (!this.submitted()) {
-      return '';
-    }
-    const text = this.email().trim();
-    if (text === '') {
-      return 'Enter an email';
-    }
-    if (text.length > EMAIL_LIMIT) {
-      return `Use at most ${EMAIL_LIMIT} characters`;
-    }
-    return EMAIL_FORMAT.test(text) ? '' : 'Enter a valid email address';
-  });
+  protected shown(field: FieldTree<string>): boolean {
+    return field().touched() && field().errors().length > 0;
+  }
 
   protected linkOf(c: CorrectedEnrolledStudent): InvitationLink {
     return { link: c.link ?? '', email: c.enrollment.student.email, expiresAt: c.expiresAt ?? '' };
@@ -278,31 +254,31 @@ export class CorrectStudentDialog {
     if (this.saving()) {
       return;
     }
-    this.submitted.set(true);
-    if (this.firstNameError() || this.lastNameError() || this.emailError()) {
-      return;
-    }
-    const sendEmail = this.choiceShown() ? this.sendEmail() : null;
     this.saving.set(true);
     try {
-      const result = await this.data.correct({
-        firstName: this.firstName().trim(),
-        lastName: this.lastName().trim(),
-        email: this.email().trim(),
-        sendEmail,
-      });
-      if (result === true) {
-        this.ref.close(true);
-      } else if (typeof result === 'object' && 'field' in result) {
-        this.serverErrors.set({ [result.field]: result.message });
-      } else if (typeof result === 'object') {
-        if (result.link) {
-          this.requested.set(sendEmail === true);
-          this.created.set(result);
-        } else {
+      await submit(this.correctionForm, async (field) => {
+        const { firstName, lastName, email } = field().value();
+        const sendEmail = this.choiceShown() ? this.sendEmail() : null;
+        const result = await this.data.correct({
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
+          email: email.trim(),
+          sendEmail,
+        });
+        if (result === true) {
           this.ref.close(true);
+        } else if (typeof result === 'object' && 'field' in result) {
+          return [{ fieldTree: field[result.field], kind: 'server', message: result.message }];
+        } else if (typeof result === 'object') {
+          if (result.link) {
+            this.requested.set(sendEmail === true);
+            this.created.set(result);
+          } else {
+            this.ref.close(true);
+          }
         }
-      }
+        return undefined;
+      });
     } finally {
       this.saving.set(false);
     }

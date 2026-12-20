@@ -1,5 +1,6 @@
 package com.mentorhub.enrollments.internal.web;
 
+import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.correctionBody;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.invitationAudit;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.json;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.newStudentBody;
@@ -33,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
-/** The invitation email of a new student and of a coordinator's new link, with a mail server (Mailpit). */
+/** The invitation email of a new student, of a coordinator's new link and of a corrected student, with a mail server (Mailpit). */
 @EndpointTest
 class NewStudentEmailTests {
 
@@ -133,5 +134,52 @@ class NewStudentEmailTests {
                 .extracting(e -> e.get("action"), e -> e.get("actor"), e -> e.get("reason"))
                 .contains(org.assertj.core.groups.Tuple.tuple(
                         "INVITATION_EMAIL_REQUESTED", coordinator, "LINK_REISSUED"));
+    }
+
+    @Test
+    @DisplayName("IEM-3.5 An email is queued with a corrected email")
+    void anEmailIsQueuedWithACorrectedEmail() {
+        UUID admin = users.create("admin@x.test", UserStatus.ACTIVE, Role.ADMIN);
+        users.link(admin, "admin");
+        UUID coordinator = users.create("clara@x.test", UserStatus.ACTIVE, Role.COORDINATOR);
+        users.link(coordinator, "clara");
+        UUID track = new TestTracks(jdbc).active("QA", "Quality Assurance");
+        new TestTracks(jdbc).addCoordinator(track, coordinator);
+        UUID first = users.create("first@x.test", UserStatus.ACTIVE, Role.STUDENT);
+        UUID second = users.create("second@x.test", UserStatus.ACTIVE, Role.STUDENT);
+        TestEnrollments enrollments = new TestEnrollments(jdbc);
+        UUID forFirst = enrollments.enroll(first, track, admin, LocalDate.of(2026, 9, 1));
+        UUID forSecond = enrollments.enroll(second, track, admin, LocalDate.of(2026, 9, 1));
+        new TestInvitations(jdbc).create("first@x.test", admin, Role.STUDENT);
+
+        MvcTestResult withInvitation =
+                api.correct(forFirst, correctionBody("Anna", "Petrova", "first.new@x.test", true), "clara");
+        MvcTestResult without =
+                api.correct(forSecond, correctionBody("Anna", "Petrova", "second.new@x.test", true), "clara");
+
+        assertThat(withInvitation).hasStatusOk();
+        assertThat(withInvitation)
+                .bodyJson()
+                .extractingPath("$.link")
+                .asString()
+                .matches(StudentInvitationApi.LINK_PATTERN);
+        assertThat(without).hasStatusOk();
+        assertThat(without).bodyJson().doesNotHavePath("$.link");
+        MvcTestResult list = api.send(HttpMethod.GET, "/api/v1/invitations", "", "admin");
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[?(@.email == 'first.new@x.test')].lastEmail.requestedBy.id")
+                .asArray()
+                .containsExactly(coordinator.toString());
+        assertThat(list)
+                .bodyJson()
+                .extractingPath("$.items[?(@.email == 'first.new@x.test')].lastEmail.requestedAt")
+                .asArray()
+                .hasSize(1);
+        assertThat(users.count("invitation_emails")).isEqualTo(1);
+        assertThat(invitationAudit(jdbc, "first.new@x.test"))
+                .extracting(e -> e.get("action"), e -> e.get("actor"))
+                .contains(org.assertj.core.groups.Tuple.tuple("INVITATION_EMAIL_REQUESTED", coordinator));
+        assertThat(users.count("invitations")).isEqualTo(2);
     }
 }
