@@ -39,7 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Lock order, the same everywhere to rule out deadlocks: the administrator lock first, then the user row.
  * Every change that can remove an active administrator takes the administrator lock before it counts the remaining
- * ones; other changes take only the row lock.
+ * ones; other changes take only the row lock. Disabling also locks the open invitation for the user's email between
+ * the two, before the user row as acceptance does, and revokes it under the row lock (INV-23,
+ * {@link InvitationClosing}).
  */
 @Service
 public class UserAdministrationService {
@@ -54,6 +56,7 @@ public class UserAdministrationService {
     private final UserAuditTrail auditTrail;
     private final ProfileRules profileRules;
     private final ProfileWriter profileWriter;
+    private final InvitationClosing invitationClosing;
 
     UserAdministrationService(
             CurrentUserProvider currentUser,
@@ -61,13 +64,15 @@ public class UserAdministrationService {
             StoredRoles storedRoles,
             UserAuditTrail auditTrail,
             ProfileRules profileRules,
-            ProfileWriter profileWriter) {
+            ProfileWriter profileWriter,
+            InvitationClosing invitationClosing) {
         this.currentUser = currentUser;
         this.users = users;
         this.storedRoles = storedRoles;
         this.auditTrail = auditTrail;
         this.profileRules = profileRules;
         this.profileWriter = profileWriter;
+        this.invitationClosing = invitationClosing;
     }
 
     /**
@@ -138,7 +143,8 @@ public class UserAdministrationService {
     }
 
     /**
-     * Disabling a disabled user changes nothing, including its reason and comment.
+     * Disabling a disabled user changes nothing, including its reason and comment. Disabling a user who has not signed
+     * in revokes the open invitation for their email (INV-23).
      *
      * @param comment trimmed; blank is none; at most 500 characters; required for {@link DisableReason#OTHER}
      * @throws ValidationException for {@code comment}
@@ -149,6 +155,7 @@ public class UserAdministrationService {
         String validComment = disableComment(reason, comment);
         UUID callerId = currentUser.currentUser().id();
         users.lockAdministrators();
+        invitationClosing.lockOpen(List.of(userId));
         StoredUser user = lockAndLoad(userId);
         if (user.status() == UserStatus.DISABLED) {
             return managedUser(user);
@@ -161,6 +168,7 @@ public class UserAdministrationService {
         }
         users.disable(userId, reason, validComment);
         auditTrail.record(callerId, userId, new UserChange.Disabled(reason, validComment));
+        invitationClosing.close(callerId, userId);
         return reload(userId);
     }
 

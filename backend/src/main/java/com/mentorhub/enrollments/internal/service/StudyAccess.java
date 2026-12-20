@@ -16,8 +16,10 @@ import org.springframework.stereotype.Component;
  * student's access follows their study.
  *
  * <p>Lock order, the same on every path so that none deadlocks: the track's lock first, then the students' rows
- * ({@link #lock}, in the order of their ids). The students' locks order the ends, returns and enrollments of one
- * student on different tracks (ENR-18.5): whether a student has an active enrollment left is read only under them.
+ * ({@link #lock}, in the order of their ids); an end locks the open invitations for the students' emails before their
+ * rows ({@link #lockForEnd}), as accepting an invitation does (INV-23). The students' locks order the ends, returns
+ * and enrollments of one student on different tracks (ENR-18.5): whether a student has an active enrollment left is
+ * read only under them.
  */
 @Component
 class StudyAccess {
@@ -33,6 +35,14 @@ class StudyAccess {
     /** Locks the students until the end of the transaction. The caller holds the track's lock. */
     void lock(Collection<UUID> studentIds) {
         students.lockStudents(studentIds);
+    }
+
+    /**
+     * Locks the open invitations for the students' emails, then the students, until the end of the transaction, for
+     * an end ({@link #ended}). The caller holds the track's lock.
+     */
+    void lockForEnd(Collection<UUID> studentIds) {
+        students.lockStudentsForEnd(studentIds);
     }
 
     /**
@@ -53,10 +63,12 @@ class StudyAccess {
     }
 
     /**
-     * After the end of the student's enrollment, closes their access when they have no active enrollment left. The
-     * caller holds the student's lock.
+     * After the end of the student's enrollment, closes their access when they have no active enrollment left, and
+     * revokes the invitation of a student who has not signed in (INV-23). The caller holds the locks of
+     * {@link #lockForEnd}.
      */
     void ended(UUID actorUserId, UUID studentId, EnrollmentOutcome outcome) {
+        students.closeInvitation(actorUserId, studentId);
         if (!enrollments.existActiveOfStudent(studentId)) {
             students.closeAccess(actorUserId, studentId, studyEnd(outcome));
         }

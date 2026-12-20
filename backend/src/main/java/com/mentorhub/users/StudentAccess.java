@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
  *
  * <p>The changes of one student are serialized by {@link #lockStudents}, the row lock that the administrators' changes
  * of a user take too. The caller takes it after the locks of its own module and before it reads what decides the
- * change.
+ * change. The end of an enrollment takes {@link #lockStudentsForEnd} instead.
  */
 public interface StudentAccess {
 
@@ -25,6 +25,24 @@ public interface StudentAccess {
      * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
      */
     void lockStudents(Collection<UUID> userIds);
+
+    /**
+     * Like {@link #lockStudents}, for the end of an enrollment: first locks the open invitations for the users' emails,
+     * in the order of their ids, the lock order of accepting an invitation (the invitation, then the user), so that an
+     * end and an acceptance take effect one after another (INV-23).
+     *
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    void lockStudentsForEnd(Collection<UUID> userIds);
+
+    /**
+     * An enrollment of the student has ended: the open invitation for the email of a student who has no linked
+     * identity is revoked, audited with the actor (INV-23). The caller holds the locks of {@link #lockStudentsForEnd}.
+     *
+     * @param actorUserId {@code users.id} of who ended the enrollment
+     * @throws org.springframework.transaction.IllegalTransactionStateException without an active transaction
+     */
+    void closeInvitation(UUID actorUserId, UUID userId);
 
     /**
      * The student's study has ended and they have no active enrollment left: the student role is removed, and a user

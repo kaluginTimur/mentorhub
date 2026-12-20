@@ -55,7 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
  * of its cohorts and of the track, and its archiving run one after another (COH-3.3, COH-4.2, COH-4.4, COH-9.8, COH-9.9,
  * COH-11.4, COH-11.5, ENR-13.9, TRK-5.4). A change that finishes a cohort removes its mentors under that lock
  * ({@link CohortMentorRemovals}).
- * The end of a cohort then locks the rows of its students ({@link StudyAccess}); no other lock is taken.
+ * The end of a cohort then locks the open invitations for its students' emails and their rows
+ * ({@link StudyAccess#lockForEnd}); no other lock is taken.
  */
 @Service
 public class CohortService {
@@ -224,7 +225,7 @@ public class CohortService {
             throw new ConflictException(EnrollmentProblems.COHORT_NOT_ACTIVE, "The cohort has no active enrollment.");
         }
         enrollmentService.checkEndDate(active, endDate);
-        study.lock(active.stream().map(StoredEnrollment::studentId).toList());
+        study.lockForEnd(active.stream().map(StoredEnrollment::studentId).toList());
         for (StoredEnrollment enrollment : active) {
             enrollmentService.storeEnd(caller, track, enrollment, endDate, outcome);
         }

@@ -47,7 +47,7 @@ The system SHALL return a user, for a caller with `USERS_READ`, with the profile
 
 ### USR-4 Disabling a user
 
-The system SHALL let a caller with `USERS_MANAGE` disable an active user with a reason and, for the reason other, a comment. The user is refused on their next request (IDN-3). The change is audited (AUD-7); an invalid or refused request changes and records nothing (AUD-4). A student left without roles is also disabled when their enrollment ends (ENR-18).
+The system SHALL let a caller with `USERS_MANAGE` disable an active user with a reason and, for the reason other, a comment. The user is refused on their next request (IDN-3). The change is audited (AUD-7); an invalid or refused request changes and records nothing (AUD-4). A student left without roles is also disabled when their enrollment ends (ENR-18). Disabling a user who has not signed in revokes the open invitation for their email (INV-23).
 
 #### USR-4.1 A user is disabled with a reason and a comment
 

@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Applies ENR-18 to a user's roles and status. Takes only user row locks ({@link UserRepository#lockUser}), never the
+ * Applies ENR-18 to a user's roles and status, and INV-23 to their invitation. Takes user row locks
+ * ({@link UserRepository#lockUser}), for an end after the open invitations' ({@link InvitationClosing}), never the
  * administrator lock: it never removes the administrator role, and never disables a user who holds a known role, so
  * the lockout rules (USR-7) cannot be broken by it.
  */
@@ -38,17 +39,36 @@ class StudentAccessService implements StudentAccess {
     private final UserRepository users;
     private final StoredRoles storedRoles;
     private final UserAuditTrail auditTrail;
+    private final InvitationClosing invitationClosing;
 
-    StudentAccessService(UserRepository users, StoredRoles storedRoles, UserAuditTrail auditTrail) {
+    StudentAccessService(
+            UserRepository users,
+            StoredRoles storedRoles,
+            UserAuditTrail auditTrail,
+            InvitationClosing invitationClosing) {
         this.users = users;
         this.storedRoles = storedRoles;
         this.auditTrail = auditTrail;
+        this.invitationClosing = invitationClosing;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockStudents(Collection<UUID> userIds) {
         userIds.stream().distinct().sorted().forEach(users::lockUser);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockStudentsForEnd(Collection<UUID> userIds) {
+        invitationClosing.lockOpen(userIds);
+        lockStudents(userIds);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void closeInvitation(UUID actorUserId, UUID userId) {
+        invitationClosing.close(actorUserId, userId);
     }
 
     @Override
