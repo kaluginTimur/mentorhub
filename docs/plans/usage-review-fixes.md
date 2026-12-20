@@ -32,6 +32,7 @@ Capabilities searched: none describes the process or should; this is tooling and
 - 2026-12-20: goal, approach, path `chore/usage-review-fixes`, and the paragraph in `docs/process.md` with the mechanics in the `/feature` skill: "Подтверждаю".
 - 2026-12-20: the stops carried over from the earlier plans (an agent that stops twice without a result, a task not converging after two fix rounds, a main session above about 200k at a record) and commits at the usual points without offering first stay in the mode: "Оставляем эти точки"; the nine review findings fixed as recommended: "остальные 9 пунктов по рекомендации".
 - 2026-12-20: re-review findings as recommended ("По рекомендации"): the `test-engineer` brief only says a "no scenario" requirement gets no test with an id, its detail tests stay the developer's; the other-checkout stop added to the process paragraph; the "Why" in `backend-dev.md` kept.
+- 2026-12-20: the usage review's conclusions go into Cost and context of `.claude/README.md` on this branch: "Зачем целый запуск процесса для строки в ридми? Делаем тут".
 
 ## Handover
 
