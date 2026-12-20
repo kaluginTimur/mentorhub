@@ -33,7 +33,7 @@ The system SHALL offer invitation emails only when a mail server is configured (
 
 ### IEM-2 Requesting an email needs USERS_INVITE
 
-The system SHALL let only a holder of `USERS_INVITE` request an invitation email, and SHALL let any holder do it for any invitation, not only their own (PERM-3, INV-1). A caller who enrolls a new student (ENR-19) or gives a student who has not signed in a new link (INV-22) may also ask for the email with it, without `USERS_INVITE`. Others get 403 `forbidden` and nothing changes.
+The system SHALL let only a holder of `USERS_INVITE` request an invitation email, and SHALL let any holder do it for any invitation, not only their own (PERM-3, INV-1). A caller who enrolls a new student (ENR-19), gives a student who has not signed in a new link (INV-22) or corrects their email (ENR-20) may also ask for the email with it, without `USERS_INVITE`. Others get 403 `forbidden` and nothing changes.
 
 #### IEM-2.1 Requesting an email needs the permission
 
@@ -50,7 +50,7 @@ The system SHALL let only a holder of `USERS_INVITE` request an invitation email
 
 ### IEM-3 Asking for an email with a new invitation or a new link
 
-The system SHALL, when email is enabled and an administrator creates an invitation or gives a new link, or a caller enrolls a new student (ENR-19) or gives a student who has not signed in a new link (INV-22), with `sendEmail` true, also request an email with the link, audited with its reason (AUD-7), and respond as without the flag. While the latest email is still queued, a new link requests no second email and writes no second audit entry.
+The system SHALL, when email is enabled and an administrator creates an invitation or gives a new link, or a caller enrolls a new student (ENR-19), gives a student who has not signed in a new link (INV-22), or corrects their email so that an invitation takes the place of the open one (ENR-20), with `sendEmail` true, also request an email with the link, audited with its reason (AUD-7), and respond as without the flag; a correction that leaves the invitation as it is, or finds none open, requests no email. While the latest email is still queued, a new link requests no second email and writes no second audit entry.
 
 #### IEM-3.1 An email is queued with a new invitation or a new link
 
@@ -80,6 +80,13 @@ The system SHALL, when email is enabled and an administrator creates an invitati
 - WHEN the coordinator enrolls a new student with `sendEmail` true, and gives the other student a new link with `sendEmail` true (INV-22)
 - THEN the enrollment and the new link are answered as without the flag, each with the link
 - AND the latest email of each invitation is queued, with the time and the coordinator
+
+#### IEM-3.5 An email is queued with a corrected email
+
+- GIVEN email is enabled, a coordinator of an active track without `USERS_INVITE`, and on it the active enrollments of two students who have not signed in, the first with a pending invitation and the second without an open one
+- WHEN the coordinator corrects the email of each with `sendEmail` true
+- THEN the first response has the link of the new invitation, whose latest email is queued, with the time and the coordinator
+- AND the second has no link, and no email is requested
 
 ### IEM-4 Sending the email of a pending invitation again
 
@@ -117,7 +124,7 @@ The system SHALL let a holder of `USERS_INVITE` request, at any time, an email w
 
 ### IEM-5 The order of refusals
 
-The system SHALL check a request that asks for an email, after authentication and the permission (INV-1, or ENR-1 for a new student and a student's new link), in this order: the request body, the invitation and, for a new student or a student's new link, the track and the enrollment (including 409 `user-active` and `invitation-exists` when creating, and `user-exists`, `invitation-exists`, `track-archived`, `cohort-not-eligible`, `enrollment-not-active`, `student-signed-in` and `student-not-eligible` for those), whether email is enabled, whether an email is already queued. A request that cannot succeed for a reason of the invitation gets that reason, whether or not email is enabled.
+The system SHALL check a request that asks for an email, after authentication and the permission (INV-1, or ENR-1 for a new student, a student's new link and a corrected student), in this order: the request body, the invitation and, for a new student, a student's new link or a corrected student, the track and the enrollment (including 409 `user-active` and `invitation-exists` when creating, and `user-exists`, `invitation-exists`, `track-archived`, `cohort-not-eligible`, `enrollment-not-active`, `student-signed-in` and `student-not-eligible` for those), whether email is enabled, whether an email is already queued. A request that cannot succeed for a reason of the invitation gets that reason, whether or not email is enabled.
 
 #### IEM-5.1 An invitation or request problem is reported before the missing mail server
 
@@ -253,7 +260,7 @@ The system SHALL return, with every invitation it shows to a holder of `USERS_IN
 
 ### IEM-10 The client offers the email only when it is enabled
 
-The client SHALL offer every email option (the choice with a new invitation, the choice with a new link, the row action and the email line, IEM-13) only when the client configuration says that invitation emails are enabled, and SHALL send `sendEmail` only when it offers the choice. Both choices are on by default.
+The client SHALL offer every email option (the choice with a new invitation, the choice with a new link, the row action and the email line, IEM-13) only when the client configuration says that invitation emails are enabled, and SHALL send `sendEmail` only when it offers the choice. Both choices are on by default; the choice with a corrected email follows ENR-21.
 
 ### IEM-11 Asking for an email with a new invitation or a new link in the client
 

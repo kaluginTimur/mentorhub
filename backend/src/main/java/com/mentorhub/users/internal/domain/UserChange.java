@@ -390,4 +390,17 @@ public sealed interface UserChange {
             return UserAuditAction.USER_COHORT_MENTOR_REMOVED;
         }
     }
+
+    /** The email of a student who had not signed in was corrected (ENR-20); both as stored. */
+    record EmailChanged(String oldEmail, String newEmail) implements UserChange {
+        public EmailChanged {
+            Objects.requireNonNull(oldEmail, "oldEmail");
+            Objects.requireNonNull(newEmail, "newEmail");
+        }
+
+        @Override
+        public UserAuditAction action() {
+            return UserAuditAction.USER_EMAIL_CHANGED;
+        }
+    }
 }

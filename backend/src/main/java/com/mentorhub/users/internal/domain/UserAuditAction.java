@@ -26,7 +26,8 @@ public enum UserAuditAction {
     USER_STUDENT_REMOVED(UserChange.StudentRemoved.class),
     USER_COHORT_CHANGED(UserChange.CohortChanged.class),
     USER_COHORT_MENTOR_ASSIGNED(UserChange.CohortMentorAssigned.class),
-    USER_COHORT_MENTOR_REMOVED(UserChange.CohortMentorRemoved.class);
+    USER_COHORT_MENTOR_REMOVED(UserChange.CohortMentorRemoved.class),
+    USER_EMAIL_CHANGED(UserChange.EmailChanged.class);
 
     public static final String SUBJECT_TYPE = "USER";
 

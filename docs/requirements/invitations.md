@@ -127,7 +127,7 @@ The system SHALL return, for a caller who holds `USERS_INVITE`, a page of invita
 
 ### INV-6 Revoking an invitation
 
-The system SHALL let a caller who holds `USERS_INVITE` revoke an open invitation, pending or expired, after which its link stops working (INV-10). The system also revokes one when an enrollment of a user who has not signed in ends or they are disabled (INV-23). Revoking is audited (AUD-7).
+The system SHALL let a caller who holds `USERS_INVITE` revoke an open invitation, pending or expired, after which its link stops working (INV-10). The system also revokes one when an enrollment of a user who has not signed in ends or they are disabled (INV-23), or their email is corrected (ENR-20). Revoking is audited (AUD-7).
 
 #### INV-6.1 An open invitation is revoked
 
@@ -466,7 +466,7 @@ The system SHALL let an administrator invite a person, pass the link on, and let
 
 ### INV-22 The invitation of a student who has not signed in
 
-The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_INVITE`, for an active enrollment on it whose student has no linked sign-in identity, read the link of the open invitation for the student's email as INV-8 does, and give the student a new link: the open invitation's, as INV-7 does, or, when none is open, a new pending invitation for that email with the student role, created by the caller (INV-2). This holds for an open invitation whoever created it, as long as it grants no role other than the student role; one with another role is 409 `invitation-exists`. Both SHALL be refused with 409 `student-not-eligible` when the student is disabled or does not hold the student role, so that only an administrator gives access back (ENR-18, USR-5). On an archived track the link can be read and a new link is 409 `track-archived`. An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. Parallel requests are taken one after another, as INV-15 says, and never end in a server error. Revoking on request stays with holders of `USERS_INVITE` (INV-6); an end or a disabling revokes as INV-23 says. Giving a new link and creating an invitation are audited (AUD-7).
+The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_INVITE`, for an active enrollment on it whose student has no linked sign-in identity, read the link of the open invitation for the student's email as INV-8 does, and give the student a new link: the open invitation's, as INV-7 does, or, when none is open, a new pending invitation for that email with the student role, created by the caller (INV-2). This holds for an open invitation whoever created it, as long as it grants no role other than the student role; one with another role is 409 `invitation-exists`. Both SHALL be refused with 409 `student-not-eligible` when the student is disabled or does not hold the student role, so that only an administrator gives access back (ENR-18, USR-5). An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. Parallel requests are taken one after another, as INV-15 says, and never end in a server error. Revoking on request stays with holders of `USERS_INVITE` (INV-6); an end or a disabling revokes as INV-23 says. Giving a new link and creating an invitation are audited (AUD-7).
 
 #### INV-22.1 Another coordinator of the track reads the link and gives a new one
 
@@ -495,13 +495,6 @@ The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_
 - WHEN the coordinator reads the link of each student's invitation and gives each a new link
 - THEN the responses are 409 `student-signed-in`, 409 `enrollment-not-active`, 409 `student-not-eligible` for the disabled student and the one without the role, and 409 `invitation-exists` for the last
 - AND no invitation or link is changed or created
-
-#### INV-22.5 On an archived track the link is read and not renewed
-
-- GIVEN the active enrollment of a student who has not signed in, with a pending invitation, on a track since archived, and a coordinator of it
-- WHEN the coordinator reads the link of the student's invitation, then gives them a new link
-- THEN reading is 200 with the link
-- AND the new link is 409 `track-archived`, and the invitation is unchanged
 
 #### INV-22.6 Parallel new links when none is open create one invitation
 

@@ -79,6 +79,15 @@ final class StudentInvitationApi {
         return send(HttpMethod.POST, "/api/v1/enrollments/" + enrollment + "/invitation-link", body, caller);
     }
 
+    MvcTestResult correct(UUID enrollment, String body, String caller) {
+        return send(HttpMethod.PUT, "/api/v1/enrollments/" + enrollment + "/student", body, caller);
+    }
+
+    static String correctionBody(String firstName, String lastName, String email, Boolean sendEmail) {
+        return "{\"firstName\": \"%s\", \"lastName\": \"%s\", \"email\": \"%s\"%s}"
+                .formatted(firstName, lastName, email, sendEmail == null ? "" : ", \"sendEmail\": " + sendEmail);
+    }
+
     MvcTestResult accept(String token, String subject, String email) {
         return mvc.post()
                 .uri("/api/v1/invitations/accept")

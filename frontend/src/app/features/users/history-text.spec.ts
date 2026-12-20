@@ -32,6 +32,13 @@ describe('describeEntry', () => {
     ],
     [
       {
+        action: 'USER_EMAIL_CHANGED',
+        emailChange: { from: 'nina@example.com', to: 'nina.new@example.com' },
+      },
+      'Email changed: nina@example.com → nina.new@example.com',
+    ],
+    [
+      {
         action: 'USER_BOOTSTRAPPED_ADMIN',
         bootstrap: { adminAdded: true, enabled: false, identityLinked: false, userCreated: false },
       },

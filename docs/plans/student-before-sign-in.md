@@ -1,0 +1,114 @@
+# The invitation of a student before they sign in
+
+Branch: `feature/student-before-sign-in`
+Roadmap item: Next, 2. **The invitation of a student before they sign in:** the email of a user with no linked identity corrected by whoever may enroll on the track of their active enrollment, closing the open invitation and creating one for the new email, with an email if the first had one, audited with the old and the new address; after the first sign-in the email never changes. The same people correct the first and the last name of such a user, audited as a profile change; after the first sign-in the profile is the student's own, as now (owner's decision, 2026-12-17). Until then a wrong email cannot be corrected (Known limitations of enrollments). Touches user administration, invitations and enrollments.
+Requirements approved: 2026-12-20 "правила одобряю"
+
+## Scope
+
+**Goal.** A coordinator, or anyone who may enroll on a track, who enrolled a new student with a wrong email or name corrects it on the student's active enrollment while the student has not signed in, instead of ending the enrollment and enrolling the student again, which leaves extra entries in the histories. After the first sign-in the email never changes and the profile is the student's own.
+
+**Approach.** A new operation of the contract on the enrollment, like `/enrollments/{id}/invitation-link` (INV-22), with the same access and refusals: `student-signed-in`, `enrollment-not-active`, `student-not-eligible`, 403 for callers who may not enroll on the track (ENR-1). Nothing is corrected on an archived track: it never has an active enrollment (TRK-5), so `enrollment-not-active` covers it.
+
+- **Email:** the open invitation is closed and one is created for the new email, sent by email if the first was. The new email is checked as in ENR-19 (`user-exists`, `invitation-exists`). Audited with the old and the new address.
+- **First and last name:** saved by the rules of USR-8, audited as a profile change.
+
+An administrator corrects through the enrollment too, since `ENROLLMENTS_MANAGE` allows it on any track; no separate operation in user administration. The UI stays minimal, where the invitation link is shown on the track page today (roadmap item 3 redraws that page later).
+
+**In:** both corrections, contract, backend, minimal UI, tests. **Out:** changing the email of a user who has signed in; correcting from the user page.
+
+Expected requirements touched: USR-8, USR-18 and the Out of scope of user administration; a new requirement next to INV-22; the Known limitation on the email in enrollments; the action catalog of audit.
+
+## Requirements
+
+- Added: ENR-20 (correcting a new student before they sign in, ENR-20.1 to ENR-20.9), ENR-21 (the correction on the track page, ENR-21.1, ENR-21.2), IEM-3.5.
+- Removed: INV-22.5 and the archived-track sentence of INV-22: an archived track never has an active enrollment (TRK-5), so the case cannot arise.
+- Changed: ENR-1 and the Purpose, ENR-7.1 (refusals of a correction), the Known limitations (the line on the uncorrectable email removed) and the Out of scope of enrollments; USR-1, USR-8 and the Out of scope of user administration; INV-6; IEM-2, IEM-3, IEM-5, IEM-10; AUD-7 (new `USER_EMAIL_CHANGED`, and the rows of the profile change and of the invitation actions).
+
+For the plan stage: the contract of `/enrollments/{id}/invitation-link` still says the link is read on an archived track and lists `track-archived` for a new link; align it with INV-22. The test `INV-22.5` in `StudentInvitationLinkEndpointTests` loses its scenario and is removed (its state is built by fixtures the API cannot produce).
+
+## Design
+
+**No mockup.** The correction is one more item in the enrollment's action menu and a form dialog of the pattern the new student dialog already follows (ENR-7); no row or card packs new values.
+
+**Contract** (task T1):
+- `PUT /api/v1/enrollments/{id}/student`, operationId `correctEnrollmentStudent`, tag Enrollments. Body `EnrolledStudentCorrection`: `firstName` (required), `lastName` (optional or null: clears it), `email` (required), `sendEmail` (optional boolean). The same limits as `NewStudentCreate`. The client always sends all three values; the server compares them with the stored ones.
+- 200 `CorrectedEnrolledStudent`: `enrollment` (`TrackEnrollment`, as the track's list gives it, the invitation included) and, only when an invitation took the place of the old one, `link`, `expiresAt` and `invitationReused` (as `NewStudentEnrollment`). `Cache-Control: no-store` always (INV-9).
+- Errors: 400, 401, 403, 404, and 409 `EnrolledStudentCorrectionConflict`, checked in this order: `enrollment-not-active`, `student-signed-in`, `student-not-eligible`, `invitation-exists` (the student's own open invitation grants another role, any correction), `user-exists`, `invitation-exists` (an open invitation for the new email grants another role), `email-unavailable` (`sendEmail: true` and no mail server, as the other operations with `sendEmail`). Checked as the other enrollment operations: permission (403), parameters and body (400), enrollment (404), relation (403 `forbidden`), conflicts.
+- With `sendEmail: true` an email is requested only when an invitation took the place of the old one (IEM-3); otherwise the flag is ignored.
+- **INV-22 alignment:** the `GET .../invitation-link` description loses "Also on an archived track"; `EnrollmentInvitationReissueConflict` loses `track-archived`, and the backend drops that check (unreachable, TRK-5).
+
+**Names in the list:** `EnrolledStudent` gets `firstName` (required) and `lastName` (optional, absent when empty) besides `name`, so that the correction dialog is filled with the current values; the list already shows the joined name to the same callers, so nothing new is exposed (added in T3, found by T2).
+
+**Schema:** no migration expected (users, invitations and audit need no new column or constraint). If the backend finds one needed, it is a new migration, never `V1`, and it is reported at the plan gate.
+
+**Backend** (task T3): the correction follows the module boundaries and the serialization that ENR-19 (new student) and INV-22/INV-23 already use, so that ENR-20.8 and ENR-20.9 hold; a correction that changes nothing writes nothing (AUD-4). Audit: `USER_PROFILE_UPDATED` for changed names, the new `USER_EMAIL_CHANGED` (old and new email) for a changed email, capital letters included; the revocation and the creation or reuse of an invitation are audited as INV-6, INV-2 and ENR-19 do, with the caller as the actor. No entry in the track's history. Sample center: on a track a coordinator persona coordinates, at least one student who has not signed in with an open invitation with a latest email, one with an open invitation without one, and one with no open invitation (add what is missing).
+
+**Frontend** (task T4): ENR-21 in `features/enrollments`, a dialog next to the end and new-student dialogs; after a response with a link, the existing link view (INV-19); refusals per ENR-7.1 and ENR-21.2.
+
+## What the tests rely on
+
+- Menu item on an eligible enrollment (ENR-21): label "Correct student", `testId` `enrollment-menu-correct`, shown with the copy-link and new-link items, on the same enrollments (active, active track, student not signed in), for a user who may enroll.
+- Dialog: title "Correct student"; fields labelled "First name", "Last name", "Email", filled with the student's current values; checkbox labelled "Send the invitation email" (as the new student dialog), present only per ENR-21.1; submit button "Save", cancel button "Cancel".
+- The client sends `sendEmail` only when the checkbox is shown, with its value.
+- After a 200 with `link`: the link view of the new student flow (INV-19). After any 200: the enrollments reloaded.
+- User history (USR-10): `USER_EMAIL_CHANGED` reads "Email changed: {old} → {new}", in the style of "Profile updated: …" in `features/users/history-text.ts`.
+- ENR-21.2 messages: `user-exists` "This email belongs to another person in MentorHub." and `invitation-exists` "This email or the student's invitation is in use with other roles."; the dialog stays open with the entered values.
+
+## Tasks
+
+| Task | Scenarios | Who | Status |
+|---|---|---|---|
+| T1 Contract for the correction and the INV-22 alignment, stubs, build green | ENR-20, INV-22 | backend-dev | done |
+| T2 Red tests: backend ENR-20.1 to ENR-20.9, IEM-3.5, the changed scenarios; frontend ENR-21.1, ENR-21.2, ENR-7.1; remove INV-22.5 | all added and changed | test-engineer | done |
+| T3 Backend: `firstName`/`lastName` in `EnrolledStudent` (contract and mapping), the correction, audit, the drop of the archived-track check in the new link, the sample center | ENR-20.*, IEM-3.5, AUD-7 | backend-dev | pending |
+| T4 Frontend: menu item, dialog, link view, refusals, history text of `USER_EMAIL_CHANGED` (after T3) | ENR-21.*, ENR-7.1 | frontend-dev | pending |
+
+## Partial work
+
+## Notes for later tasks
+
+- T1 (backend-dev): stub `EnrollmentsController.correctEnrollmentStudent` answers 501. The contract also got `HistoryAction.USER_EMAIL_CHANGED` with `emailChange {from, to}` (`EmailChange`), and the backend `UserAuditAction.USER_EMAIL_CHANGED`, `UserChange.EmailChanged(oldEmail, newEmail)`, its mapping and the mixin (needed by `ContractEnumsTests` and the history validation). No migration: `audit_log.action` is free text.
+- T1 choices: `lastName` absent, null or blank clears it; `sendEmail: true` without a mail server is 409 `email-unavailable` on every correction, as the other `sendEmail` operations; `link`, `expiresAt`, `invitationReused` present together or absent.
+- For T3: write `EmailChanged` on any change, capital letters included; `CorrectedEnrolledStudent` needs a `@JacksonMixin` with `@JsonInclude(NON_NULL)`; `noStore()` on the response; drop the track-archived check of the new link.
+- T2 (test-engineer): backend tests in `StudentCorrectionEndpointTests` (ENR-20.1 to 20.7), `StudentCorrectionConcurrencyTests` (20.8, 20.9 twice), `StudentCorrectionEmailTests` (IEM-3.5), helpers `correct(...)`, `correctionBody(...)` in `StudentInvitationApi`; frontend `track-enrollments-correction.spec.ts` (ENR-21.1, ENR-21.2, ENR-7.1 and two detail tests) and one case in `history-text.spec.ts`. INV-22.5 removed. The frontend tests do not assert the pre-filled names yet: once `EnrolledStudent` has `firstName`/`lastName`, test-engineer adds that to a detail test.
+- For T4: `history-text.ts` holds a stub `case 'USER_EMAIL_CHANGED': return 'Email changed';` from T2, to replace with the real text (its comment removed).
+- For T4: after regenerating the API models the exhaustive switch in `features/users/history-text.ts` fails until it handles `USER_EMAIL_CHANGED`.
+
+## Red tests
+
+Commit: the commit "test: red tests for correcting a new student before they sign in (ENR-20, ENR-21)" on this branch (see `git log`).
+
+## Decisions
+
+- 2026-12-20 (coordinator, under the owner's go-ahead): `EnrolledStudent` gets `firstName` and `lastName` so the dialog is pre-filled; splitting `name` is lossy and a coordinator has no `USERS_READ`.
+
+- 2026-12-20: the owner goes without the usual stops: "я хочу смотреть только финальный результат, поэтому иди без привычных остановок. коммить по процессу. спрашивай меня, если возникает проблема с требованиями ..., если возникнет неразрешимая проблема с окружением, если не находится хорошее решение". So the plan gate, the backend checkpoint and the screen look are not stops; commits are made as the process says.
+
+- 2026-12-20: goal, approach and path `feature/student-before-sign-in` confirmed, not split ("подтверждаю").
+- 2026-12-20: an administrator needs no separate operation on the user page; corrections go through the enrollment.
+- 2026-12-20: correcting on an archived track is pointless ("а в чём смысл пытаться исправить зачисление на архивном треке?"); after review, `track-archived` is dropped from ENR-20, since an archived track has no active enrollment.
+- 2026-12-20: an open invitation with the student role and another role "is not a business case": one phrase in the statement (409 `invitation-exists`, as INV-22), checked in the common refusal scenario.
+- 2026-12-20: a taken new email is refused as in ENR-19, and an open invitation with only the student role for it is used as ENR-19 does ("по рекомендации").
+- 2026-12-20: an email that differs only in capital letters is stored as entered, keeps the invitation and is audited ("по рекомендации").
+- 2026-12-20: without an open invitation only the email changes ("без приглашения только email"); a new link is given afterwards as INV-22.
+- 2026-12-20: the invitation email is a choice in the correction form ("флажок в форме"), on when the student's invitation had an email, off otherwise, shown only when the email is changed ("согласен показывать только при изменении email").
+- 2026-12-20: review findings applied as recommended ("всё по рекомендации"): a student with any other known role is `student-not-eligible`; parallel corrections and new students with one email give it to one user; without an open old invitation an open invitation for the new email is left as it is; the last name may be cleared; the email choice only when an open invitation will be replaced; no entry in the track's history.
+- 2026-12-20: ENR-20.6 keeps only a coordinator of another track ("оставь только координатора другого трека").
+- 2026-12-20: the impossible archived-track case of INV-22 is fixed in this change, not as an issue ("отдельный issue не добавлять - делаем тут").
+
+## Handover
+
+- Waiting for: nothing; the owner reviews only the final result (Decisions).
+- State: T1 and T2 done; red tests committed with the requirements, the contract and this plan (Red tests). Next: T3 (backend-dev), then T4 (frontend-dev), then the screen runs, the review and the verification.
+- Documents changed (committed in the red-tests commit): `docs/requirements/enrollments.md` (ENR-20, ENR-21, ENR-1, ENR-7.1, Purpose, Known limitations, Out of scope), `invitations.md` (INV-6, INV-22, INV-22.5 removed), `invitation-emails.md` (IEM-2, 3, 3.5, 5, 10), `user-administration.md` (USR-1, USR-8, Out of scope), `audit.md` (AUD-7); `api/openapi.yaml` (`correctEnrollmentStudent`, `EmailChange`, `USER_EMAIL_CHANGED`, INV-22 alignment).
+- Open questions: none.
+- Next step: brief backend-dev with T3 and the Notes for later tasks.
+
+## Agents
+
+| Agent | Model | Id | Phase |
+|---|---|---|---|
+| reviewer | (definition) | a10e616e0c882ac77 | spec: requirements review |
+| backend-dev | (definition) | a8f2f49987f4b1b4c | plan: T1 contract |
+| test-engineer | (definition) | a3bc1a4777bc63a04 | tests: T2 red tests |

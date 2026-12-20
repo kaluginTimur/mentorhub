@@ -8,7 +8,7 @@ How administrators see who has access to MentorHub and control it without touchi
 
 ### USR-1 Who may do what
 
-The system SHALL require `USERS_READ` to read users and their history and `USERS_MANAGE` to change another user. A user saves their own profile with no permission, only active (IDN-3). A refusal is 403 `forbidden` and changes nothing (PERM-3).
+The system SHALL require `USERS_READ` to read users and their history and `USERS_MANAGE` to change another user; the name and email of a student who has not signed in are also corrected by whoever may enroll on the track of their active enrollment (ENR-20). A user saves their own profile with no permission, only active (IDN-3). A refusal is 403 `forbidden` and changes nothing (PERM-3).
 
 #### USR-1.1 Reading users needs USERS_READ
 
@@ -149,7 +149,7 @@ The system SHALL refuse, changing and recording nothing (AUD-4.1), a change that
 
 ### USR-8 Profile values
 
-The system SHALL apply the same rules to every profile save, one's own (USR-9) or another user's. A phone is read with the installation's default region (Kazakhstan) and may not have an extension. The email never changes. An invalid save stores nothing; a save that changes a value is audited (AUD-7, AUD-4.2).
+The system SHALL apply the same rules to every profile save, one's own (USR-9) or another user's. A phone is read with the installation's default region (Kazakhstan) and may not have an extension. A profile save never changes the email; only the email of a student who has not signed in is corrected, as ENR-20 says, and after the first sign-in the email never changes. An invalid save stores nothing; a save that changes a value is audited (AUD-7, AUD-4.2).
 
 #### USR-8.1 A profile is saved in its normal form
 
@@ -245,7 +245,8 @@ The client SHALL show a profile form with the email read-only, and a My profile 
 ## Out of scope
 
 - Creating users, invitations and sending email; see the invitations, invitation emails and enrollments (ENR-19) capabilities.
-- Changing a user's email, and showing or unlinking a user's sign-in identities.
+- Changing the email of a user who has signed in, or from the user page; the email of a student who has not signed in is corrected on their enrollment (ENR-20).
+- Showing or unlinking a user's sign-in identities.
 - Deleting users.
 - A global audit screen and audit retention (AUD).
 - Access of coordinators and mentors to user data.

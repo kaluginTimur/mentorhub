@@ -6,6 +6,7 @@ import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
 import com.mentorhub.api.model.CreatedProfile;
 import com.mentorhub.api.model.DisableReason;
+import com.mentorhub.api.model.EmailChange;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryActor;
 import com.mentorhub.api.model.HistoryEntry;
@@ -75,4 +76,7 @@ abstract class HistoryEntryJsonMixin {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     abstract @Nullable CohortChange getCohortChange();
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    abstract @Nullable EmailChange getEmailChange();
 }
