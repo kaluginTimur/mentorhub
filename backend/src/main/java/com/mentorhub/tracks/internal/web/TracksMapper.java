@@ -142,7 +142,8 @@ final class TracksMapper {
                         .map(mentor -> new HistoryActor(mentor.id(), mentor.name()))
                         .toList());
             }
-            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentReturned _ ->
+            case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentReturned _,
+                    com.mentorhub.tracks.internal.domain.TrackChange.StudentSignedIn _ ->
                 dto.setUser(historyActor(item.user()));
             case com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentMentorAssigned _,
                     com.mentorhub.tracks.internal.domain.TrackChange.EnrollmentMentorRemoved _ -> {
