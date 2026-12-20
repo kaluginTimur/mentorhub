@@ -97,6 +97,24 @@ public class InvitationRepository {
                 .optional());
     }
 
+    /**
+     * Locks the open (pending or expired) invitations for the emails of the users, ignoring case, in the order of their
+     * ids, so two callers locking overlapping sets never deadlock. Only the invitations' rows are locked, not the
+     * users'. {@code for no key update}, as {@link #lock(UUID)} says.
+     */
+    public void lockOpenOfUsers(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return;
+        }
+        jdbc.sql("""
+                        select i.id from invitations i
+                        join users u on lower(u.email) = lower(i.email)
+                        where u.id in (:ids) and i.accepted_at is null and i.revoked_at is null
+                        order by i.id
+                        for no key update of i
+                        """).param("ids", List.copyOf(userIds)).query(UUID.class).list();
+    }
+
     /** The open (pending or expired) invitation for the email, ignoring case, unlocked; there is at most one. */
     public Optional<StoredInvitation> findOpenByEmail(String email) {
         return withRoles(jdbc.sql(COLUMNS + """

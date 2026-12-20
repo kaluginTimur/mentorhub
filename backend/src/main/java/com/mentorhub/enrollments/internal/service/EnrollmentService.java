@@ -66,7 +66,8 @@ import org.springframework.transaction.annotation.Transactional;
  * after another (TRK-5.6, ENR-13.7, ENR-16.5, ENR-16.7, ENR-17.6, COH-9.8, COH-9.9). Enrolling, ending and returning
  * then lock the student's row
  * ({@link StudyAccess}), so that these changes of one student on different tracks run one after another too
- * (ENR-18.5); no other lock is taken. One active enrollment per student is decided by the unique index that the
+ * (ENR-18.5); ending locks the open invitation for the student's email before that row, as accepting it does
+ * (INV-23). No other lock is taken. One active enrollment per student is decided by the unique index that the
  * insert and the return rely on (ENR-2.6, ENR-17.4).
  */
 @Service
@@ -401,7 +402,7 @@ public class EnrollmentService {
         TrackSummary track = trackOf(enrollment);
         checkActive(track, enrollment);
         checkEndDate(List.of(enrollment), endDate);
-        study.lock(List.of(enrollment.studentId()));
+        study.lockForEnd(List.of(enrollment.studentId()));
         storeEnd(caller, track, enrollment, endDate, outcome);
         return item(reread(enrollmentId));
     }
@@ -436,7 +437,7 @@ public class EnrollmentService {
      * in the track's, the student's and each mentor's history, naming the mentors of the enrollment and of its cohort,
      * marked ones included (ENR-16, ENR-6.4). When the cohort has finished, its mentors are removed after the end is
      * recorded (COH-9). Then the student's access is closed when they have no active enrollment left (ENR-18). The
-     * caller holds the track's lock and the student's ({@link StudyAccess#lock}).
+     * caller holds the track's lock and those of {@link StudyAccess#lockForEnd}.
      */
     void storeEnd(
             CurrentUser caller,

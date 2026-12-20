@@ -8,7 +8,7 @@ Registration in MentorHub is by invitation only (decision 0003), so administrato
 
 ### INV-1 Invitations are managed by holders of USERS_INVITE
 
-The system SHALL let only a caller who holds `USERS_INVITE` create, list and revoke invitations, get a new link and read a link, for every invitation and not only the ones they created, apart from the invitation of a student who has not signed in (ENR-19, INV-22). A refusal is 403 `forbidden` and changes nothing (PERM-3). Previewing and accepting a link are described in INV-10 and INV-11.
+The system SHALL let only a caller who holds `USERS_INVITE` create, list and revoke invitations, get a new link and read a link, for every invitation and not only the ones they created, apart from the invitation of a student who has not signed in (ENR-19, INV-22, INV-23). A refusal is 403 `forbidden` and changes nothing (PERM-3). Previewing and accepting a link are described in INV-10 and INV-11.
 
 #### INV-1.1 Every management action needs the permission
 
@@ -127,7 +127,7 @@ The system SHALL return, for a caller who holds `USERS_INVITE`, a page of invita
 
 ### INV-6 Revoking an invitation
 
-The system SHALL let a caller who holds `USERS_INVITE` revoke an open invitation, pending or expired, after which its link stops working (INV-10). Revoking is audited (AUD-7).
+The system SHALL let a caller who holds `USERS_INVITE` revoke an open invitation, pending or expired, after which its link stops working (INV-10). The system also revokes one when an enrollment of a user who has not signed in ends or they are disabled (INV-23). Revoking is audited (AUD-7).
 
 #### INV-6.1 An open invitation is revoked
 
@@ -466,7 +466,7 @@ The system SHALL let an administrator invite a person, pass the link on, and let
 
 ### INV-22 The invitation of a student who has not signed in
 
-The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_INVITE`, for an active enrollment on it whose student has no linked sign-in identity, read the link of the open invitation for the student's email as INV-8 does, and give the student a new link: the open invitation's, as INV-7 does, or, when none is open, a new pending invitation for that email with the student role, created by the caller (INV-2). This holds for an open invitation whoever created it, as long as it grants no role other than the student role; one with another role is 409 `invitation-exists`. Both SHALL be refused with 409 `student-not-eligible` when the student is disabled or does not hold the student role, so that only an administrator gives access back (ENR-18, USR-5). On an archived track the link can be read and a new link is 409 `track-archived`. An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. Parallel requests are taken one after another, as INV-15 says, and never end in a server error. Revoking stays with holders of `USERS_INVITE` (INV-6). Giving a new link and creating an invitation are audited (AUD-7).
+The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_INVITE`, for an active enrollment on it whose student has no linked sign-in identity, read the link of the open invitation for the student's email as INV-8 does, and give the student a new link: the open invitation's, as INV-7 does, or, when none is open, a new pending invitation for that email with the student role, created by the caller (INV-2). This holds for an open invitation whoever created it, as long as it grants no role other than the student role; one with another role is 409 `invitation-exists`. Both SHALL be refused with 409 `student-not-eligible` when the student is disabled or does not hold the student role, so that only an administrator gives access back (ENR-18, USR-5). On an archived track the link can be read and a new link is 409 `track-archived`. An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. Parallel requests are taken one after another, as INV-15 says, and never end in a server error. Revoking on request stays with holders of `USERS_INVITE` (INV-6); an end or a disabling revokes as INV-23 says. Giving a new link and creating an invitation are audited (AUD-7).
 
 #### INV-22.1 Another coordinator of the track reads the link and gives a new one
 
@@ -509,6 +509,53 @@ The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_
 - WHEN both give the student a new link at the same moment
 - THEN both responses are 200, never 500
 - AND one pending invitation for the student's email exists, with the link of the later response
+
+### INV-23 The invitation closes when an enrollment of a user who has not signed in ends or they are disabled
+
+The system SHALL, for a user with no linked sign-in identity, revoke the open invitation for their email as INV-6 does, in the same change and by whoever makes it, when an enrollment of theirs ends (ENR-16, COH-11) or an administrator disables them (USR-4). A refused end or disabling revokes nothing. Returning the enrollment (ENR-17) or enabling the user (USR-5) reopens no invitation: a new link is given as INV-22 says. An end or a disabling, an acceptance of the invitation and a new link for the student (INV-22) take effect one after another, so after the end or the disabling the user never keeps an open invitation, or gains access through one, and parallel requests never end in a server error. Each revocation is audited (AUD-7).
+
+#### INV-23.1 Ending an enrollment, and a cohort, revokes the student's invitation
+
+- GIVEN the active enrollments in one cohort of two students who have not signed in, the first with a pending invitation and the second with an expired one, and a coordinator of the track without `USERS_INVITE`
+- WHEN the coordinator ends the first enrollment with the day after the current date, then with the current date, then ends the cohort
+- THEN the first attempt is 400 `validation-failed`, and after it the first invitation is still pending and nothing is recorded
+- AND then both invitations are `REVOKED`, with the time and the coordinator as the one who revoked them, and the link of the first is invalid (INV-10.2)
+- AND each invitation has an entry of the revocation with the coordinator as the actor
+
+#### INV-23.2 An administrator disabling a student who has not signed in revokes their invitation
+
+- GIVEN a student who has not signed in, with an active enrollment and a pending invitation
+- WHEN an administrator disables the student with the reason other and a comment
+- THEN the invitation is `REVOKED` with the administrator as the one who revoked it
+- AND the enrollment is still active
+
+#### INV-23.3 A return reopens no invitation
+
+- GIVEN an ended enrollment on an active track whose end revoked the invitation of its student, who has not signed in, and a coordinator of the track
+- WHEN the coordinator returns the enrollment, reads the link of the student's invitation, then gives the student a new link
+- THEN the revoked invitation stays `REVOKED`, and reading is 409 `invitation-closed`
+- AND the new link belongs to a new pending invitation for the student's email with the student role (INV-22)
+
+#### INV-23.4 An end at the moment of an acceptance never leaves an ended student with access
+
+- GIVEN the active enrollment of a student who has not signed in and holds only the student role, with a pending invitation
+- WHEN a coordinator of the track ends the enrollment as `GRADUATED` while an identity with the verified invited email accepts the invitation, at the same moment
+- THEN the end is 200, and the acceptance is 200 or 404 `invitation-invalid`, never 500
+- AND the enrollment is ended, and the student is disabled as `GRADUATED` without the student role (ENR-18); when the acceptance succeeded, their identity is linked, and otherwise the invitation is `REVOKED`
+
+#### INV-23.5 A disabling at the moment of an acceptance never leaves a disabled user with access
+
+- GIVEN a student who has not signed in, with an active enrollment and a pending invitation
+- WHEN an administrator disables the student with the reason other and a comment while an identity with the verified invited email accepts the invitation, at the same moment
+- THEN the disabling is 200, and the acceptance is 200 or 404 `invitation-invalid`, never 500
+- AND the student is disabled with that reason and comment; when the acceptance succeeded, their identity is linked, and otherwise the invitation is `REVOKED`
+
+#### INV-23.6 A new link at the moment of an end never leaves an open invitation
+
+- GIVEN the active enrollment of a student who has not signed in and has no open invitation, and two coordinators of its track
+- WHEN one coordinator ends the enrollment while the other gives the student a new link (INV-22), at the same moment
+- THEN the end is 200, and the new link is 200 or 409 `enrollment-not-active`, never 500
+- AND no invitation for the student's email is open: one created by the new link is `REVOKED`
 
 ## Known limitations
 

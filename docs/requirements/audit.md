@@ -128,7 +128,7 @@ The system SHALL write exactly the entries of the catalog below, at the moment, 
 | `INVITATION_CREATED` | invitation | An administrator creates an invitation, a new student is enrolled (ENR-19), or a new link for a student who has not signed in creates one (INV-22) | the person who created it | the email and the roles |
 | `INVITATION_LINK_REISSUED` | invitation | An administrator gives an open invitation a new link, or a caller gives one to a student who has not signed in (INV-22) | the person who gave it | the new expiry time |
 | `INVITATION_EXTENDED` | invitation | Enrolling a new student uses an open invitation for their email (ENR-19) | the person who enrolled | the new expiry time |
-| `INVITATION_REVOKED` | invitation | An administrator revokes an open invitation | the administrator | none |
+| `INVITATION_REVOKED` | invitation | An administrator revokes an open invitation, or the end of an enrollment or the disabling of a user who has not signed in revokes it (INV-23) | the administrator, or the person who ended the enrollment or disabled the user | none |
 | `INVITATION_EMAIL_REQUESTED` | invitation | An invitation email is requested: with a new invitation, a new student included, with a new link, or by sending again | the person who asked | the reason: created, link reissued or resent |
 | `TRACK_CREATED` | track | An administrator creates a track | the administrator | the code and the name |
 | `TRACK_UPDATED` | track | An administrator saves a track and at least one value changes | the administrator | each changed field (code, name) with its old and new value |
