@@ -3731,7 +3731,7 @@ components:
         firstName:
           type: [string, 'null']
           description: |
-            The user's first name; `null` when they have none, which a student who has not signed in never has.
+            The user's first name; `null` when they have none; a student who has not signed in always has one.
           examples: [Ivan]
         lastName:
           type: string

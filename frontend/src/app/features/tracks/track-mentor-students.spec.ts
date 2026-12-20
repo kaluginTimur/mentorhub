@@ -38,6 +38,7 @@ function students(count: number, prefix = 'Student'): TrackEnrollment[] {
       student: {
         id: `10000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
         name: `${prefix} ${String(i + 1).padStart(2, '0')}`,
+        firstName: prefix,
         email: `${prefix.toLowerCase()}${i + 1}@example.com`,
         disabled: false,
         studentRole: true,

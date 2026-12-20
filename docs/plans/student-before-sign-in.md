@@ -62,10 +62,15 @@ For the plan stage: the contract of `/enrollments/{id}/invitation-link` still sa
 | T1 Contract for the correction and the INV-22 alignment, stubs, build green | ENR-20, INV-22 | backend-dev | done |
 | T2 Red tests: backend ENR-20.1 to ENR-20.9, IEM-3.5, the changed scenarios; frontend ENR-21.1, ENR-21.2, ENR-7.1; remove INV-22.5 | all added and changed | test-engineer | done |
 | T3 Backend: `firstName`/`lastName` in `EnrolledStudent` (contract and mapping), the correction, audit, the drop of the archived-track check in the new link, the sample center | ENR-20.*, IEM-3.5, AUD-7 | backend-dev | done |
-| T4 Frontend: menu item, dialog, link view, refusals, history text of `USER_EMAIL_CHANGED` (after T3) | ENR-21.*, ENR-7.1 | frontend-dev | pending |
+| T4 Frontend: menu item, dialog, link view, refusals, history text of `USER_EMAIL_CHANGED` (after T3) | ENR-21.*, ENR-7.1 | frontend-dev | done |
 
 - T3 (backend-dev): backend green, 1131 tests. `EnrolledStudent.firstName` is required but may be null (a signed-in user may have none), `lastName` absent when empty; `CorrectedEnrolledStudent` has `link`, `expiresAt`, `invitationReused` only when an invitation replaced the old one. Locks: open invitations for the old and new email by lower-case email, then the student row; a lost race on the unique email index is 409 `user-exists`. Sample center: Cora's Software Engineering track has Ines (open, latest email), Theo and Arjun (open, no email), Maya (no open invitation); Maya's history has a `USER_EMAIL_CHANGED` entry by Cora (fixed misspelt `maya.lindkvist@`). `student-not-eligible` message for another role: "The student holds another role; only an administrator corrects their account."
 - T3 changed `EnrollmentsControllerTest` (no scenario id) mechanically: the `DirectoryUser` constructor and `"firstName": "Ivan"` in its strict JSON, required by the contract. No assertion of behavior changed; named in the final report.
+
+- Pre-fill assertion added by test-engineer to the detail test "sends the three values and the email choice, ..." (no id), and `enrolledStudent()` in `test-data.ts` got `firstName`/`lastName`. The contract text of `EnrolledStudent.firstName` was clarified by the coordinator ("a student who has not signed in always has one").
+- T4 (frontend-dev): `correct-student-dialog.ts` new, `track-enrollments.ts`, `history-text.ts`. "Correct student" is the first menu item (an existing test without id fixes the order of the others). It also added `firstName: prefix` to the fixture of `track-mentor-students.spec.ts` (ENR-15), a mechanical type fix with no assertion changed: a test with an id changed by a developer, to name in the final report. Details chosen: dialog description and hint texts, link view first line "The student is corrected: {name}.", the refusal snackbar texts, `email-unavailable` under Email, an expired invitation counts as open, names trimmed, an empty last name sent as "".
+- Screen run 20261220-2002: every state as the requirements say; doubtful: the link field of the link view is scrolled to the end of the URL (as the other link views). Not reached: `invitation-exists`, narrow width, dark theme. All of the developer's manual steps 1 to 8 covered by it (Ines: steps 2 to 5; Arjun: 6; Maya: 6; taken email: 7; Maya's history: 8), so no numbered run.
+- Interaction run 20261220-2012 (`.bombadil/runs/2026-12-20T15-06-47/report.md`): no violation in the new code; repeated ones are the DEV-3 widget (label-content-name-mismatch), the target size of the existing `student-link`, and a tooltip in the Mentors area; singles not checked. No backend restart needed.
 
 ## Partial work
 
@@ -103,10 +108,10 @@ Commit: the commit "test: red tests for correcting a new student before they sig
 ## Handover
 
 - Waiting for: nothing; the owner reviews only the final result (Decisions).
-- State: T1, T2, T3 done; backend green (1131 tests) and committed. Next: test-engineer adds the pre-fill assertion of the names to a detail test in `track-enrollments-correction.spec.ts`, then T4 (frontend-dev), then the screen runs, the review and the verification.
+- State: T1 to T4 done and committed; screen and interaction runs done. Next: the review (reviewer, base `0490c83`), fixes, the verification, the final report.
 - Documents changed (committed in the red-tests commit): `docs/requirements/enrollments.md` (ENR-20, ENR-21, ENR-1, ENR-7.1, Purpose, Known limitations, Out of scope), `invitations.md` (INV-6, INV-22, INV-22.5 removed), `invitation-emails.md` (IEM-2, 3, 3.5, 5, 10), `user-administration.md` (USR-1, USR-8, Out of scope), `audit.md` (AUD-7); `api/openapi.yaml` (`correctEnrollmentStudent`, `EmailChange`, `USER_EMAIL_CHANGED`, INV-22 alignment).
 - Open questions: none.
-- Next step: brief a fresh test-engineer for the pre-fill assertion, then frontend-dev with T4 and the Notes for later tasks.
+- Next step: run reviewer on the branch from `0490c83` with this plan.
 
 ## Agents
 
@@ -116,3 +121,7 @@ Commit: the commit "test: red tests for correcting a new student before they sig
 | backend-dev | (definition) | a8f2f49987f4b1b4c | plan: T1 contract |
 | test-engineer | (definition) | a3bc1a4777bc63a04 | tests: T2 red tests |
 | backend-dev | (definition) | a8f2f49987f4b1b4c | implementation: T3 (context 155k, next task to a fresh agent) |
+| test-engineer | (definition) | a62f09a3a7b0e59ed | tests: pre-fill assertion |
+| frontend-dev | (definition) | ab6554eb2db70dda7 | implementation: T4 |
+| manual-tester | (definition) | ac2fe6cf4e2ccc366 | implementation: screen run |
+| manual-tester | (definition) | a1095a13b952834e7 | implementation: interaction run |

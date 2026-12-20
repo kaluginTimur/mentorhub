@@ -80,17 +80,22 @@ function type(field: HTMLInputElement | null, value: string) {
   }
 }
 
-const notSignedIn = (name: string, invitation?: StudentInvitation): TrackEnrollment =>
-  trackEnrollment({
+const notSignedIn = (name: string, invitation?: StudentInvitation): TrackEnrollment => {
+  const [firstName = name, ...rest] = name.split(' ');
+  const lastName = rest.join(' ');
+  return trackEnrollment({
     id: `e-${name}`,
     student: enrolledStudent({
       id: `s-${name}`,
       name,
+      firstName,
+      ...(lastName && name !== 'Mono' ? { lastName } : { lastName: undefined }),
       email: `${name.toLowerCase().replace(/\s+/g, '.')}@example.com`,
       signedIn: false,
     }),
     ...(invitation ? { invitation } : {}),
   });
+};
 
 const withEmail: StudentInvitation = {
   status: 'PENDING',
@@ -225,8 +230,25 @@ describe('TrackEnrollments, correcting a student who has not signed in', () => {
       invitationReused: false,
     };
     api.resolve(correctEnrollmentStudent, corrected);
-    const { element, settle } = await open([notSignedIn('Pia Pending', withEmail)]);
-    await openCorrection(element, settle, 'Pia Pending');
+    const { element, settle } = await open([
+      notSignedIn('Pia Pending', withEmail),
+      notSignedIn('Mono', closed),
+    ]);
+    for (const [name, first, last] of [
+      ['Mono', 'Mono', ''],
+      ['Pia Pending', 'Pia', 'Pending'],
+    ]) {
+      await openCorrection(element, settle, name!);
+      expect(fieldLabelled(overlay(), 'First name')?.value, `${name}: first name`).toBe(first);
+      expect(fieldLabelled(overlay(), 'Last name')?.value, `${name}: last name`).toBe(last);
+      expect(fieldLabelled(overlay(), 'Email')?.value, `${name}: email`).toBe(
+        `${name!.toLowerCase().replace(/\s+/g, '.')}@example.com`,
+      );
+      if (name === 'Mono') {
+        buttonByText(overlay(), 'Cancel')?.click();
+        await settle();
+      }
+    }
     type(fieldLabelled(overlay(), 'First name'), 'Pia');
     type(fieldLabelled(overlay(), 'Last name'), 'Newman');
     type(fieldLabelled(overlay(), 'Email'), 'pia.new@example.com');
