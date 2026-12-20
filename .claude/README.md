@@ -47,7 +47,7 @@ The main session starts `/change` itself, and `/explore`, `/spec` and `/chore` o
 
 Before every stop for you, `/spec` and `/feature` write a handover into the plan (**Stopping for the owner** in `docs/process.md`) and record the usage, and `/chore` writes one into the brief, as `/change` does for a bug and a small change of behavior, so you can answer in the same session or run `/clear` first and then the command the handover names. Do that rather than `/compact`, and when Claude Code offers to resume an old session from a summary, start fresh from the plan or the brief instead.
 
-You review diffs in your IDE; nothing is committed or pushed unless you agree. Do not switch branches while agents are running: background agents write to the same working tree.
+You review diffs in your IDE; nothing is committed or pushed unless you agree (a run of `/feature` without the usual gates commits at the usual points without offering first, and the permission prompt still asks). Do not switch branches while agents are running: background agents write to the same working tree.
 
 Nothing is committed on the default branch, so every change ends with `/pr`, an edit of the roadmap too. `/pr` runs `node scripts/check-path.mjs`, which fails when the branch's prefix names no path or the diff holds what that path does not change: a requirement on a `chore/` or `fix/` branch, the contract outside `feature/`, a migration outside `feature/` and `chore/`, a file outside `docs/` on `explore/`.
 

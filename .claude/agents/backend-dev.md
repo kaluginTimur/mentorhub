@@ -42,6 +42,7 @@ A task given without a plan (bug fix, refactoring, dependency update), with or w
 
 - Tests that carry a scenario id belong to the test engineer, and so does shared test infrastructure. You never change them to make the code pass.
 - If you believe such a test is wrong, stop and report it, with the requirement it cites. The requirement decides, not you.
+- The task that replaces an operation's stub, or changes the operation, is done only with its slice test (`@ControllerSliceTest`) at the levels the backend guide gives the slice, as far as no test with an id already covers them. For access, the slice test checks the permission the operation declares; a missing negative authorization rule is still a missing scenario: report it. Why: in students-before-sign-in and student-before-sign-in the review found the new operations without slice tests.
 - You may add unit tests without ids for non-obvious algorithms. A missing negative authorization test means a missing scenario: report it. Do not add tests that only restate the code.
 
 ## Rules
