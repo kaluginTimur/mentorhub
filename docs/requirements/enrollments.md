@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Who studies on which track. An enrollment links one student to one track from a start date; a coordinator of the track, or an administrator, records it, names the mentors who teach on the track, and assigns among them the mentors who lead the student, directly or through the student's cohort (COH-9). A person who is not a user yet is enrolled as a new student, and signs in later through the invitation made for them (ENR-19, INV-22). A mentor sees the students they lead. Coordinators and administrators see the students of every track, since the center interviews candidates across its tracks and everyone knows who went where; a student sees their own enrollment and whom to contact, their coordinators and mentors. An enrollment may be in a cohort of its track, an intake, as cohorts (COH) describe. An enrollment ends with its outcome, loses its mentors, and stays in the histories, which keep who led the student; an ended one may be returned. A student's access follows their study: it closes when the study ends and opens again when they return to it. Apart from that and its cohort, an enrollment cannot be changed or cancelled. Tracks and their coordinators are described by tracks (TRK), roles and permissions by authorization (PERM), recorded changes by audit (AUD). The API contract holds the fields, limits and response shapes.
+Who studies on which track. An enrollment links one student to one track from a start date; a coordinator of the track, or an administrator, records it, names the mentors who teach on the track, and assigns among them the mentors who lead the student, directly or through the student's cohort (COH-9). A person who is not a user yet is enrolled as a new student, and signs in later through the invitation made for them (ENR-19, INV-22); until then their name and email can be corrected (ENR-20). A mentor sees the students they lead. Coordinators and administrators see the students of every track, since the center interviews candidates across its tracks and everyone knows who went where; a student sees their own enrollment and whom to contact, their coordinators and mentors. An enrollment may be in a cohort of its track, an intake, as cohorts (COH) describe. An enrollment ends with its outcome, loses its mentors, and stays in the histories, which keep who led the student; an ended one may be returned. A student's access follows their study: it closes when the study ends and opens again when they return to it. Apart from that and its cohort, an enrollment cannot be changed or cancelled. Tracks and their coordinators are described by tracks (TRK), roles and permissions by authorization (PERM), recorded changes by audit (AUD). The API contract holds the fields, limits and response shapes.
 
 ## Requirements
 
 ### ENR-1 Who may do what
 
-The system SHALL require `ENROLLMENTS_READ` to read the enrollments of a track. A user reads their own enrollments with no permission, only an active user (IDN-3). Enrolling a student on a track, a new student included (ENR-19), handling the invitation of a student of an active enrollment on it who has not signed in (INV-22), ending and returning an enrollment on it, naming and removing the mentors of the track, assigning and removing the mentors of an enrollment on it, and listing the candidates for each, SHALL need `ENROLLMENTS_MANAGE`, which allows it on any track, or `ENROLLMENTS_MANAGE_COORDINATED` together with being a coordinator of that track at the time of the request (decision 0004). The track tells the caller whether they may enroll on it and name its mentors, by the permission and the relation alone, whatever its status.
+The system SHALL require `ENROLLMENTS_READ` to read the enrollments of a track. A user reads their own enrollments with no permission, only an active user (IDN-3). Enrolling a student on a track, a new student included (ENR-19), handling the invitation of a student of an active enrollment on it who has not signed in (INV-22), correcting such a student (ENR-20), ending and returning an enrollment on it, naming and removing the mentors of the track, assigning and removing the mentors of an enrollment on it, and listing the candidates for each, SHALL need `ENROLLMENTS_MANAGE`, which allows it on any track, or `ENROLLMENTS_MANAGE_COORDINATED` together with being a coordinator of that track at the time of the request (decision 0004). The track tells the caller whether they may enroll on it and name its mentors, by the permission and the relation alone, whatever its status.
 
 #### ENR-1.1 Reading the enrollments of a track needs ENROLLMENTS_READ
 
@@ -272,7 +272,7 @@ The client SHALL show on the track page (TRK-10), to a user with `ENROLLMENTS_RE
 
 #### ENR-7.1 A refused enrollment or mentor assignment is explained and the list reloaded
 
-- GIVEN the server refuses an enrollment, a new student included, its end or its return, a new link for its student (INV-22), the assignment of a mentor, the naming or removal of a mentor of the track, or the candidates for any of them, with 409 `track-archived`, `student-not-eligible`, `student-already-enrolled`, `cohort-not-eligible`, `enrollment-not-active`, `student-signed-in`, `mentor-not-eligible`, `mentor-leads-enrollments` or `mentor-leads-cohorts`
+- GIVEN the server refuses an enrollment, a new student included, its end or its return, a new link for its student (INV-22), a correction of its student (ENR-20), the assignment of a mentor, the naming or removal of a mentor of the track, or the candidates for any of them, with 409 `track-archived`, `student-not-eligible`, `student-already-enrolled`, `cohort-not-eligible`, `enrollment-not-active`, `student-signed-in`, `mentor-not-eligible`, `mentor-leads-enrollments` or `mentor-leads-cohorts`
 - WHEN the client receives it
 - THEN a message explains the refusal
 - AND the track and its enrollments are shown as they are now
@@ -709,6 +709,94 @@ The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_
 - AND the invitation is pending, still created by the administrator, and is the only one for the email
 - AND its link, as the administrator had it, previews (INV-10.1)
 
+### ENR-20 Correcting a new student before they sign in
+
+The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_MANAGE` or `USERS_INVITE`, correct the first name, the last name and the email of the student of an active enrollment on it who has no linked sign-in identity, in one request that changes all of them or nothing: the names by the rules of a profile (USR-8), so that the last name may be cleared, the email by the rules of an invitation's email (INV-2). A student who is disabled, lacks the student role or holds any other role the running version knows (decision 0004) SHALL be refused with 409 `student-not-eligible`, so that a correction never hands over an account with more access than a student's. An email of another user, or of an open invitation with a role other than the student role, compared ignoring case, SHALL be refused with 409 `user-exists` or `invitation-exists`, and so SHALL any correction while an open invitation for the student's email grants such a role. When the email changes other than in capital letters and an invitation for the old email is open, pending or expired, it SHALL be revoked as INV-6 does, and a pending invitation for the new email with the student role, created by the caller (INV-2), takes its place, or an open invitation for the new email that grants only the student role is used as ENR-19 says; the response then has the link of that invitation (INV-9), and with email enabled the caller may ask for the invitation email (IEM-3). Without an open invitation for the old email only the email changes: an open invitation for the new email is left as it is, and the caller gives a new link afterwards as INV-22 says. An email that differs only in capital letters is stored as entered and leaves the invitation as it is. An enrollment that is not active is 409 `enrollment-not-active`, a student with a linked identity 409 `student-signed-in`, and an id no enrollment has 404 `not-found`. A correction, an acceptance of the student's invitation, an end of their enrollment or their disabling (INV-23), a new link (INV-22) and another correction take effect one after another, and so do a correction and another correction or a new student (ENR-19) with the same email, so that one user has it; parallel requests never end in a server error. A changed name and a changed email are audited (AUD-7); a correction that changes nothing records nothing, and a refused one changes and records nothing.
+
+#### ENR-20.1 A coordinator corrects the name and the email
+
+- GIVEN an active track, a coordinator of it without `USERS_MANAGE` or `USERS_INVITE`, and the active enrollment on it of a student who has not signed in, with a pending invitation
+- WHEN the coordinator corrects the student's first name, last name and email, to an email no user or invitation has
+- THEN the response has the enrollment with the corrected student and the link of a new pending invitation for the new email with the student role, created by the coordinator
+- AND the old invitation is `REVOKED` by the coordinator, and its link is invalid (INV-10.2)
+- AND the student's history has an entry of the profile change with the old and the new names, and one of the email change with the old and the new email, with the coordinator as the actor
+
+#### ENR-20.2 A name alone leaves the invitation as it is
+
+- GIVEN the active enrollment of a student who has not signed in, with a pending invitation, and a coordinator of its track
+- WHEN the coordinator corrects the student's last name, then saves the same values again
+- THEN the first response has the corrected last name and no link, and the invitation is still pending with its link
+- AND the student's history has one new entry, of the profile change, and the second save records nothing
+
+#### ENR-20.3 Without an open invitation only the email changes, and capital letters keep the invitation
+
+- GIVEN the active enrollments of two students who have not signed in, the invitation of the first revoked by an administrator and that of the second pending, and a coordinator of their track
+- WHEN the coordinator corrects the first student's email to one no user or invitation has, and the second's to the same email in other capital letters
+- THEN the first student has the new email, no invitation is created and the response has no link
+- AND the second student has the email as entered, and their invitation is still pending with its link
+- AND each student's history has an entry of the email change
+
+#### ENR-20.4 An open invitation for the new email is used
+
+- GIVEN the active enrollment of a student who has not signed in, with an expired invitation, a coordinator of its track, and an expired invitation with the student role, created by an administrator for an email no user has
+- WHEN the coordinator corrects the student's email to that email
+- THEN the response has the link the administrator's invitation had, and that invitation is pending, still created by the administrator, with an expiry the link lifetime after the request
+- AND the student's old invitation is `REVOKED` by the coordinator
+- AND the student's history has an entry of the email change with the coordinator as the actor
+
+#### ENR-20.5 A taken email changes nothing
+
+- GIVEN the active enrollment of a student who has not signed in, with a pending invitation, a coordinator of its track, another user, and an open invitation with the mentor and student roles for an email no user has
+- WHEN the coordinator corrects the student's first name together with the email of the user in other capital letters, and then with the email of that invitation
+- THEN the responses are 409 `user-exists` and 409 `invitation-exists`
+- AND the student's names, email and invitation are unchanged and nothing is recorded
+
+#### ENR-20.6 A coordinator of another track is refused
+
+- GIVEN the active enrollment of a student who has not signed in, and a coordinator of another track
+- WHEN the coordinator corrects the student's name and email
+- THEN the response is 403 `forbidden`
+- AND nothing is changed or recorded
+
+#### ENR-20.7 Students and requests outside the rule are refused
+
+- GIVEN a coordinator of an active track and, on it, the active enrollment of a student who has signed in, the ended enrollment of a student who has not, the active enrollments of students who have not signed in: one disabled by an administrator, one whose student role an administrator removed, one to whom an administrator added the coordinator role, one with an open invitation from an administrator with the mentor and student roles, and one with a pending invitation; and an id no enrollment has
+- WHEN the coordinator corrects the name and the email of each student, only the name of the one with the mentor invitation, the last one with a blank first name and then with a malformed email, and corrects the id
+- THEN the responses are 409 `student-signed-in`, 409 `enrollment-not-active`, 409 `student-not-eligible` for the disabled student, the one without the role and the one with the coordinator role, 409 `invitation-exists`, 400 `validation-failed` naming the field, and 404 `not-found`
+- AND nothing is changed or recorded
+
+#### ENR-20.8 A correction at the moment of an acceptance never leaves a signed-in student with another email
+
+- GIVEN the active enrollment of a student who has not signed in, with a pending invitation, and a coordinator of its track
+- WHEN the coordinator corrects the student's email while an identity with the verified old email accepts the invitation, at the same moment
+- THEN each response is 200 or the refusal of the later one, 409 `student-signed-in` for the correction or 404 `invitation-invalid` for the acceptance, never 500
+- AND either the student is signed in with the old email and the invitation for it accepted, or the student has the new email, the old invitation is `REVOKED` and no identity is linked
+
+#### ENR-20.9 Parallel requests with one email give it to one user
+
+- GIVEN the active enrollments on two tracks of two students who have not signed in, a coordinator of each track, and an email no user or invitation has
+- WHEN the first coordinator corrects the first student's email to it, while the second corrects the second student's email to it, and, in another case, while the second enrolls a new student with it on their track
+- THEN one response is 200 and the other 409 `user-exists`, never 500
+- AND one user has the email, and one pending invitation for it exists
+
+### ENR-21 Correcting a new student on the track page
+
+The client SHALL offer, to a user who may enroll on the track (ENR-1), on each active enrollment of an active track whose student has not signed in yet, the correction of the student in a dialog with their first name, last name and email, and, when email is enabled (IEM-10) and only once the email is changed other than in capital letters while the student has an open invitation, the sending of the invitation email, on when the student's open invitation has a latest email (IEM-9) and off otherwise. After a correction whose response has a link, it SHALL show the link view (INV-19), and after every correction the enrollments as they are now.
+
+#### ENR-21.1 The email choice appears with a changed email and follows the invitation
+
+- GIVEN email is enabled, and on an active track the active enrollments of three students who have not signed in, the invitation of the first open with a latest email, that of the second open without one, and that of the third revoked, and a coordinator of the track
+- WHEN the coordinator opens the correction of each student, changes the email only in capital letters, then changes it to another email
+- THEN before the second change no dialog offers the email choice
+- AND after it the choice is on for the first student, off for the second, and not offered for the third
+
+#### ENR-21.2 A taken email is reported and the values kept
+
+- GIVEN the server refuses a correction with 409 `user-exists` or `invitation-exists`
+- WHEN the client receives it
+- THEN the dialog says, for `user-exists`, that the email belongs to another person in MentorHub and, for `invitation-exists`, that the email or the student's invitation is in use with other roles
+- AND the entered names and email are kept
+
 ## Known limitations
 
 - Apart from its cohort (COH-3), its end and its return, an enrollment cannot be changed or cancelled: a mistaken one, a wrong start date included, is ended and stays in the histories. The end date and the outcome of an ended enrollment are changed only by returning it and ending it again; between the two the student has access again, and their history has the entries of both changes of access (ENR-18).
@@ -719,11 +807,11 @@ The system SHALL let a caller who may enroll on a track (ENR-1), without `USERS_
 - Without `USERS_READ`, a caller with `ENROLLMENTS_READ` sees the names and emails of enrolled students, a caller who may enroll on a track those of every candidate, a caller with `TRACKS_READ` the students enrolled on a track and their mentors in its history (TRK-7), a student the names, emails and phones of the coordinators of their track and of their mentors, a caller with `ENROLLMENTS_READ` also the names and emails of the mentors of every enrollment and of every cohort, a caller who may assign or name mentors those of every candidate mentor, and a mentor the names and emails of the students they lead, their tracks and their cohorts.
 - A student who holds another role when their enrollment ends stays active and still reads their own enrollments (ENR-5). Like a mentor or a coordinator who was a student before, they are enrolled again only once an administrator gives them the student role (USR-6).
 - An administrator who changes a student's roles or status at the moment their enrollment ends, returns or starts may see the change overwritten by the access lifecycle, or the other way round; each change is audited.
-- The email of a new student cannot be corrected: when it is wrong, the student cannot accept the invitation, since accepting needs that email (INV-13), so the first enrollment is ended, which revokes its invitation (INV-23), and the student is enrolled again as a new student with the right email.
 
 ## Out of scope
 
 - Changing an enrollment other than its cohort and its end, cancelling it, and moving a student to another track.
+- Correcting the phone of a student who has not signed in, and the email of a student who has signed in (USR-8).
 - An end scheduled for a later date. Ending all the active enrollments of a cohort at once is described by cohorts (COH-11).
 - The result of the job interview after the end.
 - A page of one enrollment and a history of its own.

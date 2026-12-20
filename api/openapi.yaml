@@ -1823,7 +1823,7 @@ paths:
         track at the time of the request; `USERS_INVITE` is not needed. For an active enrollment whose student has no
         linked sign-in identity (`EnrolledStudent.signedIn` is `false`), returns the current link of the pending
         invitation for the student's email, as `GET /api/v1/invitations/{id}/link` does, whoever created it, as long as
-        it grants no role other than `STUDENT`. Also on an archived track. Reading changes nothing and is not audited.
+        it grants no role other than `STUDENT`. Reading changes nothing and is not audited.
         An expired invitation is 409 `invitation-expired` and no open invitation at all is 409 `invitation-closed`;
         either way `POST` on this path gives the student a new link, the second by creating a new invitation. Checked
         in this order: the permission (403), the parameters (400), the enrollment (404), the relation (403
@@ -1900,6 +1900,71 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/EnrollmentInvitationReissueConflict'
+  /api/v1/enrollments/{id}/student:
+    put:
+      tags: [Enrollments]
+      operationId: correctEnrollmentStudent
+      summary: Correct the name and the email of an enrollment's student who has not signed in
+      description: |
+        Requires `ENROLLMENTS_MANAGE`, or `ENROLLMENTS_MANAGE_COORDINATED` and being a coordinator of the enrollment's
+        track at the time of the request; `USERS_MANAGE` and `USERS_INVITE` are not needed. For an active enrollment
+        whose student has no linked sign-in identity (`EnrolledStudent.signedIn` is `false`), is active, holds the
+        `STUDENT` role and no other role. Sets the student's first name, last name and email to the values sent, in
+        one transaction: all of them or nothing. The client sends all three; the server compares them with the stored
+        ones, and a correction that changes nothing changes and records nothing. A changed name is recorded as
+        `USER_PROFILE_UPDATED`, a changed email, capital letters included, as `USER_EMAIL_CHANGED`, with the caller as
+        the actor.
+
+        An email of another user, in any status, compared ignoring case, is 409 `user-exists`; an open (pending or
+        expired) invitation for it that grants a role other than `STUDENT` is 409 `invitation-exists`, and so is any
+        correction while the open invitation for the student's own email grants such a role. An email that differs
+        from the stored one only in capital letters is stored as entered and leaves the invitation as it is.
+
+        When the email changes other than in capital letters and an invitation for the old email is open, that
+        invitation is revoked by the caller, and a pending invitation for the new email with the `STUDENT` role,
+        created by the caller, takes its place; an open invitation for the new email that grants only `STUDENT`,
+        whoever created it, is used instead, as in `enrollNewStudent` (`invitationReused: true`). The response then
+        has `link`, `expiresAt` and `invitationReused`, and while the invitation is pending
+        `GET /api/v1/enrollments/{id}/invitation-link` returns the same link again. Without an open invitation for
+        the old email only the email changes, an open invitation for the new email is left as it is, and the
+        response has no link; `POST /api/v1/enrollments/{id}/invitation-link` gives one afterwards.
+
+        With `sendEmail: true` an email with the link is requested, as in `enrollNewStudent`, only when an invitation
+        took the place of the old one; otherwise the flag is ignored. Without a configured mail server
+        `sendEmail: true` is 409 `email-unavailable` and nothing is changed. A correction, an acceptance of the
+        student's invitation, an end of the enrollment, a disabling of the student, a new link and another correction
+        take effect one after another, and so do parallel corrections and new students (`enrollNewStudent`) with one
+        email: one user gets it, the others are 409 `user-exists`. Checked in this order: the permission (403), the
+        parameters and the body (400), the enrollment (404), the relation (403 `forbidden`), then the conflicts (409)
+        in the order the response lists them.
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrolledStudentCorrection'
+      responses:
+        '200':
+          description: The enrollment with the corrected student and, when a new invitation took effect, its link
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CorrectedEnrolledStudent'
+        '400':
+          $ref: '#/components/responses/ValidationFailed'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EnrolledStudentCorrectionConflict'
 components:
   securitySchemes:
     bearerAuth:
@@ -2210,13 +2275,31 @@ components:
     EnrollmentInvitationReissueConflict:
       description: |
         No new link was given; no invitation was changed or created. Problem type is one of, checked in this order:
-        - `urn:mentorhub:problem:track-archived`: the enrollment's track is archived and read-only until restored;
         - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
         - `urn:mentorhub:problem:student-signed-in`: a sign-in identity is linked to the student;
         - `urn:mentorhub:problem:student-not-eligible`: the student is disabled or does not have the `STUDENT` role;
           only an administrator gives them access back;
         - `urn:mentorhub:problem:invitation-exists`: the open invitation for the student's email grants a role other
           than `STUDENT`; only a holder of `USERS_INVITE` handles it;
+        - `urn:mentorhub:problem:email-unavailable`: `sendEmail` is `true` and no mail server is configured.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    EnrolledStudentCorrectionConflict:
+      description: |
+        The student was not corrected; no user or invitation was changed or created and nothing was recorded. Problem
+        type is one of, checked in this order; none has extension members:
+        - `urn:mentorhub:problem:enrollment-not-active`: the enrollment is ended;
+        - `urn:mentorhub:problem:student-signed-in`: a sign-in identity is linked to the student; their email never
+          changes and their profile is their own;
+        - `urn:mentorhub:problem:student-not-eligible`: the student is disabled, does not have the `STUDENT` role or
+          has another role; only an administrator handles them;
+        - `urn:mentorhub:problem:invitation-exists`: the open invitation for the student's email grants a role other
+          than `STUDENT`; only a holder of `USERS_INVITE` handles it;
+        - `urn:mentorhub:problem:user-exists`: another user has the new email (ignoring case), in any status;
+        - `urn:mentorhub:problem:invitation-exists`: an open (pending or expired) invitation for the new email grants a
+          role other than `STUDENT`;
         - `urn:mentorhub:problem:email-unavailable`: `sendEmail` is `true` and no mail server is configured.
       content:
         application/problem+json:
@@ -2679,6 +2762,8 @@ components:
         - `USER_ENABLED`: details `reason`, `comment` the user had been disabled with;
         - `USER_ROLES_CHANGED`: details `rolesAdded`, `rolesRemoved`;
         - `USER_PROFILE_UPDATED`: details `changes`;
+        - `USER_EMAIL_CHANGED`: details `emailChange`; the email of a student who had not signed in was corrected
+          (`correctEnrollmentStudent`);
         - `USER_BOOTSTRAPPED_ADMIN`: details `bootstrap`; no actor;
         - `USER_INVITATION_ACCEPTED`: details `invitation`, `rolesAdded`, `rolesRemoved`; the actor is the user;
         - `USER_CREATED`: details `profile`, `rolesAdded`; the user was created as a new student when the actor
@@ -2733,6 +2818,7 @@ components:
         - USER_COHORT_CHANGED
         - USER_COHORT_MENTOR_ASSIGNED
         - USER_COHORT_MENTOR_REMOVED
+        - USER_EMAIL_CHANGED
     HistoryActor:
       type: object
       additionalProperties: false
@@ -2821,6 +2907,20 @@ components:
             enrollment the user led whose end the entry records, with its name at that moment.
         cohortChange:
           $ref: '#/components/schemas/CohortChange'
+        emailChange:
+          $ref: '#/components/schemas/EmailChange'
+    EmailChange:
+      type: object
+      description: The email of a user before and after a correction, each as stored.
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from:
+          type: string
+          examples: [ivan@exmaple.com]
+        to:
+          type: string
+          examples: [ivan@example.com]
     ProfileField:
       type: string
       enum: [firstName, lastName, phone]
@@ -3160,9 +3260,10 @@ components:
             the status: an archived track still refuses enrolling and any change to its mentors with 409
             `track-archived`.
             The same check allows assigning and removing the mentors of the track's enrollments, reading the
-            invitation link of their students who have not signed in and giving them a new link, and creating and
-            deleting its cohorts and changing their enrollments and their mentors; an archived track refuses those,
-            apart from reading the link, with 409 `track-archived` too.
+            invitation link of their students who have not signed in, giving them a new link and correcting them, and
+            creating and deleting its cohorts and changing their enrollments and their mentors; an archived track
+            refuses the mentors and the cohorts with 409 `track-archived` too, and has no active enrollment whose
+            student's link could be read or renewed or who could be corrected.
     TrackCoordinator:
       type: object
       description: |
@@ -3533,6 +3634,61 @@ components:
           description: |
             An open invitation for the email was used instead of a new one: its link is the one it had, and its expiry
             was restarted.
+    EnrolledStudentCorrection:
+      type: object
+      description: |
+        The corrected first name, last name and email of an enrollment's student who has not signed in: the first
+        name and the email must be sent, the last name and `sendEmail` are optional. The client sends the current
+        values of what it does not change.
+      additionalProperties: false
+      required: [firstName, email]
+      properties:
+        firstName:
+          type: string
+          description: Trimmed; 1 to 100 characters after trimming.
+          examples: [Ivan]
+        lastName:
+          type: [string, 'null']
+          description: Trimmed; at most 100 characters after trimming; absent, `null` or blank clears it.
+          examples: [Sidorov]
+        email:
+          type: string
+          description: |
+            Trimmed; a valid address of at most 254 characters after trimming. Stored as entered after trimming, as the
+            user's email and the email of an invitation that takes the place of the old one, and compared ignoring
+            case.
+          examples: [ivan@example.com]
+        sendEmail:
+          type: boolean
+          default: false
+          description: |
+            Also email the link to the new address when an invitation takes the place of the old one; ignored
+            otherwise. `true` needs a configured mail server.
+    CorrectedEnrolledStudent:
+      type: object
+      description: |
+        The enrollment with its corrected student. `link`, `expiresAt` and `invitationReused` are present together,
+        only when an invitation for the new email took the place of the old one, and absent (not `null`) otherwise.
+        While the invitation is pending, `GET /api/v1/enrollments/{id}/invitation-link` returns the same link again.
+      additionalProperties: false
+      required: [enrollment]
+      properties:
+        enrollment:
+          $ref: '#/components/schemas/TrackEnrollment'
+        link:
+          type: string
+          format: uri
+          description: '`<app-url>/invite/<token>`.'
+          examples: ['http://localhost:4200/invite/Xf3kq9WvT0bD2mJ7sL1pR8yZ4cN6hA5eG0uI3oK9wQe']
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link expires.
+        invitationReused:
+          type: boolean
+          description: |
+            An open invitation for the new email was used instead of a new one: its link is the one it had, and its
+            expiry was restarted.
     EnrollmentInvitationLink:
       type: object
       description: |
@@ -3562,7 +3718,7 @@ components:
         The student of an enrollment. The enrollment stays when the user is later disabled or loses the `STUDENT`
         role.
       additionalProperties: false
-      required: [id, name, email, disabled, studentRole, signedIn]
+      required: [id, name, firstName, email, disabled, studentRole, signedIn]
       properties:
         id:
           type: string
@@ -3572,6 +3728,15 @@ components:
           type: string
           description: First and last name joined by a space, or the email when both are missing.
           examples: [Ivan Sidorov]
+        firstName:
+          type: [string, 'null']
+          description: |
+            The user's first name; `null` when they have none.
+          examples: [Ivan]
+        lastName:
+          type: string
+          description: The user's last name; absent when they have none.
+          examples: [Sidorov]
         email:
           type: string
           examples: [ivan@example.com]

@@ -6,6 +6,7 @@ import com.mentorhub.api.model.CohortChange;
 import com.mentorhub.api.model.CohortReference;
 import com.mentorhub.api.model.CreatedProfile;
 import com.mentorhub.api.model.DisableReason;
+import com.mentorhub.api.model.EmailChange;
 import com.mentorhub.api.model.EnrollmentOutcome;
 import com.mentorhub.api.model.HistoryAction;
 import com.mentorhub.api.model.HistoryActor;
@@ -231,6 +232,8 @@ final class UsersMapper {
                 dto.setCohort(cohortReference(cohort));
                 dto.setTrack(trackReference(track));
             }
+            case UserChange.EmailChanged(var oldEmail, var newEmail) ->
+                dto.setEmailChange(new EmailChange(oldEmail, newEmail));
         }
         return dto;
     }

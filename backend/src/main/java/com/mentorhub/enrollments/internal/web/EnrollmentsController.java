@@ -1,6 +1,8 @@
 package com.mentorhub.enrollments.internal.web;
 
 import com.mentorhub.api.EnrollmentsApi;
+import com.mentorhub.api.model.CorrectedEnrolledStudent;
+import com.mentorhub.api.model.EnrolledStudentCorrection;
 import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentCreate;
 import com.mentorhub.api.model.EnrollmentEnd;
@@ -92,6 +94,20 @@ class EnrollmentsController implements EnrollmentsApi {
                 id, invitationLinkReissue != null && Boolean.TRUE.equals(invitationLinkReissue.getSendEmail())));
         noStore();
         return link;
+    }
+
+    @Override
+    @RequirePermission({Permission.ENROLLMENTS_MANAGE, Permission.ENROLLMENTS_MANAGE_COORDINATED})
+    public CorrectedEnrolledStudent correctEnrollmentStudent(
+            UUID id, EnrolledStudentCorrection enrolledStudentCorrection) {
+        CorrectedEnrolledStudent corrected = EnrollmentsMapper.correctedEnrolledStudent(enrollments.correctStudent(
+                id,
+                enrolledStudentCorrection.getFirstName(),
+                enrolledStudentCorrection.getLastName(),
+                enrolledStudentCorrection.getEmail(),
+                Boolean.TRUE.equals(enrolledStudentCorrection.getSendEmail())));
+        noStore();
+        return corrected;
     }
 
     @Override

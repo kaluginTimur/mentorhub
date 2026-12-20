@@ -90,7 +90,7 @@ import { Email } from '../../shared/email/email';
               readonly
               class="font-mono text-xs"
               [value]="link().link"
-              (focus)="field.select()"
+              (focus)="selectLink()"
             />
             @if (mode() === 'new') {
               <button
@@ -120,9 +120,8 @@ export class LinkView {
 
   constructor() {
     afterNextRender(() => {
-      const input = this.field().nativeElement;
-      input.focus();
-      input.select();
+      this.field().nativeElement.focus();
+      this.selectLink();
     });
   }
 
@@ -151,9 +150,15 @@ export class LinkView {
       this.toast.show('Link copied', { duration: 5000, politeness: 'polite' });
     } catch {
       // no clipboard (insecure origin or permission refused): select the text to copy it by hand
-      const input = this.field().nativeElement;
-      input.focus();
-      input.select();
+      this.field().nativeElement.focus();
+      this.selectLink();
     }
+  }
+
+  /** Selects the link for copying; the browser scrolls to the end of a selection, so the field is scrolled back to the origin. */
+  protected selectLink(): void {
+    const input = this.field().nativeElement;
+    input.select();
+    input.scrollLeft = 0;
   }
 }

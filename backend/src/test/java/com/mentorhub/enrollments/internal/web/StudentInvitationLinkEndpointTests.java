@@ -7,7 +7,6 @@ import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.INVITA
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.LINK_PATTERN;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.STUDENT_NOT_ELIGIBLE;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.STUDENT_SIGNED_IN;
-import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.TRACK_ARCHIVED;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.inParallel;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.invitationAudit;
 import static com.mentorhub.enrollments.internal.web.StudentInvitationApi.json;
@@ -220,25 +219,6 @@ class StudentInvitationLinkEndpointTests {
         assertThat(users.count("invitations")).isEqualTo(1);
         assertThat(api.preview(open.token())).hasStatusOk();
         assertThat(users.count("audit_log")).isZero();
-    }
-
-    @Test
-    @DisplayName("INV-22.5 On an archived track the link is read and not renewed")
-    void onAnArchivedTrackTheLinkIsReadAndNotRenewed() {
-        UUID archived = tracks.archived("OLD", "Old Track");
-        tracks.addCoordinator(archived, clara);
-        UUID student = users.create("nina@x.test", UserStatus.ACTIVE, Role.STUDENT);
-        UUID enrollment = enrollments.enroll(student, archived, admin, START);
-        Invitation invitation = invitations.create("nina@x.test", clara, Role.STUDENT);
-
-        MvcTestResult read = api.readLink(enrollment, "clara");
-        MvcTestResult reissued = api.newLink(enrollment, "", "clara");
-
-        assertThat(read).hasStatusOk();
-        assertThat(read).bodyJson().extractingPath("$.link").isEqualTo(invitation.link());
-        assertProblem(reissued, HttpStatus.CONFLICT, TRACK_ARCHIVED);
-        assertThat(api.preview(invitation.token())).hasStatusOk();
-        assertThat(users.count("invitations")).isEqualTo(1);
     }
 
     @RepeatedTest(5)

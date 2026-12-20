@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { emailFormatMessage } from '../../shared/email/email-format';
 import { FormField, form, required, submit, validate } from '@angular/forms/signals';
 import { RouterLink } from '@angular/router';
 import { BrnDialogRef, injectBrnDialogContext } from '@spartan-ng/brain/dialog';
@@ -55,9 +56,6 @@ function initialView(data: InviteDialogData | null): LinkShown | null {
 type Conflict = { kind: 'user-active'; userId: string } | { kind: 'invitation-exists' };
 
 const EMAIL_UNAVAILABLE = 'Sending email is not available. Reload the page and try again.';
-
-const EMAIL_LIMIT = 254;
-const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 @Component({
   selector: 'app-invite-dialog',
@@ -243,12 +241,8 @@ export class InviteDialog {
       if (text === '') {
         return { kind: 'required', message: 'Enter an email' };
       }
-      if (text.length > EMAIL_LIMIT) {
-        return { kind: 'maxLength', message: `Use at most ${EMAIL_LIMIT} characters` };
-      }
-      return EMAIL_FORMAT.test(text)
-        ? undefined
-        : { kind: 'email', message: 'Enter a valid email address' };
+      const message = emailFormatMessage(text);
+      return message ? { kind: 'email', message } : undefined;
     });
   });
   protected readonly trimmedEmail = computed(() => this.model().email.trim());

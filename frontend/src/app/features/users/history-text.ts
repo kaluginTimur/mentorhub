@@ -118,6 +118,10 @@ export function describeEntry(entry: HistoryEntry): string {
     }
     case 'USER_STUDENT_ENROLLMENT_ENDED':
       return `The enrollment of ${entry.user?.name ?? 'a student'} on ${trackName(entry)}${entry.cohort ? `, in the cohort ${entry.cohort.name},` : ''} ended${entry.endDate ? ` on ${formatCalendarDate(entry.endDate)}` : ''}${entry.outcome ? `: ${OUTCOME_LABELS[entry.outcome]}` : ''}`;
+    case 'USER_EMAIL_CHANGED': {
+      const change = entry.emailChange;
+      return change ? `Email changed: ${change.from} → ${change.to}` : 'Email changed';
+    }
     default: {
       const unreachable: never = entry.action;
       return unreachable;

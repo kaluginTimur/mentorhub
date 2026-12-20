@@ -31,6 +31,7 @@ import { DateField, parseIsoDate } from '../../shared/date-field/date-field';
 import { ClientConfigService } from '../../core/client-config.service';
 import { DATE_FORMAT } from '../../shared/date/date-format';
 import { todayIn } from '../../shared/date/today';
+import { emailFormatMessage } from '../../shared/email/email-format';
 import { Email } from '../../shared/email/email';
 import { DatePipe } from '@angular/common';
 import { AssignmentMark } from '../tracks/assignment-mark';
@@ -83,9 +84,6 @@ export interface NewStudentFieldError {
   field: 'firstName' | 'lastName' | 'email' | 'startDate';
   message: string;
 }
-
-const EMAIL_LIMIT = 254;
-const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** The dialog that enrolls a candidate on a track (ENR-7). */
 @Component({
@@ -517,10 +515,7 @@ export class EnrollStudentDialog {
     if (text === '') {
       return 'Enter an email';
     }
-    if (text.length > EMAIL_LIMIT) {
-      return `Use at most ${EMAIL_LIMIT} characters`;
-    }
-    return EMAIL_FORMAT.test(text) ? '' : 'Enter a valid email address';
+    return emailFormatMessage(text) ?? '';
   });
   protected readonly dateError = computed(() => {
     if (this.serverDateError()) {

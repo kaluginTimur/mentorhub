@@ -4,11 +4,14 @@ import static com.mentorhub.users.internal.security.ProblemAssertions.assertProb
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
+import com.mentorhub.enrollments.internal.service.CorrectedStudentItem;
 import com.mentorhub.enrollments.internal.service.EnrollmentService;
 import com.mentorhub.enrollments.internal.service.NamedCohort;
 import com.mentorhub.enrollments.internal.service.NewStudentEnrollmentItem;
@@ -17,6 +20,7 @@ import com.mentorhub.support.ControllerSliceTest;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Permission;
 import com.mentorhub.users.Role;
+import com.mentorhub.users.StudentInvitations.CorrectedLink;
 import com.mentorhub.users.StudentInvitations.ReissuedLink;
 import com.mentorhub.users.StudentInvitations.StudentLink;
 import com.mentorhub.users.internal.security.TestAuthentications;
@@ -95,7 +99,8 @@ class EnrollmentsControllerTest {
     static TrackEnrollmentItem newStudentEnrollmentItem() {
         return new TrackEnrollmentItem(
                 ENROLLMENT_ID,
-                new DirectoryUser(STUDENT_ID, "Ivan", "ivan@example.com", false, Set.of(Role.STUDENT), false),
+                new DirectoryUser(
+                        STUDENT_ID, "Ivan", "ivan@example.com", false, Set.of(Role.STUDENT), false, "Ivan", null),
                 LocalDate.parse("2026-09-01"),
                 EnrollmentStatus.ACTIVE,
                 null,
@@ -142,6 +147,7 @@ class EnrollmentsControllerTest {
                     "student": {
                       "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
                       "name": "Ivan",
+                      "firstName": "Ivan",
                       "email": "ivan@example.com",
                       "disabled": false,
                       "studentRole": true,
@@ -297,5 +303,109 @@ class EnrollmentsControllerTest {
                 .exchange();
 
         then(enrollments).should().reissueInvitationLink(ENROLLMENT_ID, true);
+    }
+
+    static final String CORRECTION_BODY = "{\"firstName\": \"Ivan\", \"email\": \"ivan@example.com\"}";
+    static final String CORRECTED_ENROLLMENT_JSON = """
+                    "enrollment": {
+                      "id": "7c2d9a10-1b3e-4f5a-8c6d-9e0f1a2b3c4d",
+                      "student": {
+                        "id": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+                        "name": "Ivan",
+                        "firstName": "Ivan",
+                        "email": "ivan@example.com",
+                        "disabled": false,
+                        "studentRole": true,
+                        "signedIn": false
+                      },
+                      "startDate": "2026-09-01",
+                      "status": "ACTIVE",
+                      "cohort": {"id": "5a1c7e2b-3d4f-4e5a-8b6c-7d8e9f0a1b2c", "name": "Autumn 2026"},
+                      "mentors": []
+                    }""";
+
+    @Test
+    @DisplayName("Correcting an enrollment's student needs an enrollment permission")
+    void correctEnrollmentStudentWithoutThePermissionIsForbidden() {
+        assertProblem(
+                mvc.put()
+                        .uri("/api/v1/enrollments/" + ENROLLMENT_ID + "/student")
+                        .with(withoutTheEnrollmentPermissions())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(CORRECTION_BODY)
+                        .exchange(),
+                HttpStatus.FORBIDDEN,
+                Problems.FORBIDDEN);
+        verifyNoInteractions(enrollments);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "{\"firstName\": \"Ivan\"}",
+                "{\"email\": \"ivan@example.com\"}",
+                "{\"firstName\": \"Ivan\", \"email\": \"ivan@example.com\", \"sendEmail\": \"yes\"}",
+                "{}"
+            })
+    @DisplayName("A missing or malformed value of a correction is invalid before the service")
+    void correctEnrollmentStudentWithAnInvalidBodyIsRejectedBeforeTheService(String body) {
+        assertProblem(
+                mvc.put()
+                        .uri("/api/v1/enrollments/" + ENROLLMENT_ID + "/student")
+                        .with(coordinator())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body)
+                        .exchange(),
+                HttpStatus.BAD_REQUEST,
+                Problems.VALIDATION_FAILED);
+        verifyNoInteractions(enrollments);
+    }
+
+    @Test
+    @DisplayName("A corrected enrollment with a replacing invitation is returned with the link, uncached")
+    void correctEnrollmentStudentReturnsTheEnrollmentAndTheLink() {
+        given(enrollments.correctStudent(any(), any(), any(), any(), anyBoolean()))
+                .willReturn(new CorrectedStudentItem(
+                        newStudentEnrollmentItem(), new CorrectedLink(LINK, EXPIRES_AT, true)));
+
+        MvcTestResult result = mvc.put()
+                .uri("/api/v1/enrollments/" + ENROLLMENT_ID + "/student")
+                .with(coordinator())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"firstName\": \"Ivan\", \"lastName\": \"Sidorov\", \"email\": \"ivan@example.com\","
+                        + " \"sendEmail\": true}")
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).headers().hasValue("Cache-Control", "no-store");
+        assertThat(result).bodyJson().isStrictlyEqualTo("{" + CORRECTED_ENROLLMENT_JSON + """
+                ,
+                  "link": "http://localhost:4200/invite/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                  "expiresAt": "2026-10-19T09:00:30Z",
+                  "invitationReused": true
+                }
+                """);
+        then(enrollments).should().correctStudent(ENROLLMENT_ID, "Ivan", "Sidorov", "ivan@example.com", true);
+    }
+
+    @Test
+    @DisplayName("A corrected enrollment without a replacing invitation has no link, uncached")
+    void correctEnrollmentStudentWithoutALinkReturnsTheEnrollmentOnly() {
+        given(enrollments.correctStudent(any(), any(), any(), any(), anyBoolean()))
+                .willReturn(new CorrectedStudentItem(newStudentEnrollmentItem(), null));
+
+        MvcTestResult result = mvc.put()
+                .uri("/api/v1/enrollments/" + ENROLLMENT_ID + "/student")
+                .with(coordinator())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(CORRECTION_BODY)
+                .exchange();
+
+        assertThat(result).hasStatus(HttpStatus.OK);
+        assertThat(result).headers().hasValue("Cache-Control", "no-store");
+        assertThat(result).bodyJson().isStrictlyEqualTo("{" + CORRECTED_ENROLLMENT_JSON + "}");
+        then(enrollments)
+                .should()
+                .correctStudent(eq(ENROLLMENT_ID), eq("Ivan"), isNull(), eq("ivan@example.com"), eq(false));
     }
 }

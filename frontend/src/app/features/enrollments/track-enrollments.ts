@@ -51,6 +51,12 @@ import { enrollNewStudent } from '../../core/api/fn/enrollments/enroll-new-stude
 import { getEnrollmentInvitationLink } from '../../core/api/fn/enrollments/get-enrollment-invitation-link';
 import { reissueEnrollmentInvitationLink } from '../../core/api/fn/enrollments/reissue-enrollment-invitation-link';
 import { InvitationLink } from '../../core/api/models/invitation-link';
+import { correctEnrollmentStudent } from '../../core/api/fn/enrollments/correct-enrollment-student';
+import {
+  CorrectStudentDialog,
+  CorrectStudentDialogData,
+  CorrectStudentFieldError,
+} from './correct-student-dialog';
 import { EnrollmentLinkDialog, EnrollmentLinkDialogData } from './enrollment-link-dialog';
 import { listEnrollmentCandidates } from '../../core/api/fn/enrollments/list-enrollment-candidates';
 import { listTrackEnrollments } from '../../core/api/fn/enrollments/list-track-enrollments';
@@ -143,6 +149,11 @@ const ASSIGN_ITEM: ActionMenuItem = {
   testId: 'enrollment-menu-assign-mentor',
 };
 
+const CORRECT_ITEM: ActionMenuItem = {
+  key: 'correct',
+  label: 'Correct student',
+  testId: 'enrollment-menu-correct',
+};
 const COPY_LINK_ITEM: ActionMenuItem = {
   key: 'copy-link',
   label: 'Copy link',
@@ -906,11 +917,13 @@ export class TrackEnrollments {
           // A mentor is not assigned to a student who is disabled or without the student role (ENR-7).
           const assign = e.student.disabled || !e.student.studentRole ? [] : [ASSIGN_ITEM];
           // The invitation of a student who has not signed in (ENR-7); the server refuses a disabled student's.
+          const correct = e.student.signedIn ? [] : [CORRECT_ITEM];
           const links = e.student.signedIn ? [] : [COPY_LINK_ITEM, NEW_LINK_ITEM];
           return [
             e.id,
             e.cohort
               ? [
+                  ...correct,
                   ...assign,
                   ...links,
                   END_ITEM,
@@ -921,7 +934,7 @@ export class TrackEnrollments {
                     destructive: true,
                   },
                 ]
-              : [...assign, ...links, END_ITEM],
+              : [...correct, ...assign, ...links, END_ITEM],
           ] as const;
         }),
       ),
@@ -1061,6 +1074,8 @@ export class TrackEnrollments {
   protected onRowAction(e: TrackEnrollment, key: string): void {
     if (key === 'assign') {
       void this.assignMentor(e.id, e.student.name);
+    } else if (key === 'correct') {
+      this.correctDialog(e);
     } else if (key === 'copy-link') {
       void this.copyLink(e);
     } else if (key === 'new-link') {
@@ -1520,6 +1535,92 @@ export class TrackEnrollments {
       context: { link, mode: 'new' },
       autoFocus: '#invitation-link-field',
     });
+  }
+
+  /** The correction of a student who has not signed in (ENR-21). */
+  protected correctDialog(e: TrackEnrollment): void {
+    const data: CorrectStudentDialogData = {
+      studentName: e.student.name,
+      firstName: e.student.firstName ?? '',
+      lastName: e.student.lastName ?? '',
+      email: e.student.email,
+      hasOpenInvitation: !!e.invitation && e.invitation.status !== 'NONE',
+      hadEmail: !!e.invitation?.lastEmail,
+      correct: async (input) => {
+        let result;
+        try {
+          result = await this.api.invoke(correctEnrollmentStudent, {
+            id: e.id,
+            body: {
+              firstName: input.firstName,
+              lastName: input.lastName,
+              email: input.email,
+              ...(input.sendEmail === null ? {} : { sendEmail: input.sendEmail }),
+            },
+          });
+        } catch (error) {
+          return this.correctionFailed(error);
+        }
+        this.enrollments.reload();
+        this.enrolled.emit();
+        return result;
+      },
+    };
+    this.dialog.open(CorrectStudentDialog, {
+      contentClass: 'sm:max-w-[520px]',
+      context: data,
+      autoFocus: '#correct-first-name',
+    });
+  }
+
+  private correctionFailed(error: unknown): boolean | CorrectStudentFieldError {
+    const problem = problemOf(error);
+    const assertive = { politeness: 'assertive' } as const;
+    const shown = 'The enrollments are shown as they are now.';
+    let message: string | null = null;
+    if (problem?.type === PROBLEM.enrollmentNotActive) {
+      message = `This enrollment has already ended, so the student was not corrected. ${shown}`;
+    } else if (problem?.type === PROBLEM.studentSignedIn) {
+      message = `This student has already signed in, so their name and email are their own now. ${shown}`;
+    } else if (problem?.type === PROBLEM.studentNotEligible) {
+      message = `The student was not corrected: they are disabled or hold another role, and only an administrator corrects their account. ${shown}`;
+    }
+    if (message) {
+      this.say(message, assertive);
+      this.reload();
+      this.refused.emit();
+      return true;
+    }
+    if (problem?.type === PROBLEM.userExists) {
+      return { field: 'email', message: 'This email belongs to another person in MentorHub.' };
+    }
+    if (problem?.type === PROBLEM.invitationExists) {
+      return {
+        field: 'email',
+        message: "This email or the student's invitation is in use with other roles.",
+      };
+    }
+    if (problem?.type === PROBLEM.emailUnavailable) {
+      return {
+        field: 'email',
+        message: 'Sending email is not available. Reload the page and try again.',
+      };
+    }
+    const fieldError = problem?.errors.find(
+      (f) =>
+        problem.type === PROBLEM.validationFailed &&
+        ['firstName', 'lastName', 'email'].includes(f.field),
+    );
+    if (fieldError) {
+      return {
+        field: fieldError.field as 'firstName' | 'lastName' | 'email',
+        message: fieldError.message,
+      };
+    }
+    if (problem?.status !== 403) {
+      this.say('Could not correct the student. Try again.');
+    }
+    return false;
   }
 
   /** `fromCopy`: the failure is that of "Copy link", where a closed or expired invitation also means the list is out of date (INV-17.3). */

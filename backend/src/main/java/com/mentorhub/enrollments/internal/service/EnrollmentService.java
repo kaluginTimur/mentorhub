@@ -21,6 +21,7 @@ import com.mentorhub.users.HistoryCohort;
 import com.mentorhub.users.HistoryTrack;
 import com.mentorhub.users.Role;
 import com.mentorhub.users.StudentInvitations;
+import com.mentorhub.users.StudentInvitations.CorrectedLink;
 import com.mentorhub.users.StudentInvitations.InvitedStudent;
 import com.mentorhub.users.StudentInvitations.NewStudent;
 import com.mentorhub.users.StudentInvitations.ReissuedLink;
@@ -42,6 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -280,8 +282,7 @@ public class EnrollmentService {
     }
 
     /**
-     * The link of the pending invitation of the enrollment's student who has not signed in (INV-22), also on an
-     * archived track. Takes no lock: a parallel new link may make the returned link stale, as for INV-8.
+     * The link of the pending invitation of the enrollment's student who has not signed in (INV-22). Takes no lock: a parallel new link may make the returned link stale, as for INV-8.
      *
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
@@ -304,16 +305,49 @@ public class EnrollmentService {
      *
      * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
      *     the enrollment's track
-     * @throws ConflictException {@link Problems#TRACK_ARCHIVED}, {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE},
-     *     then those of {@link StudentInvitations#reissue}
+     * @throws ConflictException {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then those of
+     *     {@link StudentInvitations#reissue}; an archived track has no active enrollment (TRK-5)
      */
     @Transactional
     public ReissuedLink reissueInvitationLink(UUID enrollmentId, boolean sendEmail) {
         CurrentUser caller = currentUser.currentUser();
         StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
         EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
-        checkActive(trackOf(enrollment), enrollment);
+        if (enrollment.status() != EnrollmentStatus.ACTIVE) {
+            throw enrollmentNotActive();
+        }
         return studentInvitations.reissue(caller.id(), enrollment.studentId(), sendEmail);
+    }
+
+    /**
+     * Corrects the names and the email of the enrollment's student who has not signed in (ENR-20), and gives the student
+     * an invitation for the new email when one for the old email was open. Under the track's lock, which serializes this
+     * with the other changes of the student's active enrollment (a new link, an end, another correction), then the
+     * locks {@link StudentInvitations#correct} takes. Recorded in the student's history only, not the track's.
+     *
+     * @throws com.mentorhub.web.ValidationException for {@code firstName}, {@code lastName} and {@code email}
+     * @throws AccessDeniedException when the caller may manage only the tracks they coordinate, and does not coordinate
+     *     the enrollment's track
+     * @throws ConflictException {@link EnrollmentProblems#ENROLLMENT_NOT_ACTIVE}, then those of
+     *     {@link StudentInvitations#correct}; an archived track has no active enrollment (TRK-5)
+     */
+    @Transactional
+    public CorrectedStudentItem correctStudent(
+            UUID enrollmentId,
+            @Nullable String firstName,
+            @Nullable String lastName,
+            @Nullable String email,
+            boolean sendEmail) {
+        NewStudent corrected = studentInvitations.validate(firstName, lastName, email);
+        CurrentUser caller = currentUser.currentUser();
+        StoredEnrollment enrollment = lockedEnrollment(enrollmentId);
+        EnrollmentRules.checkRelation(tracks, caller, enrollment.trackId());
+        if (enrollment.status() != EnrollmentStatus.ACTIVE) {
+            throw enrollmentNotActive();
+        }
+        Optional<CorrectedLink> link =
+                studentInvitations.correct(caller.id(), enrollment.studentId(), corrected, sendEmail);
+        return new CorrectedStudentItem(item(enrollment), link.orElse(null));
     }
 
     /**

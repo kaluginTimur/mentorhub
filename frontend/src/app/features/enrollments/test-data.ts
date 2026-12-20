@@ -23,6 +23,8 @@ export function enrolledStudent(overrides: Partial<EnrolledStudent> = {}): Enrol
   return {
     id: STUDENT_ID,
     name: 'Sam Student',
+    firstName: 'Sam',
+    lastName: 'Student',
     email: 'sam@example.com',
     disabled: false,
     studentRole: true,
