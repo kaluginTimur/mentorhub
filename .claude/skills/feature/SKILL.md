@@ -30,6 +30,19 @@ At the plan gate and at the stop where the owner accepts the screens (or the bac
 
 Never suggest `/compact`: a summary may drop what the plan keeps exactly.
 
+## A run without the usual gates
+
+When the user asks to look only at the final result, this is the run of **Stopping for the owner** in `docs/process.md`. Record their words in the plan's decisions, with the line "For `/usage-review`: run without the usual gates", and keep the rest of this skill, with these changes:
+
+- **Mockup:** take the variant `ui-designer` recommends, and record it and why in the plan's decisions; no stop.
+- **Not stops:** the plan gate, the backend checkpoint and the stop after the screen runs. At each of these points still write the plan and record the phase that ends (steps 1 and 2 of **Before every stop for the user**), then go on. Why: in who-has-signed-in nothing was recorded between the plan and the review, so its implementation has no record of its own.
+- **Commits** at the usual points (the red tests, finished work), with the plan and the usage record, without offering first (the permission prompt still asks); no push, no `/pr`.
+- **Screen runs and the interaction run:** what contradicts the requirements or the mockup, and plain defects, go to `frontend-dev`; the rest goes into the final report.
+- **Lists of details** are accepted and shown in the final report.
+- **Review findings:** blockers and majors are fixed, minors at your judgment; every finding goes into the final report.
+- **Before the review,** once the implementation is recorded: when the record prints a main session context above about 100k, stop with a current handover and recommend `/clear`; below it, go on. Why: without this stop, plan, implementation and review ran in one session, and the coordinator re-read an average 136–167k per call in who-has-signed-in and student-before-sign-in, against 78–79k in a review session after `/clear` (`.claude/README.md`, Cost and context).
+- **Stops that stay:** a doubt about a requirement, an ambiguous one, a rule to add or change, or a wrong path; a schema change (a migration, or a change to one in main); a test with an id changed by anyone but `test-engineer`, or against an ambiguous requirement; a service that answers from another checkout or an unknown one (the owner's other work; `node scripts/stack.mjs status`); a `NOT RUN` or another environment problem that the `general-purpose` investigation of **Relaying reports**, started without asking, cannot solve; a main session context above about 200k at a record; an agent that stops twice without a result, or a task that does not converge after two fix rounds; any destructive action; a checkpoint the owner asked for in the plan; the final acceptance; each guide passage at stage 7. Push and `/pr` stay the user's.
+
 ## Agents and briefs
 
 Brief every agent with the plan's path and one task. It reads the rest itself.
@@ -59,7 +72,7 @@ Each round of remarks goes to the same agent with `SendMessage`, in the owner's 
 
 When the owner approves a variant, record in the plan's decisions the variant, the mockup's path and, in the owner's words, the decisions the design, the tests or the code rely on; take the texts and structure the tests rely on from the mockup, and name the tests with ids that it changes (a text, an accessible name, a button that moves into a menu), so that `test-engineer` updates them with the red tests.
 
-Write the plan's Requirements, Design, What the tests rely on and Tasks. Put in the design only what the agents would otherwise guess. Screen texts and structure go only into What the tests rely on, taken from the mockup; the design names the mockup and its variant and does not restate them. Why: in enrollment-end the design said the rail reads "N students, M ended" and the mockup "N enrollments", and the id tests left on the old layout cost an owner's decision, a `test-engineer` run and a change of id tests after the red commit. Tasks follow the feature, not a fixed pipeline, and each names the scenarios it serves. When screens change, a `backend-dev` task adds their sample data, as the backend guide says, and the frontend task starts after it, so that `frontend-dev` looks at its screens with real data before its report (cohorts: the two ran in parallel, the developer never opened the screen, and four fix rounds followed the screen run). Propose a checkpoint on a hard part.
+Write the plan's Requirements, Design, What the tests rely on and Tasks. Put in the design only what the agents would otherwise guess. Screen texts and structure go only into What the tests rely on, taken from the mockup; the design names the mockup and its variant and does not restate them. Why: in enrollment-end the design said the rail reads "N students, M ended" and the mockup "N enrollments", and the id tests left on the old layout cost an owner's decision, a `test-engineer` run and a change of id tests after the red commit. Tasks follow the feature, not a fixed pipeline, and each names the scenarios it serves: scenario ids only, and a requirement without scenarios that the task covers with detail tests as "ENR-7, no scenario: detail tests". Why: in who-has-signed-in a task named ENR-7 in its Scenarios column, `test-engineer` looked for an id that `trace` refuses and proposed a scenario for a visual element, which cost an owner's stop. When screens change, a `backend-dev` task adds their sample data, as the backend guide says, and the frontend task starts after it, so that `frontend-dev` looks at its screens with real data before its report (cohorts: the two ran in parallel, the developer never opened the screen, and four fix rounds followed the screen run). Propose a checkpoint on a hard part.
 
 When the change touches the schema, ask the owner before briefing `backend-dev` whether it goes into a new migration or into one already in main, which needs the owner's word (the backend guide), and write the answer into the plan's Design, naming the file. Why: in cohorts the owner moved a new migration into `V1` after the contract was built, and three `verifier` runs followed. Then brief `backend-dev` for the contract and any migration, naming that file.
 
@@ -67,7 +80,7 @@ When the change touches the schema, ask the owner before briefing `backend-dev` 
 
 ## Tests first
 
-Brief `test-engineer` for the red tests. Check its report: every new or changed scenario has a test, and each failed on an assertion, not on compilation; the id tests the plan names as changed by the mockup are updated. `node scripts/requirements.mjs trace` must pass.
+Brief `test-engineer` for the red tests; tell it that a requirement the plan marks "no scenario" gets no test with an id: its detail tests are the developer's. Check its report: every new or changed scenario has a test, and each failed on an assertion, not on compilation; the id tests the plan names as changed by the mockup are updated. `node scripts/requirements.mjs trace` must pass.
 
 Offer to commit the requirements, the contract, the plan, the tests and the usage record together, and write the commit into the plan's Red tests. Commit only if the user agrees.
 

@@ -26,6 +26,8 @@ Requirements approved: none
 | Task | Scenarios | Who | Status |
 |---|---|---|---|
 
+Scenarios: scenario ids only. A requirement without scenarios that the task covers with detail tests is written as "ENR-7, no scenario: detail tests".
+
 Status: `pending`, `in progress`, `in review`, `done`. Name a task "checkpoint" when the user wants to stop after it.
 
 ## Partial work

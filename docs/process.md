@@ -13,7 +13,7 @@ The Authority column of `docs/README.md` says which document decides when two di
 | Project owner | Decides the product and the requirements, and passes the gates | |
 | Designer | Works out the requirements and the plan with the owner | Decide what the product does |
 | Test engineer | Writes the tests that carry scenario ids, and owns shared test infrastructure | Read the implementation for the tests with ids; fix doubtful behavior in a test |
-| Developer | Writes the code to pass the tests, and unit tests for non-obvious algorithms | Change a test engineer's test |
+| Developer | Writes the code to pass the tests, and tests without ids at the levels its area's guide gives, such as the slice tests of its operations and unit tests for non-obvious algorithms | Change a test engineer's test |
 | Manual tester | Tests the running application through its UI: looks at the changed screens in each state as the personas who see them, runs manual checks and the interaction run, reports what is implausible | Edit code, tests or documents; fix what it finds |
 | Reviewer | Checks requirements or a diff independently | Edit anything |
 
@@ -104,6 +104,8 @@ Delete the plan. A brief stays until the pull request description holds the owne
 The owner may take days over a review, and a session should not have to be reloaded whole to continue. So before every stop for the owner (each gate, each checkpoint, review findings) the agent running the change writes a short handover into the plan or the brief: what the owner is reviewing and where, the state of the work and its verification, open questions, and the exact next step on approval and on remarks. The plan or the brief also keeps the owner's decisions in the owner's words.
 
 A new session continues from that document and what its handover names, not from the old session's history. The work itself stays on the branch or in the working tree. Requirements stay uncommitted until the red tests exist, as stage 4 explains, so a change cannot move to another machine before then.
+
+**A run without the usual gates.** For one change in the stages, the owner may choose to look only at the final result. The plan gate, the backend checkpoint, and the owner's look at the screens before the review are then lifted: the recommended variant of a mockup is taken, findings of the manual tester that contradict the requirements or the mockup, and plain defects, go to the developer, the developers' lists of details are accepted, and the review's blockers and majors are fixed, its minors at the judgment of the agent running the change; all of it is shown in the final report. The path gate and the requirements gate stay, and so does every stop for a doubt about a requirement, a rule to add or change, a wrong path, a schema change, a test with an id changed by anyone but the test engineer or against an ambiguous requirement, a service that answers from another checkout, an environment problem nobody can solve, a destructive action, a guide passage, a checkpoint the owner asked for in the plan, and the final acceptance. One stop is added: before the review, when the session running the change has grown large, so that the review starts from the plan and the diff. The owner's word goes into the plan's decisions; it covers that change only.
 
 ## Tests
 
