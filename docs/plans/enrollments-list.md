@@ -76,7 +76,7 @@ Texts of the approved look, for the detail tests:
 | 2. Red tests | ENR-4.8 to ENR-4.11 | test-engineer | done |
 | 3. The search, the status and the order in the backend; slice tests of the refused parameters | ENR-4.8 to ENR-4.11 | backend-dev | done |
 | 4. Sample center: on Software Engineering at least three ended enrollments, two with the same end date, so that the order by the end date can be seen; only what is missing | ENR-7, no scenario | backend-dev | done |
-| 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | in progress |
+| 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | done |
 
 No stop for the owner after the backend (Decisions); the next one is the final report, or a stop that stays in a run without the usual gates.
 
@@ -98,6 +98,16 @@ No stop for the owner after the backend (Decisions); the next one is the final r
 - Task 2: no test with an id covers the email tie-break and the case-insensitivity of the order by the student, the escaping of `%`, `_` and `\`, the limit of 100 characters, the total under the filters, or `mentor` with the new parameters: detail tests of task 3, where no existing test of the shared `SearchText` or the mapping already covers them.
 - Tasks 3 and 4: Software Engineering has three ended enrollments, for a start on 2026-12-26: Julia Webb and Lily Barnes, both 2026-11-05, and Owen Fisher, 2026-10-16. By the end date, latest first: Julia, Lily, Owen, then the active ones by name; earliest first: Owen, Julia, Lily, then the same.
 - For the final report, task 3: a deviation, the order is made in Java and not in SQL (Design is corrected). Details the agent chose: Julia Webb is the third ended enrollment, graduated, so she is disabled as graduated and has left Mark Mentor's students. Repeated code from before this change, left alone: the search condition over the three columns stands four times in `UserRepository`.
+- For the final report, the owner decides:
+  - Focus after "Clear filters" on `/users` and `/invitations` is lost, as before this change; recommended as a separate small change with `focus()` of the search field.
+  - Focus is lost after Next / Previous and after ending or returning an enrollment; not compared with main.
+  - After a failed reload the header shows the new order over the old rows, with the error and a working Retry.
+  - A pause over 300 ms while typing a search adds a history entry: the shared `UrlSearch`, the same on `/users`.
+  - The text "No students match the filters." disappears while the next result loads, as on `/users`; recommended to leave.
+- For the final report, details the agents chose: the defaults are left out of the address (`?q=&status=&sort=&direction=&cohort=&enrollmentsPage=`), unknown values are read as the defaults; each applied change is a Back step; the search takes 100 characters; "All enrollments" is counted by a separate request while the list is narrowed; the card keeps its round spinner, now over the first row, instead of the bar of `/users`; "All" of Status in the dark theme is brighter than on `/users`, from the contrast fix.
+- For the final report, screen runs: nine states and six numbered steps pass (`.screens/enrollments-list/20261226-2051`, `20261226-2108`). One defect found and fixed: the filters and the headers jumped 60 px on every load. Rounds of fixes after the approval of the look: 1. The plain address of a track showing the earlier order, reported by one run, was not reproduced in any of three ways of opening it.
+- For the final report, interaction run (`.bombadil/runs/2026-12-26T16-18-01/report.md`): no defect of this change. Older than it: the accessible names of the account menu and of "Mentors of Intake A/B" do not match their visible text (5 of 8 runs, reproduced). `target-size` misfires on rows under the sticky header: the property is to be fixed, outside this change. Fading tooltips on mentor chips, not reproduced. It never reached "Clear filters", which the screen runs checked.
+- For the final report, found in passing: `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved; no issue created yet, the owner was offered one.
 
 ## Red tests
 
@@ -122,15 +132,16 @@ Commit: f982202
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: nothing; the plan is approved, a run without the usual gates (Decisions)
-- To read: this plan (Design, What the tests rely on, Tasks); `git diff api/openapi.yaml`
-- Documents changed:
+- Waiting for: nothing from the owner but `/clear`: the stop before the review, since the session has grown large. A run without the usual gates (Decisions)
+- To read: this plan; the diff from `d241343`
+- Documents changed (from `d241343`):
   - `docs/requirements/enrollments.md`: changed; ENR-4 with ENR-4.8 to ENR-4.11, ENR-7, Out of scope
   - `docs/requirements/platform.md`: changed; PLT-9
-  - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection` (new since the last stop)
-- State: the red tests are in f982202 and the backend with its sample data is committed after it; full backend verification passes (1156 tests), the tests with ids unchanged. Task 5 is in progress. The owner's backend on :8080, started at 02:38, runs the old code: the owner is asked to stop it before the screen runs
-- Open questions: none
-- Next: task 5 (`frontend-dev`), the screen run, the interaction run, then the record and the stop before the review
+  - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection`
+  - `README.md`: changed; the numbers of the sample center's enrollments
+- State: tasks 0 to 5 are done and committed (f982202 red tests, e53a3dc backend, the frontend after it). Backend verification passed at e53a3dc (1156 tests), the frontend's on its commit (759 tests, lint, format, build), `check-docs` too. No test with an id was changed since f982202. Screen runs and the interaction run are done. The stack is stopped; the next start restores the sample center
+- Open questions: none before the review; the notes "For the final report" go to the owner at the end
+- Next: `/feature enrollments-list`, from the Review loop: `reviewer` on the diff from `d241343`; blockers and majors are fixed, minors at the coordinator's judgment, every finding into the final report; then `verifier` with scope `all`, the final report and the owner's acceptance
 
 ## Agents
 
@@ -142,3 +153,8 @@ Commit: f982202
 | frontend-dev | its definition | aa8012747e03ef56e | plan: the look, rounds 1 and 2 |
 | backend-dev | its definition | a21f33821bbb9e383 | plan: the contract; implementation: tasks 3 and 4, 151k, do not continue |
 | test-engineer | its definition | a09736fc883a26679 | implementation: the red tests |
+| frontend-dev | its definition | a101e63ba14aa31fe | implementation: task 5 |
+| manual-tester | its definition | a8c0c4e14ed19c47b | implementation: the screen run |
+| frontend-dev | its definition | a8469c5fcdceb6857 | implementation: the fix after the screen run |
+| manual-tester | haiku | a4436cf29730210f6 | implementation: the re-check, numbered steps |
+| manual-tester | its definition | a72fceb075b029399 | implementation: the interaction run |

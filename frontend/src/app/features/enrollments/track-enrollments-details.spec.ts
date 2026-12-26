@@ -2,6 +2,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { listTrackCohorts } from '../../core/api/fn/cohorts/list-track-cohorts';
 import { listEnrollmentCandidates } from '../../core/api/fn/enrollments/list-enrollment-candidates';
 import { listMyEnrollments } from '../../core/api/fn/enrollments/list-my-enrollments';
 import { listTrackEnrollments } from '../../core/api/fn/enrollments/list-track-enrollments';
@@ -9,6 +10,7 @@ import { getTrack } from '../../core/api/fn/tracks/get-track';
 import { getTrackHistory } from '../../core/api/fn/tracks/get-track-history';
 import { listTrackCoordinatorCandidates } from '../../core/api/fn/tracks/list-track-coordinator-candidates';
 import { signal } from '@angular/core';
+import { Cohort } from '../../core/api/models/cohort';
 import { MeUser } from '../../core/api/models/me-user';
 import { Permission } from '../../core/api/models/permission';
 import { CurrentUserService } from '../../core/auth/current-user.service';
@@ -143,6 +145,164 @@ describe('the enrollments of a track, as a paged list', () => {
     await vi.waitFor(() => expect(element.textContent).toContain('No students enrolled yet'));
     expect(element.textContent).not.toMatch(/on this page/i);
     expect(element.querySelector('app-paginator')).toBeNull();
+  });
+});
+
+// ENR-7 and PLT-9 on the track page: the search, the status and the order, which no scenario pins.
+describe('the search, the status and the order of the enrollments', () => {
+  const COHORT_ID = '51111111-1111-4111-8111-111111111111';
+  const cohort: Cohort = {
+    id: COHORT_ID,
+    name: 'Spring 2026',
+    startDate: '2026-03-01',
+    enrollmentCount: 1,
+    endedEnrollmentCount: 0,
+    mentors: [],
+  };
+  const api = createApiStub();
+  const me = signal<MeUser | null>(enrollmentsAdmin());
+  const currentUser = {
+    user: me,
+    load: vi.fn(),
+    hasPermission: (p: Permission) => me()?.permissions.includes(p) ?? false,
+  };
+  /** What the last request for a page of the list asked for, the count of all left aside. */
+  const asked = () =>
+    api
+      .callsFor(listTrackEnrollments)
+      .filter((p) => p.size === 25)
+      .at(-1);
+  const url = () => TestBed.inject(Router).url;
+
+  beforeEach(() => {
+    api.reset();
+    api.resolve(listTrackCohorts, { items: [cohort] });
+    api.handle(listTrackEnrollments, (p) =>
+      enrollmentPage([trackEnrollment()], { totalItems: p.q || p.status || p.cohortId ? 30 : 40 }),
+    );
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: '', component: Host }]),
+        provideApiStub(api),
+        { provide: CurrentUserService, useValue: currentUser },
+      ],
+    });
+  });
+
+  afterEach(() => document.querySelector('.cdk-overlay-container')?.replaceChildren());
+
+  async function open(address = '/') {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(address, Host);
+    const settle = async () => {
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+      await harness.fixture.whenStable();
+    };
+    await settle();
+    const element = harness.routeNativeElement as HTMLElement;
+    const search = () => element.querySelector<HTMLInputElement>('#enrollments-search')!;
+    const header = (name: string) =>
+      [...element.querySelectorAll('th')].find((th) => th.textContent?.trim() === name)!;
+    const all = () => element.querySelector('[data-testid="cohort-all"]')?.textContent;
+    return { harness, element, settle, search, header, all };
+  }
+
+  it('takes them from the address, with a page and a cohort', async () => {
+    const { search, header, all } = await open(
+      `/?q=sam&status=ENDED&sort=START_DATE&direction=DESC&cohort=${COHORT_ID}&enrollmentsPage=1`,
+    );
+
+    expect(asked()).toEqual({
+      id: TRACK_ID,
+      page: 1,
+      size: 25,
+      cohortId: COHORT_ID,
+      q: 'sam',
+      status: 'ENDED',
+      sort: 'START_DATE',
+      direction: 'DESC',
+    });
+    expect(search().value).toBe('sam');
+    expect(header('Start date').getAttribute('aria-sort')).toBe('descending');
+    expect(header('Student').getAttribute('aria-sort')).toBeNull();
+    // the count of all the enrollments does not follow the search and the status
+    expect(all()).toContain('40 enrollments');
+  });
+
+  it('reads unknown values as the defaults', async () => {
+    const { header } = await open('/?status=LEFT&sort=email&direction=up');
+
+    expect(asked()).toEqual({ id: TRACK_ID, page: 0, size: 25 });
+    expect(header('Student').getAttribute('aria-sort')).toBe('ascending');
+  });
+
+  it('keeps a press on a header in the address and shows the first page', async () => {
+    const { header, settle } = await open('/?q=sam&enrollmentsPage=1');
+
+    header('End date').querySelector('button')?.click();
+    await settle();
+
+    expect(url()).toBe('/?q=sam&sort=END_DATE&direction=DESC');
+    expect(asked()).toEqual(
+      expect.objectContaining({ page: 0, sort: 'END_DATE', direction: 'DESC' }),
+    );
+
+    header('Student').querySelector('button')?.click();
+    await settle();
+
+    expect(url()).toBe('/?q=sam');
+  });
+
+  it('searches, keeps the status and the cohort, and shows the first page', async () => {
+    const { search, settle, all } = await open(`/?cohort=${COHORT_ID}&enrollmentsPage=1`);
+
+    search().value = 'Ann ';
+    search().dispatchEvent(new Event('input'));
+    await vi.waitFor(() => expect(url()).toContain('q=Ann'));
+    await settle();
+
+    expect(url()).not.toContain('enrollmentsPage');
+    expect(asked()).toEqual(expect.objectContaining({ q: 'Ann', page: 0, cohortId: COHORT_ID }));
+    expect(all()).toContain('40 enrollments');
+  });
+
+  it('keeps them when the cohort changes and when the page is reloaded after an action', async () => {
+    const { harness, element, settle } = await open(
+      '/?q=sam&status=ACTIVE&sort=END_DATE&enrollmentsPage=1',
+    );
+    const kept = { q: 'sam', status: 'ACTIVE', sort: 'END_DATE', cohortId: COHORT_ID, page: 0 };
+
+    element.querySelector<HTMLElement>('[data-testid="cohort-item"]')?.click();
+    await settle();
+    expect(asked()).toEqual(expect.objectContaining(kept));
+
+    const before = api.callsFor(listTrackEnrollments).length;
+    harness.routeDebugElement
+      ?.query((d) => d.componentInstance instanceof TrackEnrollments)
+      .injector.get(TrackEnrollments)
+      .reload();
+    await settle();
+    expect(api.callsFor(listTrackEnrollments).length).toBeGreaterThan(before);
+    expect(asked()).toEqual(expect.objectContaining(kept));
+  });
+
+  it('says nothing matches, and Clear filters keeps the cohort and the order', async () => {
+    api.resolve(listTrackEnrollments, enrollmentPage([]));
+    const { element, settle, search } = await open(
+      `/?q=zz&status=ENDED&sort=START_DATE&cohort=${COHORT_ID}`,
+    );
+    expect(element.textContent).toContain('No students match the filters.');
+    expect(element.textContent).not.toContain('No students in Spring 2026 yet.');
+
+    buttonByText(element, 'Clear filters')?.click();
+    await settle();
+
+    expect(url()).toBe(`/?sort=START_DATE&cohort=${COHORT_ID}`);
+    expect(search().value).toBe('');
+    expect(document.activeElement).toBe(search());
+    expect(element.textContent).toContain('No students in Spring 2026 yet.');
+    expect(buttonByText(element, 'Clear filters')).toBeUndefined();
   });
 });
 

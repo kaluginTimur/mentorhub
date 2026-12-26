@@ -31,7 +31,7 @@ export class SortHeader<K extends string> {
     if (!this.active()) {
       return 'lucideChevronsUpDown';
     }
-    return this.sort().direction === 'asc' ? 'lucideArrowUp' : 'lucideArrowDown';
+    return this.sort().direction === 'ASC' ? 'lucideArrowUp' : 'lucideArrowDown';
   });
 
   protected press(): void {

@@ -2,7 +2,8 @@ import { Component, computed, input, output } from '@angular/core';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 
-import { Sort, SortColumn, SortDirection } from './sort';
+import { SortDirection } from '../../core/api/models/sort-direction';
+import { Sort, SortColumn } from './sort';
 
 /** The sorting of the column headers as one select, for widths where the headers are hidden. */
 @Component({
@@ -35,7 +36,7 @@ export class SortSelect<K extends string> {
 
   protected readonly options = computed(() =>
     this.columns().flatMap((column) => {
-      const other: SortDirection = column.first === 'asc' ? 'desc' : 'asc';
+      const other: SortDirection = column.first === 'ASC' ? 'DESC' : 'ASC';
       return [column.first, other].map((direction) => ({
         value: `${column.key}:${direction}`,
         label: column.options[direction],

@@ -1,4 +1,4 @@
-export type SortDirection = 'asc' | 'desc';
+import { SortDirection } from '../../core/api/models/sort-direction';
 
 export interface Sort<K extends string = string> {
   by: K;
@@ -19,7 +19,7 @@ export function pressedSort<K extends string>(sort: Sort<K>, column: SortColumn<
   if (sort.by !== column.key) {
     return { by: column.key, direction: column.first };
   }
-  return { by: column.key, direction: sort.direction === 'asc' ? 'desc' : 'asc' };
+  return { by: column.key, direction: sort.direction === 'ASC' ? 'DESC' : 'ASC' };
 }
 
 /** The `aria-sort` of a column's header cell. */
@@ -30,5 +30,5 @@ export function ariaSortOf<K extends string>(
   if (sort.by !== key) {
     return null;
   }
-  return sort.direction === 'asc' ? 'ascending' : 'descending';
+  return sort.direction === 'ASC' ? 'ascending' : 'descending';
 }

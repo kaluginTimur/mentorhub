@@ -1,4 +1,4 @@
-import { Component, input, output } from '@angular/core';
+import { Component, ElementRef, input, output, viewChild } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSearch } from '@ng-icons/lucide';
 import { HlmInput } from '@spartan-ng/helm/input';
@@ -19,6 +19,7 @@ import { HlmLabel } from '@spartan-ng/helm/label';
         aria-hidden="true"
       />
       <input
+        #field
         hlmInput
         [id]="inputId()"
         type="search"
@@ -37,4 +38,10 @@ export class SearchField {
   readonly value = input.required<string>();
   readonly maxLength = input<number>();
   readonly valueChange = output<string>();
+
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+
+  focus(): void {
+    this.field().nativeElement.focus();
+  }
 }
