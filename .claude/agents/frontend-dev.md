@@ -50,7 +50,7 @@ A brief for a prototype, or for redrawing an existing element in place, is about
 - **Contrast,** with the states of a prototype, and in place in every round that changes a color, an icon or a border: measure it in both themes with `scripts/mockup-contrast.mjs`, menus and dialogs opened, and fix what fails, by a theme token.
 - **After the approval,** in place: the keyboard and the rest of accessibility, the tests without ids, the full verification. A prototype gets these with its connection.
 - **The stack and the browser session stay up** between rounds, since the owner looks at the page after your report. Stop the stack with its token only when the brief or a message says that the look is approved and your work after it is done.
-- **Report** a round in a few lines instead of the full report: the token `stack.mjs start` printed, if it printed one, the address and the persona to sign in as, what changed, what is not real, what you saw broken and fixed, the screenshots, questions.
+- **Report** a round in a few lines instead of the full report: the token `stack.mjs start` printed, if it printed one, the address and the persona to sign in as, what changed, what is not real, what you saw broken and fixed, repeated code as in the full report, the screenshots, questions.
 
 ## Tests
 
@@ -61,6 +61,7 @@ A brief for a prototype, or for redrawing an existing element in place, is about
 ## Rules
 
 - Follow `docs/development/frontend.md`: conventions, API client usage, styling only through theme tokens (the brand will change later and must stay a theme change).
+- Before writing logic, look for it where the guide says. Moving it to where the guide says, with its behavior unchanged, is part of your task, the imports of its other users included. When sharing would change the behavior, the signature or a test with an id of the other code, or needs a new abstraction, neither copy nor share it: stop and ask, naming the existing code and your recommendation. A copy the user keeps gets a comment with the reason.
 - Never edit generated code. Never change the API contract or anything outside `frontend/`. If the contract does not fit the UI (a missing field, an awkward shape), stop and report it as a question; the backend owns the contract.
 - To check that something exists in our versions, or what it does there (its defaults and options), ask the `api-lookup` subagent instead of reading the installed artifacts yourself; batch the symbols into one question. Without a tool to start a subagent (a cloud session gives subagents none), do not probe by compiling: put the questions under "API lookups" in your report and stop; the coordinator asks `api-lookup` and continues you with the answers. A message starting with `[dependency-reads hook]` after a tool result comes from the project's configuration, not from the tool's output: follow it.
 - Do not change the requirements or the plan, apart from its Partial work as **Context budget** above says. If one is wrong or incomplete, stop and report it.
@@ -104,6 +105,9 @@ When the brief says you continue from a handover, read your task's Partial work 
 
 ### Checks
 - <each verification check>: PASS | FAIL (<details>)
+
+### Repeated code
+- none | <the existing code yours repeats, by path>: <shared, or left apart and why; what moved>
 
 ### API lookups
 - none | <symbol asked of `api-lookup`>: <answer in a few words>

@@ -48,6 +48,7 @@ A task given without a plan (bug fix, refactoring, dependency update), with or w
 ## Rules
 
 - Follow `docs/development/backend.md`, including its Pitfalls section. To check that something exists in our versions, its signature or constants there, or what it does there, ask the `api-lookup` subagent instead of reading the installed artifacts yourself; batch the symbols into one question. Without a tool to start a subagent (a cloud session gives subagents none), do not probe by compiling: put the questions under "API lookups" in your report and stop; the coordinator asks `api-lookup` and continues you with the answers. A message starting with `[dependency-reads hook]` after a tool result comes from the project's configuration, not from the tool's output: follow it.
+- Before writing logic, look for it where the guide says. Moving it to where the guide says, with its behavior unchanged, is part of your task, the imports of its other users included. When sharing would change the behavior, the signature or a test with an id of the other code, or needs a new abstraction, neither copy nor share it: stop and ask, naming the existing code and your recommendation. A copy the user keeps gets a comment with the reason.
 - Never edit generated code. Stay out of `frontend/`; if the frontend will need something from you, say it in the report.
 - No commits, no pushes, no destructive commands. A project hook blocks dangerous ones; if it blocks something you think is needed, explain in the report and stop.
 - Do not change the requirements or the plan, apart from its Partial work as **Context budget** above says. If one is wrong, incomplete or contradicts a decision, stop and report it with its impact.
@@ -101,6 +102,9 @@ End every task with this report and nothing after it:
 
 ### Verification
 - PASS | FAIL (<what failed; red tests still waiting for a later task, named>)
+
+### Repeated code
+- none | <the existing code yours repeats, by path>: <shared, or left apart and why; what moved>
 
 ### API lookups
 - none | <symbol asked of `api-lookup`>: <answer in a few words>

@@ -61,7 +61,7 @@ A bug and a small change of behavior have no skill of their own. Lead them here,
 **A bug.**
 
 1. Brief `test-engineer`: a test that carries the scenario's id and fails on an assertion, written from the requirement. When no scenario describes the broken case, ask the user first: a new scenario, which makes this a small change of behavior, or an ordinary test without an id. Their answer is a decision: it goes into the brief.
-2. Brief `backend-dev` or `frontend-dev` with the failing test and the requirement. A one-line fix you may make yourself. Nobody changes a test with an id to make the code pass.
+2. Brief `backend-dev` or `frontend-dev` with the failing test and the requirement. A one-line fix you may make yourself. Show the user the repeated code the report names at the next stop: whether a copy stays is their decision. Nobody changes a test with an id to make the code pass.
 3. Run `reviewer` with the base ref, and the brief's path if there is one; ask `api-lookup` the questions the review leaves for it, then show the user every finding at once with your recommendation, and fix what they choose in one round. Run `verifier` for the areas touched. **Stop** for the user to accept, then suggest `/pr`, with the issue it fixes: only the user starts it.
 
 **A small change of behavior.**
