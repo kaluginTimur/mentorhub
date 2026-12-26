@@ -30,6 +30,13 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { NoMatches } from '../../shared/list/no-matches';
+import { SearchField } from '../../shared/list/search-field';
+import { ariaSortOf, Sort, SortColumn } from '../../shared/list/sort';
+import { SortHeader } from '../../shared/list/sort-header';
+import { SortSelect } from '../../shared/list/sort-select';
 import { StudentInvitationState } from './student-invitation-state';
 import { Api } from '../../core/api/api';
 import { endCohort } from '../../core/api/fn/cohorts/end-cohort';
@@ -112,6 +119,34 @@ const PAGE_SIZE = 25;
 const PAGE_PARAM = 'enrollmentsPage';
 const COHORT_PARAM = 'cohort';
 const NO_COHORTS: Cohort[] = [];
+const SEARCH_LIMIT = 100;
+
+type StatusFilter = '' | 'ACTIVE' | 'ENDED';
+const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
+  '': 'All',
+  ACTIVE: 'Active',
+  ENDED: 'Ended',
+};
+
+type SortKey = 'student' | 'startDate' | 'endDate';
+const DEFAULT_SORT: Sort<SortKey> = { by: 'student', direction: 'asc' };
+// Short, so that the chosen one is not cut in the phone's half-width select.
+const DATE_OPTIONS = (name: string) => ({ desc: `${name}: newest`, asc: `${name}: oldest` });
+const SORT_COLUMNS: Record<SortKey, SortColumn<SortKey>> = {
+  student: {
+    key: 'student',
+    label: 'Student',
+    first: 'asc',
+    options: { asc: 'Student: A to Z', desc: 'Student: Z to A' },
+  },
+  startDate: {
+    key: 'startDate',
+    label: 'Start date',
+    first: 'desc',
+    options: DATE_OPTIONS('Start'),
+  },
+  endDate: { key: 'endDate', label: 'End date', first: 'desc', options: DATE_OPTIONS('End') },
+};
 
 const HEADER_ITEMS: ActionMenuItem[] = [
   { key: 'create', label: 'Create cohort', testId: 'track-actions-create-cohort' },
@@ -190,6 +225,12 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
     HlmPopoverImports,
     Paginator,
     HlmDropdownMenuImports,
+    HlmLabel,
+    HlmSelectImports,
+    SearchField,
+    NoMatches,
+    SortHeader,
+    SortSelect,
     RouterLink,
   ],
   providers: [
@@ -427,6 +468,44 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                 (remove)="removeCohortMentorDialog(c, $event)"
               />
             }
+            <div class="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap md:gap-4">
+              <app-search-field
+                class="col-span-2 md:min-w-56 md:flex-1"
+                inputId="enrollments-search"
+                label="Search by name or email"
+                [maxLength]="searchLimit"
+                [value]="searchText()"
+                (valueChange)="searchText.set($event)"
+              />
+              <div class="flex min-w-0 flex-col gap-2.5 md:w-44">
+                <label hlmLabel for="enrollments-status">Status</label>
+                <hlm-select
+                  [value]="statusFilter()"
+                  [itemToString]="statusText"
+                  (valueChange)="statusFilter.set($event ?? '')"
+                >
+                  <!-- In the card's dark theme the muted text of "All" (no value to the select) and of the chevron under the pointer are below AA. -->
+                  <hlm-select-trigger
+                    buttonId="enrollments-status"
+                    class="w-full dark:data-placeholder:text-foreground dark:hover:[&>ng-icon]:text-foreground"
+                  >
+                    <hlm-select-value placeholder="All" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (s of statusFilters; track s) {
+                      <hlm-select-item [value]="s">{{ statusText(s) }}</hlm-select-item>
+                    }
+                  </hlm-select-content>
+                </hlm-select>
+              </div>
+              <app-sort-select
+                class="min-w-0 md:hidden"
+                inputId="enrollments-sort"
+                [columns]="sortOptions"
+                [sort]="sort()"
+                (sortChange)="sort.set($event)"
+              />
+            </div>
             @if (loaded(); as page) {
               @if (page.items.length > 0) {
                 <table class="w-full text-sm md:table-fixed max-md:block">
@@ -442,13 +521,43 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                       <col class="w-14" />
                     }
                   </colgroup>
-                  <thead class="max-md:sr-only">
+                  <thead class="max-md:hidden">
                     <tr
                       class="border-b border-border text-[11px] font-normal tracking-wider text-muted-foreground uppercase"
                     >
-                      <th scope="col" class="pb-1.5 text-start font-normal">Student</th>
-                      <th scope="col" class="pb-1.5 text-start font-normal">Start date</th>
-                      <th scope="col" class="pb-1.5 text-start font-normal">End date</th>
+                      <th
+                        scope="col"
+                        class="pb-1.5 text-start font-normal"
+                        [attr.aria-sort]="ariaSort(sort(), 'student')"
+                      >
+                        <app-sort-header
+                          [column]="sortColumns.student"
+                          [sort]="sort()"
+                          (sortChange)="sort.set($event)"
+                        />
+                      </th>
+                      <th
+                        scope="col"
+                        class="pb-1.5 text-start font-normal"
+                        [attr.aria-sort]="ariaSort(sort(), 'startDate')"
+                      >
+                        <app-sort-header
+                          [column]="sortColumns.startDate"
+                          [sort]="sort()"
+                          (sortChange)="sort.set($event)"
+                        />
+                      </th>
+                      <th
+                        scope="col"
+                        class="pb-1.5 text-start font-normal"
+                        [attr.aria-sort]="ariaSort(sort(), 'endDate')"
+                      >
+                        <app-sort-header
+                          [column]="sortColumns.endDate"
+                          [sort]="sort()"
+                          (sortChange)="sort.set($event)"
+                        />
+                      </th>
                       @if (hasCohorts()) {
                         <th scope="col" class="pb-1.5 text-start font-normal">Cohort</th>
                       }
@@ -713,7 +822,16 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
               } @else if (page.totalItems > 0) {
                 <p class="text-xs text-muted-foreground">No students on this page.</p>
               } @else if (!enrollments.isLoading() && !enrollments.error()) {
-                @if (selectedCohort(); as c) {
+                @if (hasFilters()) {
+                  <div
+                    class="flex flex-col items-center gap-3 px-2 py-6.5 text-center text-sm text-muted-foreground"
+                  >
+                    <app-no-matches
+                      message="No students match the filters."
+                      (clearFilters)="clearFilters()"
+                    />
+                  </div>
+                } @else if (selectedCohort(); as c) {
                   <div data-testid="cohort-empty" class="space-y-1.5 px-2 py-6.5 text-center">
                     <p class="text-sm text-muted-foreground">No students in {{ c.name }} yet.</p>
                     @if (canChange()) {
@@ -860,6 +978,25 @@ export class TrackEnrollments {
   protected readonly canChange = computed(
     () => this.canEnroll() && this.trackStatus() === 'ACTIVE',
   );
+
+  // Held by the page only: not sent to the server and not in the URL yet.
+  protected readonly searchText = signal('');
+  protected readonly statusFilter = signal<StatusFilter>('');
+  protected readonly sort = signal(DEFAULT_SORT);
+  protected readonly hasFilters = computed(
+    () => this.searchText().trim() !== '' || this.statusFilter() !== '',
+  );
+  protected readonly searchLimit = SEARCH_LIMIT;
+  protected readonly statusFilters: StatusFilter[] = ['', 'ACTIVE', 'ENDED'];
+  protected readonly statusText = (value: StatusFilter): string => STATUS_FILTER_LABELS[value];
+  protected readonly sortColumns = SORT_COLUMNS;
+  protected readonly sortOptions = Object.values(SORT_COLUMNS);
+  protected readonly ariaSort = ariaSortOf<SortKey>;
+
+  protected clearFilters(): void {
+    this.searchText.set('');
+    this.statusFilter.set('');
+  }
 
   private readonly params = toSignal(this.route.queryParamMap, {
     initialValue: this.route.snapshot.queryParamMap,

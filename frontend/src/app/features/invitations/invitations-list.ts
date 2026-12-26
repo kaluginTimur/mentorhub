@@ -38,6 +38,7 @@ import {
   ConfirmResult,
 } from '../../shared/confirm-dialog/confirm-dialog';
 import { keepPrevious } from '../../shared/list/keep-previous';
+import { NoMatches } from '../../shared/list/no-matches';
 import { ListQuery } from '../../shared/list/list-query';
 import { SearchField } from '../../shared/list/search-field';
 import { UrlSearch } from '../../shared/list/url-search';
@@ -64,6 +65,7 @@ const SEARCH_LIMIT = 254;
     HlmBadge,
     HlmDropdownMenuImports,
     SearchField,
+    NoMatches,
     HlmLabel,
     HlmSelectImports,
     HlmTableImports,

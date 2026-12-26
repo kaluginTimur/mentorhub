@@ -7,6 +7,8 @@ import com.mentorhub.api.model.EnrollmentCandidatePage;
 import com.mentorhub.api.model.EnrollmentCreate;
 import com.mentorhub.api.model.EnrollmentEnd;
 import com.mentorhub.api.model.EnrollmentInvitationLink;
+import com.mentorhub.api.model.EnrollmentSort;
+import com.mentorhub.api.model.EnrollmentStatus;
 import com.mentorhub.api.model.InvitationLink;
 import com.mentorhub.api.model.InvitationLinkReissue;
 import com.mentorhub.api.model.MentorAssignmentCandidatePage;
@@ -14,6 +16,7 @@ import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollmentList;
 import com.mentorhub.api.model.NewStudentCreate;
 import com.mentorhub.api.model.NewStudentEnrollment;
+import com.mentorhub.api.model.SortDirection;
 import com.mentorhub.api.model.TrackEnrollment;
 import com.mentorhub.api.model.TrackEnrollmentPage;
 import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
@@ -52,7 +55,15 @@ class EnrollmentsController implements EnrollmentsApi {
     @Override
     @RequirePermission(Permission.ENROLLMENTS_READ)
     public TrackEnrollmentPage listTrackEnrollments(
-            UUID id, @Nullable UUID mentor, @Nullable UUID cohortId, Integer page, Integer size) {
+            UUID id,
+            @Nullable String q,
+            @Nullable EnrollmentStatus status,
+            @Nullable UUID mentor,
+            @Nullable UUID cohortId,
+            EnrollmentSort sort,
+            SortDirection direction,
+            Integer page,
+            Integer size) {
         return EnrollmentsMapper.trackEnrollmentPage(enrollments.listOfTrack(id, mentor, cohortId, page, size));
     }
 

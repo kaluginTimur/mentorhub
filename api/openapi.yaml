@@ -1012,11 +1012,32 @@ paths:
       summary: Page of the enrollments of a track
       description: |
         Requires `ENROLLMENTS_READ`. For an active and an archived track alike. The active and the ended enrollments
-        alike, sorted by the student's name (case-insensitive), then by the student's email; the enrollments of one
-        student active first, then by the end date, latest first, then by the start date, latest first, then by id.
+        alike, unless narrowed: `q`, `status`, `mentor` and `cohortId` narrow the page together, in any combination.
+
+        Sorted by `sort` in `direction`:
+        - `STUDENT`: by the student's name (case-insensitive), then by the student's email, both in the direction;
+        - `START_DATE`, `END_DATE`: by the date in the direction, the enrollments without an end date last in both
+          directions of `END_DATE`; then by the student's name (case-insensitive) and email, ascending whatever the
+          direction.
+
+        In every order and direction, the enrollments of one student that are still equal follow active first, then by
+        the end date, latest first, then by the start date, latest first, then by id.
+
         Checked in this order: the permission (403), the request (400), the track (404).
       parameters:
         - $ref: '#/components/parameters/TrackId'
+        - name: q
+          in: query
+          description: |
+            Case-insensitive substring of the student's email, first name or last name, after trimming;
+            `%`, `_` and `\` match themselves. At most 100 characters after trimming.
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Narrows the page to the active or the ended enrollments; without it, both.
+          schema:
+            $ref: '#/components/schemas/EnrollmentStatus'
         - name: mentor
           in: query
           description: |
@@ -1035,6 +1056,13 @@ paths:
           schema:
             type: string
             format: uuid
+        - name: sort
+          in: query
+          description: What the enrollments are sorted by; the operation's description gives each order in full.
+          schema:
+            $ref: '#/components/schemas/EnrollmentSort'
+            default: STUDENT
+        - $ref: '#/components/parameters/SortDirection'
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Size'
       responses:
@@ -2048,6 +2076,13 @@ components:
         minimum: 1
         maximum: 100
         default: 25
+    SortDirection:
+      name: direction
+      in: query
+      description: The direction of the operation's `sort`, the same default whatever the `sort`.
+      schema:
+        $ref: '#/components/schemas/SortDirection'
+        default: ASC
   headers:
     NoStore:
       description: Always `no-store`. The response contains an invitation link, which must not be cached.
@@ -2424,6 +2459,12 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    SortDirection:
+      type: string
+      description: |
+        - `ASC`: ascending, a text from A, a date from the earliest;
+        - `DESC`: descending, a text from Z, a date from the latest.
+      enum: [ASC, DESC]
     SystemInfo:
       type: object
       additionalProperties: false
@@ -3533,6 +3574,14 @@ components:
         - `ENDED`: the study has ended, with an end date and an outcome; it has no mentors, and the mentors of its
           cohort do not lead it.
       enum: [ACTIVE, ENDED]
+    EnrollmentSort:
+      type: string
+      description: |
+        What the enrollments of a track are sorted by.
+        - `STUDENT`: the student's name;
+        - `START_DATE`: the start date;
+        - `END_DATE`: the end date, which an active enrollment does not have.
+      enum: [STUDENT, START_DATE, END_DATE]
     EnrollmentOutcome:
       type: string
       description: |
