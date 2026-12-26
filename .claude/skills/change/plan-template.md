@@ -19,7 +19,7 @@ Requirements approved: none
 
 ## What the tests rely on
 
-<From the plan stage: component inputs and `data-testid` selectors that exist before the code does; screen texts and accessible names, taken from the approved mockup; the tests with ids the mockup changes.>
+<From the plan stage: component inputs and `data-testid` selectors that exist before the behavior does; screen texts and accessible names, taken from the approved prototype; the tests with ids the prototype changes.>
 
 ## Tasks
 

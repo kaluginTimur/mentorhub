@@ -21,7 +21,7 @@ A pull request is published outside the machine: nothing is pushed or created un
 
 1. Run the `verifier` subagent for the areas the changes touch, unless this session already verified the same commit.
 2. Run the check from the **Verification** section of `docs/development/docs.md` with `--since <base>` to list the documents that refer to changed files.
-3. Run `node scripts/check-path.mjs <base>`: it fails when the branch's prefix names no path, or the diff holds what that path does not change. A failure means the change is on the wrong path: go to `/change`, do not rename the branch to make the check pass.
+3. Run `node scripts/check-path.mjs <base>`: it fails when the branch's prefix names no path, or the diff holds what that path does not change, or a prototype page was left behind. For a prototype, delete the page and its route, and run `verifier` for the frontend. Any other failure means the change is on the wrong path: go to `/change`, do not rename the branch to make the check pass.
 4. A plan or a `docs/explorations/` file still on the branch counts as red. A brief does not: it is deleted in **Publish**. If anything is red, report it and stop, unless the user explicitly wants a draft pull request despite it.
 
 ## Draft

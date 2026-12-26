@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Checks that the branch's prefix names a path of docs/process.md (Choosing a path) and that the change holds nothing
-// that path does not change. Usage: node scripts/check-path.mjs [<base>]
+// that path does not change, nor a prototype page left behind. Usage: node scripts/check-path.mjs [<base>]
 import { execFileSync } from 'node:child_process';
 
 const MIGRATIONS = 'backend/src/main/resources/db/migration/';
 const REQUIREMENTS = 'docs/requirements/';
 const CONTRACT = 'api/openapi.yaml';
+const PROTOTYPES = 'frontend/src/app/features/dev/prototypes/';
 
 const STAGES_ONLY = [
   (f) => f === CONTRACT || f.startsWith(MIGRATIONS),
@@ -59,6 +60,12 @@ if (!mergeBase) fail(`no common commit with ${base}.`);
 // Against the working tree, so uncommitted and untracked files count too. Without rename detection, so a file moved out
 // of a guarded folder still shows its old path.
 const files = [...new Set([...lines(git(['diff', '--name-only', '--no-renames', mergeBase])), ...lines(git(['ls-files', '--others', '--exclude-standard']))])];
+
+// Whatever the path. The files are compared with the working tree, so a deleted prototype is not listed.
+const prototypes = files.filter((f) => f.startsWith(PROTOTYPES));
+if (prototypes.length) {
+  fail(`a prototype is deleted before the pull request, with its route in frontend/src/environments/dev-tools.ts:\n  ${prototypes.join('\n  ')}`);
+}
 
 const problems = files.flatMap((f) => rules.filter(([matches]) => matches(f)).map(([, why]) => `  ${f}: ${why}`));
 if (problems.length) {

@@ -1,15 +1,21 @@
 #!/usr/bin/env node
-// Measures the contrast of a ui-designer mockup against WCAG 2.2 AA, in the light and the dark theme, so that its
-// contrast is measured rather than estimated. Text (SC 1.4.3) goes through the color-contrast rule of axe-core. Non-text
-// contrast (SC 1.4.11, 3:1), which no open-source engine checks, is measured here: icons, the boundaries of text fields
-// and of checkboxes, radios and switches, and the keyboard focus indicator.
+// Measures the contrast of a prototype or another page of the running application, or of a ui-designer mockup, against
+// WCAG 2.2 AA, in the light and the dark theme, so that it is measured rather than estimated. Text (SC 1.4.3) goes
+// through the color-contrast rule of axe-core. Non-text contrast (SC 1.4.11, 3:1), which no open-source engine checks,
+// is measured here: icons, the boundaries of text fields and of checkboxes, radios and switches, and the keyboard focus
+// indicator.
 //
 //   node scripts/mockup-contrast.mjs .screens/<change>/mockups/<screen>.html
+//   node scripts/mockup-contrast.mjs http://localhost:4200/<path> [--as <email>] [--width <px>] [--click "<locator>"]...
+//
+// A page of the application needs the stack up (scripts/stack.mjs). The script signs in as --as (a development user of
+// README.md, coordinator@mentorhub.local by default), and clicks each --click in order before measuring, to open a menu
+// or a dialog; a locator is a Playwright selector, such as "role=button[name='Create track']".
 //
 // Exit code 1 when anything fails, 0 otherwise; what cannot be measured is listed for a look by eye, without failing.
 //
 // What a mockup must follow for the measurement to hold (ui-designer's definition says it too):
-// - The dark theme is the `dark` class on <html>, as in the app; the script sets it itself.
+// - The dark theme is the `dark` class on <html>, as in the app; the script sets it itself on a mockup.
 // - An icon with no visible text beside it in the same element (an icon-only button) must reach 3:1; one with text beside it is
 //   listed below 3:1 without failing. aria-hidden does not exempt an icon.
 // - Each frame has an id; a finding names the nearest ancestor with one.
@@ -19,7 +25,8 @@
 // under them; an ancestor with a background image or a gradient makes it unknown. Overlap by positioned elements
 // outside the ancestor chain is not seen: mockups show popovers as static copies in the flow.
 //
-// The page is opened from file:// and nothing else is loaded: every other request is aborted.
+// A mockup is opened from file:// and nothing else is loaded: every other request is aborted. A page of the application
+// loads only from localhost.
 import { createRequire } from 'node:module';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
@@ -35,18 +42,35 @@ const TEXT_RULE = 'color-contrast';
 const NON_TEXT = 3;
 const TAB_LIMIT = 400;
 
-const arg = process.argv[2];
-if (!arg || process.argv.length > 3) {
-  console.error('Usage: node scripts/mockup-contrast.mjs .screens/<change>/mockups/<screen>.html');
+const APP = 'http://localhost:4200';
+const PASSWORD = 'mentorhub'; // of every development user (README.md)
+
+function usage(message) {
+  console.error(`${message}\nUsage: node scripts/mockup-contrast.mjs .screens/<change>/mockups/<screen>.html
+       node scripts/mockup-contrast.mjs ${APP}/<path> [--as <email>] [--width <px>] [--click "<locator>"]...`);
   process.exit(2);
 }
-const screens = path.join(realpathSync(root), '.screens') + path.sep;
-const file = existsSync(path.resolve(arg)) ? realpathSync(path.resolve(arg)) : '';
-if (!file.startsWith(screens) || !file.endsWith('.html')) {
-  console.error(`Not an existing .html file under ${screens}: ${arg}`);
-  process.exit(2);
+const [arg, ...rest] = process.argv.slice(2);
+if (!arg) usage('Nothing to measure.');
+const inApp = URL.canParse(arg) && new URL(arg).origin === APP;
+const options = { as: 'coordinator@mentorhub.local', width: 1440, clicks: [] };
+for (let i = 0; i < rest.length; i += 2) {
+  const value = rest[i + 1];
+  if (!inApp || value === undefined) usage(`Unexpected: ${rest[i]}`);
+  if (rest[i] === '--as') options.as = value;
+  else if (rest[i] === '--width' && Number(value) >= 320) options.width = Number(value);
+  else if (rest[i] === '--click') options.clicks.push(value);
+  else usage(`Unexpected: ${rest[i]} ${value}`);
 }
-const url = pathToFileURL(file).href;
+let url = inApp ? new URL(arg).href : arg; // as the browser reports it
+if (!inApp) {
+  const screens = path.join(realpathSync(root), '.screens') + path.sep;
+  const file = existsSync(path.resolve(arg)) ? realpathSync(path.resolve(arg)) : '';
+  if (!file.startsWith(screens) || !file.endsWith('.html')) {
+    usage(`Neither a page of ${APP} nor an existing .html file under ${screens}: ${arg}`);
+  }
+  url = pathToFileURL(file).href;
+}
 
 // Runs in the page: the measurement of non-text contrast at the current state of focus. `mode` is 'static' (icons and
 // boundaries of every element) or 'focus' (the indicator of document.activeElement).
@@ -269,19 +293,35 @@ function measure({ mode, ratio, unfocused }) {
 const browser = await chromium.launch();
 let failed = 0;
 try {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: options.width, height: 900 } });
   const page = await context.newPage();
-  await page.route('**/*', (route) => (route.request().url() === url || route.request().url().startsWith('data:') ? route.continue() : route.abort()));
+  const allowed = (target) => target === url || target.startsWith('data:') || (inApp && new URL(target).hostname === 'localhost');
+  await page.route('**/*', (route) => (allowed(route.request().url()) ? route.continue() : route.abort()));
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(url);
-  // Transitions would let a measurement read a color or a ring halfway: after a theme switch, right after a Tab.
-  await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
-  await page.addScriptTag({ content: axeSource });
+
+  if (inApp) {
+    await page.goto(url);
+    await page.locator('#username').fill(options.as);
+    await page.locator('#password').fill(PASSWORD);
+    await page.locator('#kc-login').click();
+    await page.waitForURL((u) => u.origin === APP && !u.searchParams.has('code'));
+    await page.waitForLoadState('networkidle');
+  }
 
   for (const theme of ['light', 'dark']) {
-    await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
-    await page.evaluate(() => document.activeElement?.blur());
+    // Opened anew for each theme, so that the clicks start from the same state. The application follows the system's
+    // theme in a new context and sets the class and `color-scheme` itself; a mockup gets only the class, below.
+    if (inApp) await page.emulateMedia({ colorScheme: theme });
+    await page.goto(url);
+    if (inApp) await page.waitForLoadState('networkidle');
+    if (page.url() !== url) throw new Error(`The page redirected to ${page.url()}: does ${options.as} have access to it?`);
+    // Transitions would let a measurement read a color or a ring halfway: after a theme switch, right after a Tab.
+    await page.addStyleTag({ content: '*, *::before, *::after { transition: none !important; animation: none !important; }' });
+    await page.addScriptTag({ content: axeSource });
+    if (!inApp) await page.evaluate((dark) => document.documentElement.classList.toggle('dark', dark), theme === 'dark');
+    for (const locator of options.clicks) await page.locator(locator).click();
+    if (!options.clicks.length) await page.evaluate(() => document.activeElement?.blur());
 
     const axe = await page.evaluate(async (rule) => {
       const r = await window.axe.run(document, { runOnly: { type: 'rule', values: [rule] }, resultTypes: ['violations', 'incomplete'] });
