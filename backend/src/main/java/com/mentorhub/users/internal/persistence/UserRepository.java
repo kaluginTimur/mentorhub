@@ -54,6 +54,11 @@ public class UserRepository {
               and u.id <> all(:excluded)
             """;
 
+    /** The search by text; {@link #putPattern} binds its {@code :pattern}. */
+    private static final String MATCHES_TEXT = """
+            (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
+             or u.last_name ilike :pattern escape '\\')""";
+
     // One row per stored role of the user; folded into a UserAccess.
     private record AccessRow(
             UUID userId, String status, @Nullable String role) {}
@@ -606,30 +611,31 @@ public class UserRepository {
                 roleNames);
     }
 
+    private static String andMatchesText(@Nullable String text) {
+        return text == null ? "" : "  and " + MATCHES_TEXT + "\n";
+    }
+
+    private static void putPattern(Map<String, Object> params, @Nullable String text) {
+        if (text != null) {
+            params.put("pattern", LikePatterns.contains(text));
+        }
+    }
+
     private static String amongWhere(@Nullable String text) {
-        String where = "where u.id = any(:ids)\n";
-        return text == null ? where : where + """
-                          and (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
-                               or u.last_name ilike :pattern escape '\\')
-                        """;
+        return "where u.id = any(:ids)\n" + andMatchesText(text);
     }
 
     private static Map<String, Object> amongParams(Collection<UUID> userIds, @Nullable String text) {
         Map<String, Object> params = new HashMap<>();
         params.put("ids", UuidArray.of(userIds));
-        if (text != null) {
-            params.put("pattern", LikePatterns.contains(text));
-        }
+        putPattern(params, text);
         return params;
     }
 
     private static String activeWithRoleWhere(@Nullable String text, @Nullable Collection<UUID> amongUserIds) {
         String where =
                 amongUserIds == null ? ACTIVE_WITH_ROLE_EXCEPT : ACTIVE_WITH_ROLE_EXCEPT + "  and u.id = any(:among)\n";
-        return text == null ? where : where + """
-                          and (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
-                               or u.last_name ilike :pattern escape '\\')
-                        """;
+        return where + andMatchesText(text);
     }
 
     private static Map<String, Object> activeWithRoleParams(
@@ -643,9 +649,7 @@ public class UserRepository {
         if (amongUserIds != null) {
             params.put("among", UuidArray.of(amongUserIds));
         }
-        if (text != null) {
-            params.put("pattern", LikePatterns.contains(text));
-        }
+        putPattern(params, text);
         return params;
     }
 
@@ -660,10 +664,7 @@ public class UserRepository {
                            and not exists (select 1 from user_roles ur where ur.user_id = u.id and ur.role in (:others))
                            and (u.status = 'ACTIVE' or u.disabled_reason in (:reasons))))
                 """;
-        return text == null ? where : where + """
-                          and (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
-                               or u.last_name ilike :pattern escape '\\')
-                        """;
+        return where + andMatchesText(text);
     }
 
     private static Map<String, Object> candidateParams(
@@ -681,20 +682,16 @@ public class UserRepository {
                         .filter(role -> !role.equals(Role.STUDENT.name()))
                         .toList());
         params.put("reasons", studyEndReasons.stream().map(DisableReason::name).toList());
-        if (text != null) {
-            params.put("pattern", LikePatterns.contains(text));
-        }
+        putPattern(params, text);
         return params;
     }
 
     private static String where(UserSearch search, Map<String, Object> params) {
         List<String> conditions = new ArrayList<>();
         if (search.text() != null) {
-            conditions.add("""
-                    (u.email ilike :pattern escape '\\' or u.first_name ilike :pattern escape '\\'
-                     or u.last_name ilike :pattern escape '\\')""");
-            params.put("pattern", LikePatterns.contains(search.text()));
+            conditions.add(MATCHES_TEXT);
         }
+        putPattern(params, search.text());
         if (search.status() != null) {
             conditions.add("u.status = :status");
             params.put("status", search.status().name());
