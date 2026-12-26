@@ -20,6 +20,8 @@ The rules every change to MentorHub must keep, for people and agents alike. Deta
   Why: a partial slice is behavior nobody can verify.
 - **C-4.** Work is done when the verification in `docs/development/` passes for every area it touches.
   Why: "should work" is not evidence.
+- **C-11.** Keep one piece of logic in one place within the backend and within the frontend, tests aside: when a defect fixed in one copy would have to be fixed in the other, share it at the second use, unless the owner decides to keep the copies apart; a comment at the copy then gives the reason. Code that only looks alike stays apart.
+  Why: copies drift, and a defect fixed in one stays in the others.
 
 ## Spec-driven development
 

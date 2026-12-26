@@ -5,7 +5,7 @@ Angular 22 (standalone, zoneless, signals), Tailwind CSS v4, Spartan UI, Lucide 
 ## Structure
 
 - `frontend/src/app/core/`: infrastructure (API client, auth, interceptors).
-- `frontend/src/app/shared/`: reusable components; look there before writing a new one.
+- `frontend/src/app/shared/`: reusable components and logic. Before writing either, look there, in the feature itself and in the other features; a piece a second feature needs moves there.
 - `frontend/src/app/features/<feature>/`: one lazy-loaded route tree per feature.
 
 ## API client (decision 0002)

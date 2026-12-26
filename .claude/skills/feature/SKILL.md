@@ -39,6 +39,7 @@ When the user asks to look only at the final result, this is the run of **Stoppi
 - **Commits** at the usual points (the red tests, finished work), with the plan and the usage record, without offering first (the permission prompt still asks); no push, no `/pr`.
 - **Screen runs and the interaction run:** what contradicts the requirements or the prototype, and plain defects, go to `frontend-dev`; the rest goes into the final report.
 - **Lists of details** are accepted and shown in the final report.
+- **Repeated code:** when a developer asks whether to share it, you decide; the final report shows each repeat, and the user decides there on every copy left apart.
 - **Review findings:** blockers and majors are fixed, minors at your judgment; every finding goes into the final report.
 - **Before the review,** once the implementation is recorded: when the record prints a main session context above about 100k, stop with a current handover and recommend `/clear`; below it, go on. Why: without this stop, plan, implementation and review ran in one session, and the coordinator re-read an average 136–167k per call in who-has-signed-in and student-before-sign-in, against 78–79k in a review session after `/clear` (`.claude/README.md`, Cost and context).
 - **Stops that stay:** a doubt about a requirement, an ambiguous one, a rule to add or change, or a wrong path; a schema change (a migration, or a change to one in main); a test with an id changed by anyone but `test-engineer`, or against an ambiguous requirement; a service that answers from another checkout or an unknown one (the owner's other work; `node scripts/stack.mjs status`); a `NOT RUN` or another environment problem that the `general-purpose` investigation of **Relaying reports**, started without asking, cannot solve; a main session context above about 200k at a record; an agent that stops twice without a result, or a task that does not converge after two fix rounds; any destructive action; a checkpoint the owner asked for in the plan; the final acceptance; each guide passage at stage 7. Push and `/pr` stay the user's.
@@ -58,7 +59,7 @@ Before every brief or `SendMessage`, check that the current branch is the plan's
 
 ## Relaying reports
 
-Show a short summary: what was done, where to look first, the verification result. Show decisions, deviations, the list of details, the documents changed from the handover and questions in full; never shorten a question.
+Show a short summary: what was done, where to look first, the verification result. Show decisions, deviations, the list of details, repeated code, the documents changed from the handover and questions in full; never shorten a question.
 
 Start every `general-purpose` agent with the `model` parameter, `sonnet` unless the task needs more: without it the agent runs on the session's model (`.claude/README.md`, Cost and context). A failure an agent attributes to the environment (network, Docker, tool versions) goes to a `general-purpose` agent on `sonnet`, to find the cause and a workaround. Until the cause is confirmed, it is an open question in the plan, not a fact.
 

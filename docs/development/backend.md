@@ -56,6 +56,7 @@ When a feature adds or changes what a screen shows, it adds its data to the samp
 
 ## Code
 
+- Before writing a helper or a mechanism, look for it in the module itself, in the open modules `shared` and `web` and in the other modules. Decision 0001 says what moves to an open module at the second use; a domain rule, or a mechanism around what one module owns, stays in that module, and the others use its public API.
 - Comment sparingly: only non-obvious infrastructure or algorithmic points. No comments that restate the code.
 - Internal types are `record`s; constructor injection with `final` fields; no Lombok.
 - `spring.jpa.open-in-view=false`: load the data you need in the service.
