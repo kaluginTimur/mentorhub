@@ -82,7 +82,7 @@ When a feature adds or changes what a screen shows, it adds its data to the samp
 
 - Record an audited change with `com.mentorhub.audit.AuditLog.record` inside the changing `@Transactional` method; it fails without a transaction. The actor is `users.id`, or `null` for the system.
 - The action and subject type are string constants owned by the writing module (`UserAuditAction`, subject type `USER`). Details are a JSON-serializable map and never copy content with its own visibility rules.
-- There is no global read: the subject's module serves a per-subject history under its own access rules (`AuditLog.findBySubject`) and skips actions it does not know.
+- There is no global read: the subject's module serves a per-subject history under its own access rules, through `com.mentorhub.audit.AuditTrail`.
 - `audit_log` is append-only (a trigger rejects `UPDATE` and `DELETE`). Tests clean it with `truncate` (`TestUsers.deleteAll`).
 
 ## Tests

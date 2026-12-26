@@ -1,5 +1,5 @@
 /**
- * The append-only audit log (decision 0005). Depends on no other module; actions and subject types are strings owned
+ * The append-only audit log (decision 0005). Depends on no domain module; actions and subject types are strings owned
  * by the writing module.
  */
 @NullMarked
