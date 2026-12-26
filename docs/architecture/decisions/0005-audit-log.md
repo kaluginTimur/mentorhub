@@ -11,7 +11,7 @@ Audited changes need a record: disabling and enabling users, role changes, profi
 
 ## Decision
 
-- **A dedicated module** `com.mentorhub.audit` owns the `audit_log` table. Its public API is `AuditLog.record(AuditEntry)` and a query by subject. It depends on no other module.
+- **A dedicated module** `com.mentorhub.audit` owns the `audit_log` table. Its public API is `AuditLog.record(AuditEntry)`, a query by subject, and `AuditTrail`, the mechanics of a typed history that the subject's module sets up with its own actions. It depends on no domain module.
 - **Synchronous, in the changing transaction.** `record` joins the caller's transaction (`Propagation.MANDATORY`) and fails without one. A change and its entry commit or roll back together. Entries are not written from application events.
 - **The subject's module writes the entry.** When a change in one module shows in the history of another module's subject (naming a coordinator of a track shows in the user's history), the subject's module writes that entry through its public API, called by the changing module in the same transaction. The action belongs to the subject's module, which also maps it in its view.
 - **Entry shape:** time, actor (`users.id`, or none for a change made by the system), action, subject (type and id), and details as JSON.
@@ -25,7 +25,7 @@ Audited changes need a record: disabling and enabling users, role changes, profi
 ## Why
 
 - A change without its entry cannot be committed, and a stored entry cannot be changed or deleted by the application.
-- Every module that writes audited changes depends on `audit`'s public API; `audit` depends on nothing.
+- Every module that writes audited changes depends on `audit`'s public API; `audit` depends on no domain module.
 - Cost: a slow audit insert slows the change. The table has one insert per audited change, which is negligible at MentorHub's scale.
 - Behavior built on entries would break with a renamed action or a reshaped detail, entries cannot be corrected afterwards, and a history reads one subject at a time; data of the owning module has none of these limits.
 - A global audit view, retention and export are not possible without a later decision on their visibility rules.

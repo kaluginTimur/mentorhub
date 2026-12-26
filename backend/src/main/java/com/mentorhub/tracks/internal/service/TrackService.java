@@ -1,5 +1,6 @@
 package com.mentorhub.tracks.internal.service;
 
+import com.mentorhub.audit.RecordedChange;
 import com.mentorhub.shared.CountedItems;
 import com.mentorhub.shared.SearchText;
 import com.mentorhub.tracks.ActiveEnrollments;
@@ -7,7 +8,6 @@ import com.mentorhub.tracks.internal.TrackProblems;
 import com.mentorhub.tracks.internal.domain.TrackChange;
 import com.mentorhub.tracks.internal.domain.TrackField;
 import com.mentorhub.tracks.internal.domain.TrackStatus;
-import com.mentorhub.tracks.internal.persistence.RecordedTrackChange;
 import com.mentorhub.tracks.internal.persistence.StoredTrack;
 import com.mentorhub.tracks.internal.persistence.TrackAuditTrail;
 import com.mentorhub.tracks.internal.persistence.TrackCoordinator;
@@ -161,7 +161,7 @@ public class TrackService {
         if (tracks.find(trackId).isEmpty()) {
             throw new NotFoundException();
         }
-        CountedItems<RecordedTrackChange> changes = auditTrail.find(trackId, page, size);
+        CountedItems<RecordedChange<TrackChange>> changes = auditTrail.find(trackId, page, size);
         Map<UUID, NamedUser> names = names(changes.items().stream()
                 .flatMap(change -> Stream.concat(
                         Stream.of(change.actorUserId(), namedUser(change.change()), mentor(change.change())),

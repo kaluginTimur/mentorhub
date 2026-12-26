@@ -1,5 +1,6 @@
 package com.mentorhub.users.internal.service;
 
+import com.mentorhub.audit.RecordedChange;
 import com.mentorhub.shared.CountedItems;
 import com.mentorhub.shared.ResultPage;
 import com.mentorhub.shared.SearchText;
@@ -9,7 +10,6 @@ import com.mentorhub.users.internal.domain.DisableReason;
 import com.mentorhub.users.internal.domain.StoredRoles;
 import com.mentorhub.users.internal.domain.UserChange;
 import com.mentorhub.users.internal.domain.UserStatus;
-import com.mentorhub.users.internal.persistence.RecordedUserChange;
 import com.mentorhub.users.internal.persistence.StoredUser;
 import com.mentorhub.users.internal.persistence.UserAuditTrail;
 import com.mentorhub.users.internal.persistence.UserName;
@@ -117,7 +117,7 @@ public class UserAdministrationService {
         if (!users.exists(userId)) {
             throw new NotFoundException();
         }
-        CountedItems<RecordedUserChange> changes = auditTrail.find(userId, page, size);
+        CountedItems<RecordedChange<UserChange>> changes = auditTrail.find(userId, page, size);
         Map<UUID, UserName> names = users.findNames(changes.items().stream()
                 .flatMap(change -> Stream.concat(
                         Stream.of(change.actorUserId(), inviter(change.change()), person(change.change())),
