@@ -142,24 +142,25 @@ Commit: f982202
 - 2026-12-26: `scripts/stack.mjs` gets no tests, in CI or outside it: "зачем в CI тесты скрипта, который просто локально запускает стек? я бы ему вообще тесты не добавлял". No issue about `start` leaving its backend running when the other service answers from another checkout: "issue не нужно - такой ситуации лично у меня не будет, т.к. я работаю всегда в одном репозитории".
 - 2026-12-26: the focus lost after removing a mentor in the popover of a row or a cohort is fixed here too: "фокус исправляй в этом изменении".
 - 2026-12-26: the rest of the change, at the start of a new session, again without the usual gates: "Иди в режиме без остановок, как описано в процессе". Tasks 6 to 11 are committed on this word; their acceptance stays a stop.
+- 2026-12-26: tasks 6 to 11 accepted, and both guide passages of the handover, with their four answers shown: "Принимаю".
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: the owner's acceptance of tasks 6 to 11 (with their look at the focus, if they want it), and their word on the two guide passages below
+- Waiting for: nothing; stage 7 follows
 - To read: this plan; the diff from `d241343`
 - Documents changed (from `d241343`):
   - `docs/requirements/enrollments.md`: changed; ENR-4 with ENR-4.8 to ENR-4.11, ENR-7, Out of scope
   - `docs/requirements/platform.md`: changed; PLT-9
   - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection`
   - `README.md`: changed; the numbers of the sample center's enrollments
-- State: tasks 0 to 5 are accepted (up to 9800730). Tasks 6 to 11 and the fixes of their review are committed on top of it, not accepted yet. `verifier` with scope `all` passed on this code: backend 1156 tests, frontend 791, docs, `trace` 392 of 392. No test with an id was changed since f982202. The stack is stopped; nothing is pushed
-- Guide passages proposed, not written into the files yet:
+- State: tasks 0 to 5 are accepted (up to 9800730). Tasks 6 to 11 and the fixes of their review are committed on top of it and accepted. `verifier` with scope `all` passed on this code: backend 1156 tests, frontend 791, docs, `trace` 392 of 392. No test with an id was changed since f982202. The stack is stopped; nothing is pushed
+- Guide passages agreed, written at stage 7:
   - `docs/development/frontend.md`, Permissions and list state: "List state (search, filters, page)" becomes "List state (search, filters, order, page)".
   - `docs/ui/guidelines.md`, List page, after the sentence that describes the table: "When the order can be chosen, the headers of the sortable columns are buttons, a name starting from A and a date from the latest, with no unsorted state; below `md` a "Sort by" select offers the same orders."
 - Open questions: none
-- Next, on acceptance: stage 7 of `docs/process.md`. Write the agreed passages; delete the roadmap item (Next, 1), renumber the rest, and correct the idea "Mentors as a filter of the track's enrollments", which refers to it; delete this plan and `.screens/enrollments-list/` (`devToolsRoutes` is already empty); show the owner the diff and commit on their word. The pull request says "Closes #93" and "Closes #88". On remarks: a fresh agent of the area, briefed with the remark and the notes above
+- Next: stage 7 of `docs/process.md`. Write the agreed passages; delete the roadmap item (Next, 1), renumber the rest, and correct the idea "Mentors as a filter of the track's enrollments", which refers to it; delete this plan and `.screens/enrollments-list/` (`devToolsRoutes` is already empty); show the owner the diff and commit on their word. The pull request says "Closes #93" and "Closes #88". On remarks: a fresh agent of the area, briefed with the remark and the notes above
 
 ## Agents
 
