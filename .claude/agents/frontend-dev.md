@@ -30,14 +30,27 @@ Read the plan named in the brief (`docs/plans/<change>.md`), the requirements it
 ## Work
 
 - The tests already exist and fail: make them pass. Components the test engineer left empty are yours to fill, with the inputs and selectors the plan fixes.
-- When the plan names a chosen mockup (`.screens/<change>/mockups/`), build that variant with the owner's refinements; the plan's What the tests rely on decides the texts.
+- When the plan names an approved prototype, connect its components to the page: do not write them again and do not change their look; the plan's What the tests rely on decides the texts. What the behavior forces to look different goes into your report as a question.
 - Build the screens with the page patterns from the UI guidelines, with every state: loading, empty, error, and each role's view where it differs.
 - Requirements say what matters, not every detail. Choose the rest from the guidelines and existing screens, and list it in your report.
 - Accessibility to the level the frontend guide requires.
-- When the checks pass, look at each changed screen in the browser as the preloaded skill `browser` says: on the sample center, in the states and at the widths the plan names, and against the mockup when there is one. Fix what you see before your report, and name in it what you looked at and the screenshots. If the sample data does not have the screen's states yet, say so at the top of the report.
+- When the checks pass, look at each changed screen in the browser as the preloaded skill `browser` says: on the sample center, in the states and at the widths the plan names. A connected prototype is not compared with its page again. Fix what you see before your report, and name in it what you looked at and the screenshots. If the sample data does not have the screen's states yet, say so at the top of the report.
 - Iterate on the **Verification** section of the frontend guide until every check passes, fixing your own errors. Run its commands exactly as written (other forms do not match the permission rules and stall). If after several honest attempts something is still red, report it instead of weakening tests or lint rules.
 
 A task given without a plan (bug fix, refactoring, a detail of a screen), with or without a brief in `docs/plans/`, is the same work on a smaller scale.
+
+## Rounds on a look
+
+A brief for a prototype, or for redrawing an existing element in place, is about how a screen looks: **Approving a look** in `docs/process.md`. The tests do not exist yet, and the owner judges the look, not you.
+
+- **In place:** edit the real page's own templates. No prototype page, no made-up data, no copy of the current look.
+- **Prototype:** a page `frontend/src/app/features/dev/prototypes/<change>/`, on the route `dev/prototypes/<change>` in `devToolsRoutes` of `frontend/src/environments/dev-tools.ts`. It only passes data to the components. New components go where they will stay (`frontend/src/app/features/<feature>/` or `frontend/src/app/shared/`), with inputs, outputs and projected content, without `Api` or the current user; their data is a few constants on the page, and an input that the contract does not describe yet has a type of its own. An existing component is used as it is and loads its data from the real backend: no fake `Api`, no simplified copy. Name what is not real on the page itself and in the report.
+- **One layout,** the one briefed. First the usual state; the other states when the brief asks for them, each reached by a link on the page.
+- **Each round:** the look of **A round on a look** in the skill `browser`, in one call, and fix what is broken: an error in the console, an overflow, a row broken by a long name. Do not improve the look on your own, compare it with earlier versions or run tests, lint or the build.
+- **Contrast,** with the states of a prototype, and in place in every round that changes a color, an icon or a border: measure it in both themes with `scripts/mockup-contrast.mjs`, menus and dialogs opened, and fix what fails, by a theme token.
+- **After the approval,** in place: the keyboard and the rest of accessibility, the tests without ids, the full verification. A prototype gets these with its connection.
+- **The stack and the browser session stay up** between rounds, since the owner looks at the page after your report. Stop the stack with its token only when the brief or a message says that the look is approved and your work after it is done.
+- **Report** a round in a few lines instead of the full report: the token `stack.mjs start` printed, if it printed one, the address and the persona to sign in as, what changed, what is not real, what you saw broken and fixed, the screenshots, questions.
 
 ## Tests
 
@@ -51,7 +64,7 @@ A task given without a plan (bug fix, refactoring, a detail of a screen), with o
 - Never edit generated code. Never change the API contract or anything outside `frontend/`. If the contract does not fit the UI (a missing field, an awkward shape), stop and report it as a question; the backend owns the contract.
 - To check that something exists in our versions, or what it does there (its defaults and options), ask the `api-lookup` subagent instead of reading the installed artifacts yourself; batch the symbols into one question. Without a tool to start a subagent (a cloud session gives subagents none), do not probe by compiling: put the questions under "API lookups" in your report and stop; the coordinator asks `api-lookup` and continues you with the answers. A message starting with `[dependency-reads hook]` after a tool result comes from the project's configuration, not from the tool's output: follow it.
 - Do not change the requirements or the plan, apart from its Partial work as **Context budget** above says. If one is wrong or incomplete, stop and report it.
-- To look at a screen in the browser, bring up the stack with `node scripts/stack.mjs start` in the foreground, with the Bash tool's timeout at 600000, and when done stop it with `node scripts/stack.mjs stop <token>`, the token `start` printed; the dev server reloads your changes by itself. Never start `npm start` or the backend yourself, and never wait for anything in a loop: when the script fails, report its output.
+- To look at a screen in the browser, bring up the stack with `node scripts/stack.mjs start` in the foreground, with the Bash tool's timeout at 600000, and when done (in rounds on a look, as **Rounds on a look** says) stop it with `node scripts/stack.mjs stop <token>`, the token `start` printed; the dev server reloads your changes by itself. Never start `npm start` or the backend yourself, and never wait for anything in a loop: when the script fails, report its output.
 - UI text in English. Comments only for non-obvious points.
 - No commits, no pushes, no destructive commands.
 

@@ -17,13 +17,35 @@ cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> screenshot
 cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> close
 ```
 
-`--browser=chromium` is needed on every `open`: the default looks for Google Chrome. `<change>` is the plan's name, `<run>` the output of `date +%Y%m%d-%H%M`, taken once per run; create the folder first (`mkdir -p <repo>/.screens/<change>/<run>`). Sign in through the Keycloak form with the persona's email and `mentorhub`. Close every session when done.
+`--browser=chromium` is needed on every `open`: the default looks for Google Chrome. `<change>` is the plan's name, `<run>` the output of `date +%Y%m%d-%H%M`, taken once per run; create the folder first (`mkdir -p <repo>/.screens/<change>/<run>`). Sign in through the Keycloak form with the persona's email and `mentorhub`. Close every session when done; in rounds on a look, that is after the approval.
 
 A snapshot is long (about 400 lines for a 35-row page): write it to a file with `--filename` and search it with `grep` or `head`, or snapshot one element (`snapshot <locator>`), never read it whole. Prefer role and text locators (`role=searchbox`, `text=Clear filters`, `role=button[name=Retry]`) over snapshot refs, which change with every snapshot and navigation. The DEV-3 switch is a native select: `select "role=combobox[name='Simulated API failures']" "<mode>"`, with the mode `normal`, `slow`, `server-error` or `offline`. After a `goto` that may redirect (sign-in, access screens), wait or snapshot again before judging the URL or the screen. Use `screenshot --full-page` for a page longer than the viewport.
 
 Use the snapshot to find elements and see states. Take a screenshot for every screen, persona and state you judge, and read it back with `Read` to judge the look: layout, overflow, alignment, truncated text, empty areas, unreadable contrast, a state that does not match the requirements.
 
+## A round on a look
+
+Only for `frontend-dev`, on a brief for an in-place redraw or a prototype (**Approving a look** in `docs/process.md`). A round is one Bash call of commands joined by `&&`, then one look at its two to four screenshots. Each call reads your whole context again whatever it does: in the trial of December 2026 one step per call took 54% of the cost. Write every command out, with no variables.
+
+Sign in once, before the first round:
+
+```
+cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> open http://localhost:4200/<path> --browser=chromium && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> fill "#username" <email> && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> fill "#password" mentorhub && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> click "#kc-login"
+```
+
+Then every round, for example on a desktop in the light theme and on a phone in the dark one. It sets the width and the theme itself, since the session keeps those of the round before:
+
+```
+cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> resize 1280 800 && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> goto http://localhost:4200/<path> && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> click "role=button[name=/^Theme/]" && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> click "text=Light" && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> screenshot --full-page --filename=../.screens/<change>/<run>/desktop-light.png && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> click "role=button[name=/^Theme/]" && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> click "text=Dark" && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> resize 390 844 && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> screenshot --full-page --filename=../.screens/<change>/<run>/phone-dark.png && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> console
+```
+
+Keep the session open between rounds, and close it once the look is approved.
+
+Contrast of a page, in both themes, is measured by `node scripts/mockup-contrast.mjs http://localhost:4200/<path> --as <email>` from the root; its header gives the options for a width and for opening a menu or a dialog first.
+
 ## Against the mockup
+
+Only for a change that has an HTML mockup by `ui-designer`; none is made while prototypes are on trial (`docs/process.md`).
 
 The owner approved the mockup, so a difference from it is a defect unless the plan's Design overrides it (the Design says where it decides). Owners found such differences themselves when the screen run only judged plausibility (track-mentor-students: a seam in a tint, an underline, a button).
 

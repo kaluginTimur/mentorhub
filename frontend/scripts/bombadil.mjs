@@ -115,6 +115,10 @@ const NOT_RUN = {
   'src/app/features/invite/invite-page.ts': 'public, needs an invitation token',
 };
 
+// Files of the main chunk that only list routes. A change to them does not take every screen as other global code does:
+// the screen a route adds is reached through its own files. A change to the routes alone (a guard) needs --screens.
+const ROUTE_LISTS = ['src/app/app.routes.ts', 'src/environments/dev-tools.ts'];
+
 // --- Arguments ---
 
 function parseArgs(argv) {
@@ -254,7 +258,10 @@ function closure(stats, output, { dynamic = false, stop = new Set() } = {}) {
   return inputs;
 }
 
-/** The screens a changed file reaches: all of them for global code (main, the shell, styles), else those whose lazy chunk loads it. */
+/**
+ * The screens a changed file reaches: all of them for global code (main, the shell, styles) but none for a list of
+ * routes, else those whose lazy chunk loads it.
+ */
 function reach(stats, changed) {
   const outputs = Object.entries(stats.outputs);
   const entryOutput = (entry) => outputs.find(([, o]) => o.entryPoint === entry)?.[0];
@@ -272,6 +279,7 @@ function reach(stats, changed) {
   const reached = new Map();
   const notBuilt = [];
   for (const file of changed.map(asBuilt)) {
+    if (ROUTE_LISTS.includes(file)) continue;
     const global =
       main.has(file) || shell.has(file) || file.startsWith('src/styles') || file === 'src/main.ts';
     if (!global && !built.has(file)) {
@@ -833,6 +841,12 @@ async function main() {
     console.log(`Base: ${options.base}, merge base ${mergeBase.slice(0, 10)}.`);
     ({ screens: reached, notBuilt } = reach(stats, changed));
     screens = reached;
+    const lists = ROUTE_LISTS.filter((f) => changed.includes(f));
+    if (lists.length)
+      console.log(
+        `Changed lists of routes, which take no screen by themselves: ${lists.join(', ')}. ` +
+          'If an existing route changed (a guard, a path), name its screen with --screens.',
+      );
     if (notBuilt.length)
       console.log(
         `Changed sources in no chunk of the build (they reach no screen): ${notBuilt.join(', ')}`,

@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { accessGuard } from './core/auth/access.guard';
 import { requirePermission } from './core/auth/permission.guard';
+import { devToolsRoutes } from '../environments/dev-tools';
 
 export const routes: Routes = [
   {
@@ -22,6 +23,7 @@ export const routes: Routes = [
         data: { access: 'full' },
         loadComponent: () => import('./features/shell/shell').then((m) => m.Shell),
         children: [
+          ...devToolsRoutes,
           { path: '', loadComponent: () => import('./features/shell/home').then((m) => m.Home) },
           {
             path: 'users',

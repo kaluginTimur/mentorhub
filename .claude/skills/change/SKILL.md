@@ -24,6 +24,7 @@ One message, short:
 
 - **Goal:** who needs what, and why, apart from the way the request or the roadmap line suggests.
 - **Approach:** the way you recommend, and any other that reaches the goal better or with a real trade-off, even when the roadmap line reads as settled. If the choice needs alternatives weighed at length, research or an experiment, or reopens what the roadmap item is for or splits it into several, propose the path Explore instead of dragging this step.
+- **Screens,** when the change touches any: what should change, the look of elements or the way the information is presented (ask when the request does not say), and the scale that follows, from **Approving a look** in `docs/process.md`; for a new screen, whether the user knows the layout or wants sketches first.
 - **Requirements:** the capabilities you searched, and one of: a requirement describes what changes (name its id); none does and none should; none does and one should, by the criterion in **Requirements** of `docs/development/docs.md`. Whether something is a rule or a detail is the user's decision: give your recommendation and never settle it yourself.
 - **Path,** with the reason:
 
@@ -65,7 +66,7 @@ A bug and a small change of behavior have no skill of their own. Lead them here,
 
 **A small change of behavior.**
 
-1. Edit the requirement, as **Requirements** in `docs/development/docs.md` says. **Stop:** the user reads and approves it.
+1. Edit the requirement, as **Requirements** in `docs/development/docs.md` says. **Stop:** the user reads and approves it. When the change also alters how a screen looks beyond a detail, the look is approved next, before the red test, as **Approving a look** in `docs/process.md` says for its scale.
 2. `test-engineer` for the red test, then the developer, as for a bug. For a requirement added for what the code already does, the test passes at once: say so, and have `test-engineer` show that it fails when the rule is broken.
 3. `reviewer`, `verifier` and the stop as for a bug. One commit with the requirement, the test and the code, if the user agrees. Then suggest `/pr`.
 

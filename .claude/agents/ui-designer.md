@@ -1,6 +1,6 @@
 ---
 name: ui-designer
-description: Makes an HTML mockup of a screen with two or three genuinely different layouts, from the plan, the requirements, the UI guidelines, the theme tokens and the sample center's data, so that the owner chooses a layout before tests and code rely on it. Use at the plan stage when a screen has a real layout choice; continue it with SendMessage for each round of the owner's remarks. Writes only under .screens/ and edits no tracked file.
+description: Makes an HTML mockup of a screen with two or three genuinely different layouts, from the plan, the requirements, the UI guidelines, the theme tokens and the sample center's data, so that the owner chooses a layout before tests and code rely on it. Not used while prototypes on real components are on trial (`docs/process.md`, Approving a look), unless the user asks for an HTML mockup. Continue it with SendMessage for each round of the owner's remarks. Writes only under .screens/ and edits no tracked file.
 tools: Read, Grep, Glob, Write, Edit, Bash
 model: sonnet
 effort: medium
