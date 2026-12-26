@@ -32,6 +32,7 @@ import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { keepPrevious } from '../../shared/list/keep-previous';
 import { ListQuery } from '../../shared/list/list-query';
 import { NoMatches } from '../../shared/list/no-matches';
 import { SearchField } from '../../shared/list/search-field';
@@ -77,7 +78,6 @@ import { Cohort } from '../../core/api/models/cohort';
 import { CohortMentor } from '../../core/api/models/cohort-mentor';
 import { EnrollmentMentor } from '../../core/api/models/enrollment-mentor';
 import { TrackEnrollment } from '../../core/api/models/track-enrollment';
-import { TrackEnrollmentPage } from '../../core/api/models/track-enrollment-page';
 import { TrackStatus } from '../../core/api/models/track-status';
 import { PROBLEM, problemOf } from '../../core/problem';
 import { DATE_FORMAT, formatCalendarDate } from '../../shared/date/date-format';
@@ -1057,13 +1057,7 @@ export class TrackEnrollments {
     loader: ({ params }) => this.api.invoke(listTrackEnrollments, { ...params, size: PAGE_SIZE }),
   });
   /** The last loaded page: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<
-    TrackEnrollmentPage | undefined,
-    TrackEnrollmentPage | undefined
-  >({
-    source: () => (this.enrollments.hasValue() ? this.enrollments.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.enrollments);
 
   protected readonly rowItems = computed(
     () =>

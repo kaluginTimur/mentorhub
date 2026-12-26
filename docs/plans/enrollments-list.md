@@ -77,6 +77,9 @@ Texts of the approved look, for the detail tests:
 | 3. The search, the status and the order in the backend; slice tests of the refused parameters | ENR-4.8 to ENR-4.11 | backend-dev | done |
 | 4. Sample center: on Software Engineering at least three ended enrollments, two with the same end date, so that the order by the end date can be seen; only what is missing | ENR-7, no scenario | backend-dev | done |
 | 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | done |
+| 6. Focus: to the search field after "Clear filters" on `/users` and `/invitations`; not lost after Next / Previous and after ending or returning an enrollment | none: detail tests | frontend-dev | in progress |
+| 7. The search condition over the three columns, four times in `UserRepository`, in one place | none, behavior unchanged | backend-dev | in progress |
+| 8. `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved | none | general-purpose, after 6 and 7 | pending |
 
 No stop for the owner after the backend (Decisions); the next one is the final report, or a stop that stays in a run without the usual gates.
 
@@ -107,6 +110,10 @@ No stop for the owner after the backend (Decisions); the next one is the final r
 - For the final report, details the agents chose: the defaults are left out of the address (`?q=&status=&sort=&direction=&cohort=&enrollmentsPage=`), unknown values are read as the defaults; each applied change is a Back step; the search takes 100 characters; "All enrollments" is counted by a separate request while the list is narrowed; the card keeps its round spinner, now over the first row, instead of the bar of `/users`; "All" of Status in the dark theme is brighter than on `/users`, from the contrast fix.
 - For the final report, screen runs: nine states and six numbered steps pass (`.screens/enrollments-list/20261226-2051`, `20261226-2108`). One defect found and fixed: the filters and the headers jumped 60 px on every load. Rounds of fixes after the approval of the look: 1. The plain address of a track showing the earlier order, reported by one run, was not reproduced in any of three ways of opening it.
 - For the final report, interaction run (`.bombadil/runs/2026-12-26T16-18-01/report.md`): no defect of this change. Older than it: the accessible names of the account menu and of "Mentors of Intake A/B" do not match their visible text (5 of 8 runs, reproduced). `target-size` misfires on rows under the sticky header: the property is to be fixed, outside this change. Fading tooltips on mentor chips, not reproduced. It never reached "Clear filters", which the screen runs checked.
+- For the final report, the review of the diff from `d241343`: no blockers, no majors, five minors.
+  - Fixed: detail tests for choosing a status and an order on the page; `loaded` uses the shared `keepPrevious`; `CohortService.end` asks the query for the active enrollments instead of filtering in Java.
+  - Left for the owner at stage 7: `docs/development/frontend.md:56` ("search, filters, page" in the URL, without the order) and the list page pattern in `docs/ui/guidelines.md:28` (no sortable headers, no phone select).
+  - Left as it is by the coordinator: `sort-header.ts` has its own button classes instead of `hlmBtn`; the look is approved and the gain is small.
 - For the final report, found in passing: `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved; no issue created yet, the owner was offered one.
 
 ## Red tests
@@ -127,21 +134,22 @@ Commit: f982202
 - 2026-12-26: rounds of the look before its approval: 2; the second only carried out the two remarks and measured contrast.
 - 2026-12-26: the plan gate, and the rest without the usual gates: "утверждаю план и контракт. давай дальше по режиму без остановок, так как внешний вид и требования я утвердил, а код смотреть не буду".
   For `/usage-review`: run without the usual gates
+- 2026-12-26: the final report accepted; the fixes it recommended to make separately are made in this change (tasks 6 to 8), and the order of lists goes into the frontend guide and the UI guidelines at stage 7: "принимаю, делай коммит, по вопросам согласен с рекомендациями, но все исправления в этом изменении". Left as they are, as recommended: the header after a failed reload, the history entry after a pause in typing, the "nothing matches" text while loading.
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: nothing from the owner but `/clear`: the stop before the review, since the session has grown large. A run without the usual gates (Decisions)
+- Waiting for: nothing; tasks 6 to 8, added by the owner at the acceptance (Decisions)
 - To read: this plan; the diff from `d241343`
 - Documents changed (from `d241343`):
   - `docs/requirements/enrollments.md`: changed; ENR-4 with ENR-4.8 to ENR-4.11, ENR-7, Out of scope
   - `docs/requirements/platform.md`: changed; PLT-9
   - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection`
   - `README.md`: changed; the numbers of the sample center's enrollments
-- State: tasks 0 to 5 are done and committed (f982202 red tests, e53a3dc backend, the frontend after it). Backend verification passed at e53a3dc (1156 tests), the frontend's on its commit (759 tests, lint, format, build), `check-docs` too. No test with an id was changed since f982202. Screen runs and the interaction run are done. The stack is stopped; the next start restores the sample center
-- Open questions: none before the review; the notes "For the final report" go to the owner at the end
-- Next: `/feature enrollments-list`, from the Review loop: `reviewer` on the diff from `d241343`; blockers and majors are fixed, minors at the coordinator's judgment, every finding into the final report; then `verifier` with scope `all`, the final report and the owner's acceptance
+- State: tasks 0 to 5 and the fixes of the review are done, verified (`verifier`, scope `all`) and accepted by the owner. Tasks 6 to 8 start after the commit that holds this line
+- Open questions: none
+- Next: tasks 6 and 7, then 8; a check of the focus in the browser by `manual-tester`; a review of the diff of these tasks; `verifier` with scope `all`; the owner's look; then stage 7 of `docs/process.md`
 
 ## Agents
 
@@ -158,3 +166,7 @@ Commit: f982202
 | frontend-dev | its definition | a8469c5fcdceb6857 | implementation: the fix after the screen run |
 | manual-tester | haiku | a4436cf29730210f6 | implementation: the re-check, numbered steps |
 | manual-tester | its definition | a72fceb075b029399 | implementation: the interaction run |
+| reviewer | its definition | a08972e5552b104cb | review: the diff |
+| backend-dev | its definition | a4ea9f7d5c3d8f50c | review: the fix in `CohortService` |
+| frontend-dev | its definition | abd94c50dfe238f4a | review: the tests and `keepPrevious` |
+| verifier | its definition | a1232c6982f528d3c | review: scope `all` |

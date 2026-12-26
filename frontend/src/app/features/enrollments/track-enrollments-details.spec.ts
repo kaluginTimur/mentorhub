@@ -287,6 +287,36 @@ describe('the search, the status and the order of the enrollments', () => {
     expect(asked()).toEqual(expect.objectContaining(kept));
   });
 
+  async function choose(trigger: string, option: string, settle: () => Promise<void>) {
+    document.querySelector<HTMLElement>(trigger)!.click();
+    await settle();
+    [...document.querySelectorAll<HTMLElement>('hlm-select-item')]
+      .find((o) => o.textContent?.trim() === option)!
+      .click();
+    await settle();
+  }
+
+  it('keeps a status chosen in the filter in the address and shows the first page', async () => {
+    const { settle } = await open('/?q=sam&enrollmentsPage=1');
+
+    await choose('#enrollments-status', 'Ended', settle);
+
+    expect(url()).toBe('/?q=sam&status=ENDED');
+    expect(asked()).toEqual(expect.objectContaining({ q: 'sam', status: 'ENDED', page: 0 }));
+  });
+
+  // the select that stands for the column headers on a phone
+  it('keeps an order chosen in Sort by in the address and shows the first page', async () => {
+    const { settle } = await open('/?q=sam&enrollmentsPage=1');
+
+    await choose('#enrollments-sort', 'End: newest', settle);
+
+    expect(url()).toBe('/?q=sam&sort=END_DATE&direction=DESC');
+    expect(asked()).toEqual(
+      expect.objectContaining({ page: 0, sort: 'END_DATE', direction: 'DESC' }),
+    );
+  });
+
   it('says nothing matches, and Clear filters keeps the cohort and the order', async () => {
     api.resolve(listTrackEnrollments, enrollmentPage([]));
     const { element, settle, search } = await open(

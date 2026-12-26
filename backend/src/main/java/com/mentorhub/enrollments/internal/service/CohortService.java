@@ -218,9 +218,7 @@ public class CohortService {
         if (track.archived()) {
             throw trackArchived();
         }
-        List<StoredEnrollment> active = enrollments.findByTrack(trackId, null, null, cohortId).stream()
-                .filter(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE)
-                .toList();
+        List<StoredEnrollment> active = enrollments.findByTrack(trackId, EnrollmentStatus.ACTIVE, null, cohortId);
         if (active.isEmpty()) {
             throw new ConflictException(EnrollmentProblems.COHORT_NOT_ACTIVE, "The cohort has no active enrollment.");
         }
