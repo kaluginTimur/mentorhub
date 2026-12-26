@@ -255,10 +255,13 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
       hlmCard
       class="scroll-mt-20 overflow-visible"
       data-testid="enrollments-card"
+      data-focus-region
       [appScrollIntoViewOnChange]="pageIndex()"
     >
       <div hlmCardHeader class="items-center">
-        <h2 hlmCardTitle class="font-bold">Enrollments</h2>
+        <h2 hlmCardTitle tabindex="-1" data-focus-fallback class="font-bold outline-none">
+          Enrollments
+        </h2>
         @if (canChange()) {
           <div hlmCardAction class="row-span-1 flex items-center gap-2 self-center">
             <div class="hidden items-center gap-2 md:flex">
@@ -363,11 +366,12 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                 </li>
                 @for (c of cohortItems(); track c.id) {
                   @let on = selectedCohort()?.id === c.id;
-                  <li [class]="rowFrame(on)">
+                  <li data-focus-item [class]="rowFrame(on)">
                     <div class="flex items-center">
                       <button
                         type="button"
                         data-testid="cohort-item"
+                        data-focus-replacement
                         class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         [attr.data-cohort-id]="c.id"
                         [attr.aria-current]="on ? 'true' : null"
@@ -450,6 +454,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
             }
             @if (selectedCohort(); as c) {
               <app-cohort-mentors-line
+                data-focus-item="chosen-cohort"
                 [cohort]="c"
                 [canRemove]="canChange()"
                 (remove)="removeCohortMentorDialog(c, $event)"
@@ -579,6 +584,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                       <tbody class="max-md:block">
                         @for (e of page.items; track e.id) {
                           <tr
+                            data-focus-item
                             class="border-b border-border last:border-b-0 max-md:relative max-md:flex max-md:flex-col max-md:gap-1.5 max-md:py-3"
                           >
                             <td class="min-w-0 py-2.5 pe-3 align-middle max-md:py-0 max-md:pe-12">
@@ -780,6 +786,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                                   <button
                                     type="button"
                                     data-testid="enrollment-return"
+                                    data-focus-replacement
                                     class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:size-8"
                                     hlmTooltip="Return"
                                     [attr.aria-label]="'Return enrollment of ' + e.student.name"
@@ -799,6 +806,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                                       align="end"
                                       [attr.aria-label]="'Actions for ' + e.student.name"
                                       data-testid="enrollment-actions-menu"
+                                      data-focus-replacement
                                     >
                                       <ng-icon
                                         name="lucideEllipsisVertical"
@@ -886,6 +894,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
         align="end"
         [attr.aria-label]="'Actions for ' + c.name"
         data-testid="cohort-actions-menu"
+        data-focus-replacement="chosen-cohort"
       >
         <ng-icon name="lucideEllipsisVertical" size="18" aria-hidden="true" />
       </button>

@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, effect, inject, resource, signal } from '@angular/core';
+import { Component, computed, effect, inject, resource, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
@@ -97,6 +97,7 @@ export class InvitationsList {
   private readonly q = this.search.q;
   protected readonly status = this.query.oneOf('status', INVITATION_STATUS, '' as const);
   protected readonly pageIndex = this.query.pageIndex;
+  private readonly searchField = viewChild.required(SearchField);
   protected readonly hasFilters = computed(() => this.q().trim() !== '' || this.status() !== '');
 
   protected readonly invitations = resource({
@@ -189,6 +190,8 @@ export class InvitationsList {
   }
 
   protected clearFilters(): void {
+    // the button is about to disappear with the state it belongs to
+    this.searchField().focus();
     this.search.clear();
     this.query.clear('q', 'status');
   }

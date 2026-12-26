@@ -228,6 +228,8 @@ describe('UsersList', () => {
     expect(TestBed.inject(Router).url).toBe('/users');
     harness.detectChanges();
     expect(input.value).toBe('');
+    // the button is gone with the filters: the focus stays in the list
+    expect(document.activeElement).toBe(input);
   });
 
   it('PLT-9.3 sends the user home when the API refuses the list with 403', async () => {

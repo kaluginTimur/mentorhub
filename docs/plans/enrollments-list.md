@@ -71,15 +71,18 @@ Texts of the approved look, for the detail tests:
 
 | Task | Scenarios | Who | Status |
 |---|---|---|---|
-| 0. The look on the real page, `NoMatches` shared by the three lists | ENR-7, no scenario | frontend-dev | done, uncommitted |
-| 1. The contract; the backend accepts the parameters and ignores them, the build green | ENR-4.8 to ENR-4.11 | backend-dev | done, uncommitted |
+| 0. The look on the real page, `NoMatches` shared by the three lists | ENR-7, no scenario | frontend-dev | done |
+| 1. The contract; the backend accepts the parameters and ignores them, the build green | ENR-4.8 to ENR-4.11 | backend-dev | done |
 | 2. Red tests | ENR-4.8 to ENR-4.11 | test-engineer | done |
 | 3. The search, the status and the order in the backend; slice tests of the refused parameters | ENR-4.8 to ENR-4.11 | backend-dev | done |
 | 4. Sample center: on Software Engineering at least three ended enrollments, two with the same end date, so that the order by the end date can be seen; only what is missing | ENR-7, no scenario | backend-dev | done |
 | 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | done |
-| 6. Focus: to the search field after "Clear filters" on `/users` and `/invitations`; not lost after Next / Previous and after ending or returning an enrollment | none: detail tests | frontend-dev | in progress |
-| 7. The search condition over the three columns, four times in `UserRepository`, in one place | none, behavior unchanged | backend-dev | in progress |
-| 8. `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved | none | general-purpose, after 6 and 7 | pending |
+| 6. Focus: to the search field after "Clear filters" on `/users` and `/invitations`; not lost after Next / Previous and after ending or returning an enrollment | none: detail tests | frontend-dev | done; 14 browser steps pass |
+| 7. The search condition over the three columns, four times in `UserRepository`, in one place | none, behavior unchanged | backend-dev | done |
+| 8. `scripts/stack.mjs` identifies its runs without the uptime: GitHub issues #93 (`stop` says "had already exited" for a stack that runs) and #88 (`start` reports a started backend as exited, deletes the state files of a running group; `status` does not know the frontend's checkout) | none | general-purpose | done, without tests |
+| 9. A dialog opened from a menu returns the focus to the menu's button when it closes, in one shared place: the rows and cohorts of a track, "Track actions" on a phone, `/invitations` | none: detail tests | frontend-dev | done; 28 browser steps pass |
+| 10. The paginator keeps the focus on the pressed button, `aria-disabled` instead of `disabled`, so that repeated Enter does not turn back (corrects 6) | none: detail tests | frontend-dev | done; 28 browser steps pass |
+| 11. The focus after removing a mentor in the popover of an enrollment row or a cohort, and after Previous / Next in the two cohort pickers, through `shared/focus/dialog-focus.ts` | none: detail tests | frontend-dev | done; 28 browser steps pass |
 
 No stop for the owner after the backend (Decisions); the next one is the final report, or a stop that stays in a run without the usual gates.
 
@@ -88,6 +91,8 @@ No stop for the owner after the backend (Decisions); the next one is the final r
 <!-- Written by an agent stopped by the context budget, under a heading with its task; a fresh agent continues from it. Deleted when the task is done. -->
 
 ## Notes for later tasks
+
+- Tasks 6, 9 and 11: every dialog goes through `shared/focus/dialog-focus.ts`, called from `hlm-dialog.service.ts` (our copy of a Spartan component: regenerating it drops the call, and the tests catch that). It finds the opener by `aria-haspopup` and `aria-expanded`, which the DOM still holds while the action's handler runs.
 
 <!-- From the developers' reports ("Notes for the next task"): what a fresh agent must know and cannot see in the plan or the diff. One line each, with the task it comes from. -->
 
@@ -101,12 +106,9 @@ No stop for the owner after the backend (Decisions); the next one is the final r
 - Task 2: no test with an id covers the email tie-break and the case-insensitivity of the order by the student, the escaping of `%`, `_` and `\`, the limit of 100 characters, the total under the filters, or `mentor` with the new parameters: detail tests of task 3, where no existing test of the shared `SearchText` or the mapping already covers them.
 - Tasks 3 and 4: Software Engineering has three ended enrollments, for a start on 2026-12-26: Julia Webb and Lily Barnes, both 2026-11-05, and Owen Fisher, 2026-10-16. By the end date, latest first: Julia, Lily, Owen, then the active ones by name; earliest first: Owen, Julia, Lily, then the same.
 - For the final report, task 3: a deviation, the order is made in Java and not in SQL (Design is corrected). Details the agent chose: Julia Webb is the third ended enrollment, graduated, so she is disabled as graduated and has left Mark Mentor's students. Repeated code from before this change, left alone: the search condition over the three columns stands four times in `UserRepository`.
-- For the final report, the owner decides:
-  - Focus after "Clear filters" on `/users` and `/invitations` is lost, as before this change; recommended as a separate small change with `focus()` of the search field.
-  - Focus is lost after Next / Previous and after ending or returning an enrollment; not compared with main.
-  - After a failed reload the header shows the new order over the old rows, with the error and a working Retry.
-  - A pause over 300 ms while typing a search adds a history entry: the shared `UrlSearch`, the same on `/users`.
-  - The text "No students match the filters." disappears while the next result loads, as on `/users`; recommended to leave.
+- For the final report, tasks 6 to 11: 14, 28 and 10 browser steps pass (`.screens/enrollments-list/20261226-2148`, `-2227`, `-2251`). Not checked in a browser: the paging of "Assign mentors" (the sample has no second page) and the last mentor of a cohort removed in the Cohorts list after the last fix; tests cover both. The focus once seen on the theme toggle after quick presses of Next was not reproduced in three tries, no cause found.
+- For the final report, tasks 6 to 11, details the agents chose: an unavailable Previous / Next is reached with Tab; after an action that removes the row, the cohort or the invitation, the focus goes to the heading of the list; `scripts/stack.mjs` was not run on macOS, and a real sleep of the host was not reproduced; a stack started by its old version is stopped by hand once.
+- For the final report, the review of tasks 6 to 11 (against 9800730): no blockers, no majors, five minors, all fixed.
 - For the final report, details the agents chose: the defaults are left out of the address (`?q=&status=&sort=&direction=&cohort=&enrollmentsPage=`), unknown values are read as the defaults; each applied change is a Back step; the search takes 100 characters; "All enrollments" is counted by a separate request while the list is narrowed; the card keeps its round spinner, now over the first row, instead of the bar of `/users`; "All" of Status in the dark theme is brighter than on `/users`, from the contrast fix.
 - For the final report, screen runs: nine states and six numbered steps pass (`.screens/enrollments-list/20261226-2051`, `20261226-2108`). One defect found and fixed: the filters and the headers jumped 60 px on every load. Rounds of fixes after the approval of the look: 1. The plain address of a track showing the earlier order, reported by one run, was not reproduced in any of three ways of opening it.
 - For the final report, interaction run (`.bombadil/runs/2026-12-26T16-18-01/report.md`): no defect of this change. Older than it: the accessible names of the account menu and of "Mentors of Intake A/B" do not match their visible text (5 of 8 runs, reproduced). `target-size` misfires on rows under the sticky header: the property is to be fixed, outside this change. Fading tooltips on mentor chips, not reproduced. It never reached "Clear filters", which the screen runs checked.
@@ -114,7 +116,7 @@ No stop for the owner after the backend (Decisions); the next one is the final r
   - Fixed: detail tests for choosing a status and an order on the page; `loaded` uses the shared `keepPrevious`; `CohortService.end` asks the query for the active enrollments instead of filtering in Java.
   - Left for the owner at stage 7: `docs/development/frontend.md:56` ("search, filters, page" in the URL, without the order) and the list page pattern in `docs/ui/guidelines.md:28` (no sortable headers, no phone select).
   - Left as it is by the coordinator: `sort-header.ts` has its own button classes instead of `hlmBtn`; the look is approved and the gain is small.
-- For the final report, found in passing: `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved; no issue created yet, the owner was offered one.
+- For the final report, found in passing: `scripts/stack.mjs stop` says "had already exited" for a stack that runs, after the WSL clock moved; it is GitHub issue #93, and #88 has the same likely cause.
 
 ## Red tests
 
@@ -135,21 +137,29 @@ Commit: f982202
 - 2026-12-26: the plan gate, and the rest without the usual gates: "утверждаю план и контракт. давай дальше по режиму без остановок, так как внешний вид и требования я утвердил, а код смотреть не буду".
   For `/usage-review`: run without the usual gates
 - 2026-12-26: the final report accepted; the fixes it recommended to make separately are made in this change (tasks 6 to 8), and the order of lists goes into the frontend guide and the UI guidelines at stage 7: "принимаю, делай коммит, по вопросам согласен с рекомендациями, но все исправления в этом изменении". Left as they are, as recommended: the header after a failed reload, the history entry after a pause in typing, the "nothing matches" text while loading.
+- 2026-12-26: focus after every dialog opened from a menu is fixed here too, though it reaches beyond the enrollments list: "исправь фокус после диалогов тоже в этом изменении".
+- 2026-12-26: the issues about `stack.mjs` are closed after its fix: "если есть, то надо будет закрыть после твоей правки". They are #93 and #88: each one that task 8 fixes in full goes into the pull request as "Closes #N".
+- 2026-12-26: `scripts/stack.mjs` gets no tests, in CI or outside it: "зачем в CI тесты скрипта, который просто локально запускает стек? я бы ему вообще тесты не добавлял". No issue about `start` leaving its backend running when the other service answers from another checkout: "issue не нужно - такой ситуации лично у меня не будет, т.к. я работаю всегда в одном репозитории".
+- 2026-12-26: the focus lost after removing a mentor in the popover of a row or a cohort is fixed here too: "фокус исправляй в этом изменении".
+- 2026-12-26: the rest of the change, at the start of a new session, again without the usual gates: "Иди в режиме без остановок, как описано в процессе". Tasks 6 to 11 are committed on this word; their acceptance stays a stop.
 
 ## Handover
 
 <!-- Overwritten before every stop for the user, not appended to: it holds the state now. The results of earlier rounds leave it; what lasts is in Decisions, the notes or the commits. A new session reads the plan and what this names, and nothing else, so keep it short and exact. -->
 
-- Waiting for: nothing; tasks 6 to 8, added by the owner at the acceptance (Decisions)
+- Waiting for: the owner's acceptance of tasks 6 to 11 (with their look at the focus, if they want it), and their word on the two guide passages below
 - To read: this plan; the diff from `d241343`
 - Documents changed (from `d241343`):
   - `docs/requirements/enrollments.md`: changed; ENR-4 with ENR-4.8 to ENR-4.11, ENR-7, Out of scope
   - `docs/requirements/platform.md`: changed; PLT-9
   - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection`
   - `README.md`: changed; the numbers of the sample center's enrollments
-- State: tasks 0 to 5 and the fixes of the review are done, verified (`verifier`, scope `all`) and accepted by the owner. Tasks 6 to 8 start after the commit that holds this line
+- State: tasks 0 to 5 are accepted (up to 9800730). Tasks 6 to 11 and the fixes of their review are committed on top of it, not accepted yet. `verifier` with scope `all` passed on this code: backend 1156 tests, frontend 791, docs, `trace` 392 of 392. No test with an id was changed since f982202. The stack is stopped; nothing is pushed
+- Guide passages proposed, not written into the files yet:
+  - `docs/development/frontend.md`, Permissions and list state: "List state (search, filters, page)" becomes "List state (search, filters, order, page)".
+  - `docs/ui/guidelines.md`, List page, after the sentence that describes the table: "When the order can be chosen, the headers of the sortable columns are buttons, a name starting from A and a date from the latest, with no unsorted state; below `md` a "Sort by" select offers the same orders."
 - Open questions: none
-- Next: tasks 6 and 7, then 8; a check of the focus in the browser by `manual-tester`; a review of the diff of these tasks; `verifier` with scope `all`; the owner's look; then stage 7 of `docs/process.md`
+- Next, on acceptance: stage 7 of `docs/process.md`. Write the agreed passages; delete the roadmap item (Next, 1), renumber the rest, and correct the idea "Mentors as a filter of the track's enrollments", which refers to it; delete this plan and `.screens/enrollments-list/` (`devToolsRoutes` is already empty); show the owner the diff and commit on their word. The pull request says "Closes #93" and "Closes #88". On remarks: a fresh agent of the area, briefed with the remark and the notes above
 
 ## Agents
 
@@ -170,3 +180,17 @@ Commit: f982202
 | backend-dev | its definition | a4ea9f7d5c3d8f50c | review: the fix in `CohortService` |
 | frontend-dev | its definition | abd94c50dfe238f4a | review: the tests and `keepPrevious` |
 | verifier | its definition | a1232c6982f528d3c | review: scope `all` |
+| backend-dev | its definition | a98661d28bea21ec1 | review: task 7 |
+| frontend-dev | its definition | a7562056d11b95e92 | review: task 6 |
+| manual-tester | haiku | a96cf7bd74def2fed | review: the browser check of task 6 |
+| general-purpose | sonnet | aaaa0b5433c748e66 | review: task 8 |
+| frontend-dev | its definition | a62b5f42b002f3ad3 | review: task 9 |
+| frontend-dev | its definition | a33450da83a313efb | review: tasks 10 and 11 |
+| general-purpose | sonnet | a96a0feffd3c6ff38 | review: task 8, its tests removed |
+| manual-tester | haiku | a5cce83715dd18b35 | review: the browser check of tasks 9 to 11 |
+| reviewer | its definition | a22200576454a8b9f | review: tasks 6 to 11 |
+| api-lookup | its definition | af38ee0c3272f50be | review: the triggers and the tooltip |
+| frontend-dev | its definition | a888a4c47dd39dd4e | review: the fixes in `dialog-focus.ts` |
+| general-purpose | sonnet | afc4982038951ac1c | review: the fixes in `stack.mjs` |
+| manual-tester | haiku | a8e09fcce0f7561bf | review: the re-check |
+| verifier | its definition | a9a423071afd4ebbc | review: scope `all`, tasks 6 to 11 |

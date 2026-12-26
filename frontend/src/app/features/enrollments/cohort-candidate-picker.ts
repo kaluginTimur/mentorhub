@@ -16,6 +16,7 @@ import { HlmCheckbox } from '@spartan-ng/helm/checkbox';
 import { HlmInput } from '@spartan-ng/helm/input';
 import { CohortCandidate } from '../../core/api/models/cohort-candidate';
 import { CohortCandidatePage } from '../../core/api/models/cohort-candidate-page';
+import { PageStep } from '../../shared/paginator/page-step';
 import { AssignmentMark } from '../tracks/assignment-mark';
 
 export const PICKER_PAGE_SIZE = 10;
@@ -32,7 +33,7 @@ export type CandidateLoader = (
 /** The students to put into a cohort: search, the "Only without cohort" switch, paging, choice across pages (COH-8). */
 @Component({
   selector: 'app-cohort-candidate-picker',
-  imports: [ProgressBar, HlmInput, HlmButton, HlmCheckbox, AssignmentMark],
+  imports: [ProgressBar, HlmInput, HlmButton, HlmCheckbox, AssignmentMark, PageStep],
   host: { class: 'block min-w-0', 'data-testid': 'candidate-picker' },
   template: `
     <div class="flex min-w-0 flex-col gap-3">
@@ -160,8 +161,8 @@ export type CandidateLoader = (
               variant="outline"
               size="sm"
               type="button"
-              [disabled]="pageIndex() <= 0"
-              (click)="pageIndex.set(pageIndex() - 1)"
+              [appPageStep]="pageIndex() <= 0"
+              (pageStep)="pageIndex.set(pageIndex() - 1)"
             >
               Previous
             </button>
@@ -171,8 +172,8 @@ export type CandidateLoader = (
               variant="outline"
               size="sm"
               type="button"
-              [disabled]="pageIndex() + 1 >= pages()"
-              (click)="pageIndex.set(pageIndex() + 1)"
+              [appPageStep]="pageIndex() + 1 >= pages()"
+              (pageStep)="pageIndex.set(pageIndex() + 1)"
             >
               Next
             </button>

@@ -263,6 +263,8 @@ describe('InvitationsList', () => {
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/invitations');
     expect(input.value).toBe('');
+    // the button is gone with the filters: the focus stays in the list
+    expect(document.activeElement).toBe(input);
   });
 
   it('shows the progress bar and keeps the rows while loading', async () => {

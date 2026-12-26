@@ -2,10 +2,11 @@ import { booleanAttribute, Component, computed, input, output } from '@angular/c
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideChevronLeft, lucideChevronRight } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
+import { PageStep } from './page-step';
 
 @Component({
   selector: 'app-paginator',
-  imports: [HlmButton, NgIcon],
+  imports: [HlmButton, NgIcon, PageStep],
   providers: [provideIcons({ lucideChevronLeft, lucideChevronRight })],
   template: `
     <nav
@@ -24,8 +25,8 @@ import { HlmButton } from '@spartan-ng/helm/button';
           size="sm"
           type="button"
           aria-label="Previous page"
-          [disabled]="pageIndex() <= 0"
-          (click)="pageChange.emit(pageIndex() - 1)"
+          [appPageStep]="!hasPrevious()"
+          (pageStep)="pageChange.emit(pageIndex() - 1)"
         >
           <ng-icon name="lucideChevronLeft" aria-hidden="true" />
           Previous
@@ -36,8 +37,8 @@ import { HlmButton } from '@spartan-ng/helm/button';
           size="sm"
           type="button"
           aria-label="Next page"
-          [disabled]="!hasNext()"
-          (click)="pageChange.emit(pageIndex() + 1)"
+          [appPageStep]="!hasNext()"
+          (pageStep)="pageChange.emit(pageIndex() + 1)"
         >
           Next
           <ng-icon name="lucideChevronRight" aria-hidden="true" />
@@ -54,6 +55,7 @@ export class Paginator {
   readonly borderless = input(false, { transform: booleanAttribute });
   readonly pageChange = output<number>();
 
+  protected readonly hasPrevious = computed(() => this.pageIndex() > 0);
   protected readonly hasNext = computed(
     () => (this.pageIndex() + 1) * this.pageSize() < this.totalItems(),
   );
