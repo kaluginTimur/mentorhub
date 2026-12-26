@@ -1,17 +1,16 @@
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, linkedSignal, resource } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, inject, resource } from '@angular/core';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideUsers } from '@ng-icons/lucide';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { Api } from '../../core/api/api';
 import { listMyStudents } from '../../core/api/fn/enrollments/list-my-students';
-import { MentoredEnrollmentPage } from '../../core/api/models/mentored-enrollment-page';
 import { DATE_FORMAT } from '../../shared/date/date-format';
 import { Email } from '../../shared/email/email';
+import { keepPrevious } from '../../shared/list/keep-previous';
+import { ListQuery } from '../../shared/list/list-query';
 import { Loading } from '../../shared/loading/loading';
 import { Paginator } from '../../shared/paginator/paginator';
 import { trackLabel } from '../../shared/track-label/track-label';
@@ -132,35 +131,16 @@ export class MyStudentsPage {
   protected readonly PAGE_SIZE = PAGE_SIZE;
   protected readonly label = trackLabel;
   private readonly api = inject(Api);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
-
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  protected readonly pageIndex = computed(() => {
-    const value = Number(this.params().get('page'));
-    return Number.isInteger(value) && value > 0 ? value : 0;
-  });
+  private readonly query = new ListQuery();
+  protected readonly pageIndex = this.query.pageIndex;
 
   protected readonly students = resource({
     params: () => this.pageIndex(),
     loader: ({ params }) => this.api.invoke(listMyStudents, { page: params, size: PAGE_SIZE }),
   });
-  /** The last loaded page: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<
-    MentoredEnrollmentPage | undefined,
-    MentoredEnrollmentPage | undefined
-  >({
-    source: () => (this.students.hasValue() ? this.students.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.students);
 
   protected onPage(index: number): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { page: index || null },
-      queryParamsHandling: 'merge',
-    });
+    this.query.setPage(index);
   }
 }

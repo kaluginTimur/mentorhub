@@ -1,16 +1,6 @@
 import { DatePipe } from '@angular/common';
-import {
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  linkedSignal,
-  resource,
-  signal,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, resource, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideBan,
@@ -19,13 +9,11 @@ import {
   lucideMail,
   lucidePlus,
   lucideRefreshCw,
-  lucideSearch,
 } from '@ng-icons/lucide';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
-import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -37,7 +25,6 @@ import { reissueInvitationLink } from '../../core/api/fn/invitations/reissue-inv
 import { revokeInvitation } from '../../core/api/fn/invitations/revoke-invitation';
 import { sendInvitationEmail } from '../../core/api/fn/invitations/send-invitation-email';
 import { Invitation } from '../../core/api/models/invitation';
-import { InvitationPage } from '../../core/api/models/invitation-page';
 import { INVITATION_STATUS } from '../../core/api/models/invitation-status-array';
 import { InvitationStatus } from '../../core/api/models/invitation-status';
 import { Role } from '../../core/api/models/role';
@@ -50,6 +37,10 @@ import {
   ConfirmDialogData,
   ConfirmResult,
 } from '../../shared/confirm-dialog/confirm-dialog';
+import { keepPrevious } from '../../shared/list/keep-previous';
+import { ListQuery } from '../../shared/list/list-query';
+import { SearchField } from '../../shared/list/search-field';
+import { UrlSearch } from '../../shared/list/url-search';
 import { Paginator } from '../../shared/paginator/paginator';
 import { ToastService } from '../../shared/toast/toast.service';
 import { Unavailable } from '../../shared/unavailable/unavailable';
@@ -59,7 +50,6 @@ import { INVITATION_STATUS_LABELS } from './labels';
 import { Email } from '../../shared/email/email';
 
 const PAGE_SIZE = 25;
-const SEARCH_DELAY = 300;
 const SEARCH_LIMIT = 254;
 
 @Component({
@@ -73,7 +63,7 @@ const SEARCH_LIMIT = 254;
     HlmButton,
     HlmBadge,
     HlmDropdownMenuImports,
-    HlmInput,
+    SearchField,
     HlmLabel,
     HlmSelectImports,
     HlmTableImports,
@@ -89,7 +79,6 @@ const SEARCH_LIMIT = 254;
       lucideMail,
       lucidePlus,
       lucideRefreshCw,
-      lucideSearch,
     }),
   ],
   templateUrl: './invitations-list.html',
@@ -98,31 +87,15 @@ export class InvitationsList {
   private readonly api = inject(Api);
   private readonly dialog = inject(HlmDialogService);
   private readonly toast = inject(ToastService);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   protected readonly emailEnabled = inject(ClientConfigService).invitationEmails;
-  private pushedSearch: string | null = null;
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  protected readonly q = computed(() => this.params().get('q') ?? '');
-  protected readonly status = computed(() => {
-    const value = this.params().get('status');
-    return INVITATION_STATUS.find((s) => s === value) ?? ('' as const);
-  });
-  protected readonly pageIndex = computed(() => {
-    const value = Number(this.params().get('page'));
-    return Number.isInteger(value) && value > 0 ? value : 0;
-  });
+  private readonly query = new ListQuery();
+  protected readonly search = new UrlSearch(this.query);
+  private readonly q = this.search.q;
+  protected readonly status = this.query.oneOf('status', INVITATION_STATUS, '' as const);
+  protected readonly pageIndex = this.query.pageIndex;
   protected readonly hasFilters = computed(() => this.q().trim() !== '' || this.status() !== '');
-
-  /** The input follows the URL except for the value this component pushed itself. */
-  protected readonly searchText = linkedSignal<string, string>({
-    source: () => this.q(),
-    computation: (q, previous) => (previous && q === this.pushedSearch ? previous.value : q),
-  });
 
   protected readonly invitations = resource({
     params: () => ({
@@ -142,11 +115,7 @@ export class InvitationsList {
   protected readonly failed = computed(
     () => !!this.invitations.error() && !isForbidden(this.invitations.error()),
   );
-  /** The last loaded page: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<InvitationPage | undefined, InvitationPage | undefined>({
-    source: () => (this.invitations.hasValue() ? this.invitations.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.invitations);
   protected readonly rows = computed(() => this.loaded()?.items ?? []);
 
   /** Invitations whose row action is running; their actions stay disabled meanwhile. */
@@ -160,7 +129,6 @@ export class InvitationsList {
     value === '' ? 'All' : INVITATION_STATUS_LABELS[value];
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => clearTimeout(this.searchTimer));
     effect(() => {
       if (isForbidden(this.invitations.error())) {
         void this.router.navigateByUrl('/');
@@ -210,27 +178,17 @@ export class InvitationsList {
     return invitation.status === 'PENDING' || invitation.status === 'EXPIRED';
   }
 
-  protected onSearch(value: string): void {
-    this.searchText.set(value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      this.pushedSearch = value.trim() ? value : '';
-      this.go({ q: value.trim() ? value : null, page: null });
-    }, SEARCH_DELAY);
-  }
-
   protected setStatus(value: InvitationStatus | ''): void {
-    this.go({ status: value || null, page: null });
+    this.query.set({ status: value || null });
   }
 
   protected onPage(pageIndex: number): void {
-    this.go({ page: pageIndex || null });
+    this.query.setPage(pageIndex);
   }
 
   protected clearFilters(): void {
-    clearTimeout(this.searchTimer);
-    this.pushedSearch = null;
-    this.go({ q: null, status: null, page: null });
+    this.search.clear();
+    this.query.clear('q', 'status');
   }
 
   protected async invite(): Promise<void> {
@@ -404,13 +362,5 @@ export class InvitationsList {
     } else if (problem?.status !== 403) {
       this.toast.show('Something went wrong. Try again.', { politeness: 'polite' });
     }
-  }
-
-  private go(queryParams: Params): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams,
-      queryParamsHandling: 'merge',
-    });
   }
 }

@@ -1,20 +1,10 @@
-import {
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  linkedSignal,
-  resource,
-} from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, resource } from '@angular/core';
+import { Params, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePlus, lucideSearch } from '@ng-icons/lucide';
+import { lucidePlus } from '@ng-icons/lucide';
 import { HlmBadge } from '@spartan-ng/helm/badge';
 import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
-import { HlmInput } from '@spartan-ng/helm/input';
 import { HlmLabel } from '@spartan-ng/helm/label';
 import { HlmSelectImports } from '@spartan-ng/helm/select';
 import { HlmTableImports } from '@spartan-ng/helm/table';
@@ -23,7 +13,6 @@ import { listUsers } from '../../core/api/fn/users/list-users';
 import { Role } from '../../core/api/models/role';
 import { RoleFilter } from '../../core/api/models/role-filter';
 import { ROLE_FILTER } from '../../core/api/models/role-filter-array';
-import { UserPage } from '../../core/api/models/user-page';
 import { USER_STATUS } from '../../core/api/models/user-status-array';
 import { UserStatus } from '../../core/api/models/user-status';
 import { UserSummary } from '../../core/api/models/user-summary';
@@ -32,6 +21,10 @@ import { displayName } from '../../core/auth/user-name';
 import { isForbidden } from '../../core/problem';
 import { Avatar } from '../../shared/avatar/avatar';
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
+import { keepPrevious } from '../../shared/list/keep-previous';
+import { ListQuery } from '../../shared/list/list-query';
+import { SearchField } from '../../shared/list/search-field';
+import { UrlSearch } from '../../shared/list/url-search';
 import { Paginator } from '../../shared/paginator/paginator';
 import { Unavailable } from '../../shared/unavailable/unavailable';
 import { ROLE_LABELS, STATUS_LABELS } from './labels';
@@ -39,7 +32,6 @@ import { UsersListState } from './users-list-state';
 import { Email } from '../../shared/email/email';
 
 const PAGE_SIZE = 25;
-const SEARCH_DELAY = 300;
 const SEARCH_LIMIT = 100;
 
 @Component({
@@ -51,7 +43,7 @@ const SEARCH_LIMIT = 100;
     NgIcon,
     HlmButton,
     HlmBadge,
-    HlmInput,
+    SearchField,
     HlmLabel,
     HlmSelectImports,
     HlmTableImports,
@@ -59,44 +51,25 @@ const SEARCH_LIMIT = 100;
     Paginator,
     Unavailable,
   ],
-  providers: [provideIcons({ lucidePlus, lucideSearch })],
+  providers: [provideIcons({ lucidePlus })],
   templateUrl: './users-list.html',
 })
 export class UsersList {
   private readonly api = inject(Api);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(HlmDialogService);
   private readonly currentUser = inject(CurrentUserService);
   private readonly listState = inject(UsersListState);
-  private pushedSearch: string | null = null;
-  private searchTimer: ReturnType<typeof setTimeout> | undefined;
 
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  protected readonly q = computed(() => this.params().get('q') ?? '');
-  protected readonly status = computed(() => {
-    const value = this.params().get('status');
-    return USER_STATUS.find((s) => s === value) ?? ('' as const);
-  });
-  protected readonly role = computed(() => {
-    const value = this.params().get('role');
-    return ROLE_FILTER.find((r) => r === value) ?? ('' as const);
-  });
-  protected readonly pageIndex = computed(() => {
-    const value = Number(this.params().get('page'));
-    return Number.isInteger(value) && value > 0 ? value : 0;
-  });
+  private readonly query = new ListQuery();
+  protected readonly search = new UrlSearch(this.query);
+  private readonly q = this.search.q;
+  protected readonly status = this.query.oneOf('status', USER_STATUS, '' as const);
+  protected readonly role = this.query.oneOf('role', ROLE_FILTER, '' as const);
+  protected readonly pageIndex = this.query.pageIndex;
   protected readonly hasFilters = computed(
     () => this.q().trim() !== '' || this.status() !== '' || this.role() !== '',
   );
-
-  /** The input follows the URL except for the value this component pushed itself. */
-  protected readonly searchText = linkedSignal<string, string>({
-    source: () => this.q(),
-    computation: (q, previous) => (previous && q === this.pushedSearch ? previous.value : q),
-  });
 
   protected readonly canInvite = computed(() => this.currentUser.hasPermission('USERS_INVITE'));
 
@@ -120,11 +93,7 @@ export class UsersList {
   protected readonly failed = computed(
     () => !!this.users.error() && !isForbidden(this.users.error()),
   );
-  /** The last loaded page: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<UserPage | undefined, UserPage | undefined>({
-    source: () => (this.users.hasValue() ? this.users.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.users);
   protected readonly rows = computed(() => this.loaded()?.items ?? []);
 
   protected readonly statuses = USER_STATUS;
@@ -138,8 +107,6 @@ export class UsersList {
     value === '' ? 'Any role' : this.roleFilterLabel(value);
 
   constructor() {
-    const destroyRef = inject(DestroyRef);
-    destroyRef.onDestroy(() => clearTimeout(this.searchTimer));
     effect(() => {
       if (isForbidden(this.users.error())) {
         void this.router.navigateByUrl('/');
@@ -147,8 +114,9 @@ export class UsersList {
     });
     effect(() => {
       const query: Params = {};
-      for (const key of this.params().keys) {
-        query[key] = this.params().get(key);
+      const params = this.query.params();
+      for (const key of params.keys) {
+        query[key] = params.get(key);
       }
       this.listState.query.set(query);
     });
@@ -176,38 +144,20 @@ export class UsersList {
     return role === 'NONE' ? 'No roles' : ROLE_LABELS[role];
   }
 
-  protected onSearch(value: string): void {
-    this.searchText.set(value);
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      this.pushedSearch = value.trim() ? value : '';
-      this.go({ q: value.trim() ? value : null, page: null });
-    }, SEARCH_DELAY);
-  }
-
   protected setStatus(value: UserStatus | ''): void {
-    this.go({ status: value || null, page: null });
+    this.query.set({ status: value || null });
   }
 
   protected setRole(value: RoleFilter | ''): void {
-    this.go({ role: value || null, page: null });
+    this.query.set({ role: value || null });
   }
 
   protected onPage(pageIndex: number): void {
-    this.go({ page: pageIndex || null });
+    this.query.setPage(pageIndex);
   }
 
   protected clearFilters(): void {
-    clearTimeout(this.searchTimer);
-    this.pushedSearch = null;
-    this.go({ q: null, status: null, role: null, page: null });
-  }
-
-  private go(queryParams: Params): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams,
-      queryParamsHandling: 'merge',
-    });
+    this.search.clear();
+    this.query.clear('q', 'status', 'role');
   }
 }
