@@ -17,6 +17,14 @@ public interface UserDirectory {
     List<DirectoryUser> findUsers(Collection<UUID> userIds);
 
     /**
+     * The users with the given ids, in any status, narrowed by a search; ids no user has are left out.
+     *
+     * @param text a trimmed, non-blank substring of the email, first or last name, matched literally and ignoring case;
+     *     {@code null} for no search
+     */
+    List<DirectoryUser> findUsers(Collection<UUID> userIds, @Nullable String text);
+
+    /**
      * A page of the users with the given ids, in any status; ids no user has are left out.
      *
      * @param page zero-based

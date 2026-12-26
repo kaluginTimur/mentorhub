@@ -64,7 +64,8 @@ class EnrollmentsController implements EnrollmentsApi {
             SortDirection direction,
             Integer page,
             Integer size) {
-        return EnrollmentsMapper.trackEnrollmentPage(enrollments.listOfTrack(id, mentor, cohortId, page, size));
+        return EnrollmentsMapper.trackEnrollmentPage(enrollments.listOfTrack(
+                id, EnrollmentsMapper.trackEnrollmentQuery(q, status, mentor, cohortId, sort, direction, page, size)));
     }
 
     @Override

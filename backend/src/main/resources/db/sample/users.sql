@@ -71,7 +71,8 @@ with sample (id, email, first_name, last_name, phone, status, disabled_reason, d
            -- No names: the token had none when the student accepted.
            ('00000000-0000-4000-a000-000000000125', 'n.shah@example.com', null, null, null, 'ACTIVE', null, null,
             interval '38 days', array ['STUDENT']),
-           -- The rest of the SWE cohorts (enrollments.sql).
+           -- The rest of the SWE cohorts (enrollments.sql). Julia Webb graduated and was disabled without the student
+           -- role by the end of her study (ENR-18).
            ('00000000-0000-4000-a000-000000000128', 'amelia.clarke@example.com', 'Amelia', 'Clarke', null,
             'ACTIVE', null, null, interval '149 days', array ['STUDENT']),
            ('00000000-0000-4000-a000-000000000129', 'benjamin.hart@example.com', 'Benjamin', 'Hart', null,
@@ -89,7 +90,7 @@ with sample (id, email, first_name, last_name, phone, status, disabled_reason, d
            ('00000000-0000-4000-a000-000000000135', 'isaac.moreno@example.com', 'Isaac', 'Moreno', null,
             'ACTIVE', null, null, interval '147 days', array ['STUDENT']),
            ('00000000-0000-4000-a000-000000000136', 'julia.webb@example.com', 'Julia', 'Webb', null,
-            'ACTIVE', null, null, interval '146 days', array ['STUDENT']),
+            'DISABLED', 'GRADUATED', null, interval '146 days', array []::text[]),
            ('00000000-0000-4000-a000-000000000137', 'kai.sullivan@example.com', 'Kai', 'Sullivan', null,
             'ACTIVE', null, null, interval '146 days', array ['STUDENT']),
            ('00000000-0000-4000-a000-000000000138', 'leah.fleming@example.com', 'Leah', 'Fleming', null,

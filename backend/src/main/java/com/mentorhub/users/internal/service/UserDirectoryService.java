@@ -39,7 +39,13 @@ class UserDirectoryService implements UserDirectory {
     @Override
     @Transactional(readOnly = true)
     public List<DirectoryUser> findUsers(Collection<UUID> userIds) {
-        return sorted(users.findSummaries(userIds));
+        return findUsers(userIds, null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DirectoryUser> findUsers(Collection<UUID> userIds, @Nullable String text) {
+        return sorted(users.findSummaries(userIds, text));
     }
 
     @Override

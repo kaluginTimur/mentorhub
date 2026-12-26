@@ -1,8 +1,10 @@
 package com.mentorhub.enrollments.internal.web;
 
 import static com.mentorhub.users.internal.security.ProblemAssertions.assertProblem;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.jayway.jsonpath.JsonPath;
 import com.mentorhub.enrollments.internal.TestEnrollments;
 import com.mentorhub.support.EndpointTest;
 import com.mentorhub.tracks.internal.TestTracks;
@@ -115,6 +117,14 @@ class EnrollmentsDetailsTests {
                             "admin"),
                     HttpStatus.BAD_REQUEST,
                     Problems.VALIDATION_FAILED);
+            MvcTestResult longSearch = send(
+                    HttpMethod.GET, "/api/v1/tracks/" + unknown + "/enrollments?q=" + "x".repeat(101), "", "admin");
+            assertProblem(longSearch, HttpStatus.BAD_REQUEST, Problems.VALIDATION_FAILED);
+            assertThat(longSearch)
+                    .bodyJson()
+                    .extractingPath("$.errors[*].field")
+                    .asArray()
+                    .containsExactly("q");
             assertProblem(
                     send(HttpMethod.GET, "/api/v1/tracks/" + unknown + "/enrollments?mentor=not-a-uuid", "", "admin"),
                     HttpStatus.BAD_REQUEST,
@@ -213,6 +223,96 @@ class EnrollmentsDetailsTests {
                     .extractingPath("$.items[*].student.email")
                     .asArray()
                     .containsExactly("a@x.test", "b1@x.test", "b2@x.test", "d@x.test");
+        }
+
+        @Test
+        void theReverseOrderTurnsTheNameIgnoringCaseAndTheEmail() {
+            assertThat(emails("?sort=STUDENT&direction=DESC"))
+                    .containsExactly("d@x.test", "b2@x.test", "b1@x.test", "a@x.test");
+        }
+
+        @Test
+        void oneDateIsOrderedByTheNameThenTheEmailFromAInBothDirections() {
+            assertThat(emails("?sort=START_DATE&direction=ASC"))
+                    .containsExactly("a@x.test", "b1@x.test", "b2@x.test", "d@x.test");
+            assertThat(emails("?sort=START_DATE&direction=DESC"))
+                    .containsExactly("a@x.test", "b1@x.test", "b2@x.test", "d@x.test");
+        }
+
+        @Test
+        void theTotalAndThePagesFollowTheFilters() {
+            MvcTestResult result =
+                    send(HttpMethod.GET, path(ownTrack, "?q=SAME&status=ACTIVE&page=1&size=1"), "", "admin");
+
+            assertThat(result)
+                    .bodyJson()
+                    .extractingPath("$.items[*].student.email")
+                    .asArray()
+                    .containsExactly("b2@x.test");
+            assertThat(result).bodyJson().extractingPath("$.totalItems").isEqualTo(2);
+            assertNoItems(send(HttpMethod.GET, path(ownTrack, "?q=SAME&status=ENDED"), "", "admin"));
+        }
+
+        @Test
+        void theSearchMatchesWildcardsLiterally() {
+            for (String lastName : List.of("5%0", "5_0", "5\\0", "5x0")) {
+                enrollments.enroll(
+                        person(lastName.codePointAt(1) + "@x.test", "Per", lastName, UserStatus.ACTIVE, Role.STUDENT),
+                        ownTrack,
+                        admin,
+                        START);
+            }
+
+            assertThat(emails("?q=5%0")).containsExactly("37@x.test");
+            assertThat(emails("?q=5_0")).containsExactly("95@x.test");
+            assertThat(emails("?q=5\\0")).containsExactly("92@x.test");
+        }
+
+        @Test
+        void theMentorNarrowsTogetherWithTheSearchTheStatusAndTheOrder() {
+            UUID eve = person("eve@x.test", "Eve", "Led", UserStatus.ACTIVE, Role.STUDENT);
+            UUID fay = person("fay@x.test", "Fay", "Led", UserStatus.ACTIVE, Role.STUDENT);
+            for (UUID led : List.of(eve, fay)) {
+                enrollments.addMentor(enrollments.enroll(led, ownTrack, admin, START), mentor, admin);
+            }
+            String led = "?mentor=" + mentor;
+
+            assertThat(emails(led + "&status=ACTIVE&direction=DESC")).containsExactly("fay@x.test", "eve@x.test");
+            assertThat(emails(led + "&q=eve")).containsExactly("eve@x.test");
+            assertThat(emails(led + "&q=Same")).isEmpty();
+            assertThat(emails(led + "&status=ENDED")).isEmpty();
+        }
+
+        @Test
+        void theEnrollmentsOfOneStudentKeepTheirOrderInEveryOrder() {
+            UUID gus = person("gus@x.test", "Gus", "Again", UserStatus.ACTIVE, Role.STUDENT);
+            UUID earlier = enrollments.enroll(gus, ownTrack, admin, START);
+            enrollments.end(earlier, START.plusDays(10), "WITHDRAWN", admin);
+            UUID later = enrollments.enroll(gus, ownTrack, admin, START);
+            enrollments.end(later, START.plusDays(20), "WITHDRAWN", admin);
+            UUID active = enrollments.enroll(gus, ownTrack, admin, START);
+
+            for (String order : List.of(
+                    "STUDENT&direction=ASC",
+                    "STUDENT&direction=DESC",
+                    "START_DATE&direction=ASC",
+                    "START_DATE&direction=DESC")) {
+                assertThat(read("?q=gus&sort=" + order, "$.items[*].id"))
+                        .as(order)
+                        .containsExactly(active.toString(), later.toString(), earlier.toString());
+            }
+        }
+
+        private List<String> emails(String query) {
+            return read(query, "$.items[*].student.email");
+        }
+
+        // Sent as a URI, so that the test encodes % and the backslash itself.
+        private List<String> read(String query, String jsonPath) {
+            String encoded = query.replace("%", "%25").replace("\\", "%5C");
+            MvcTestResult result = send(HttpMethod.GET, URI.create(path(ownTrack, encoded)), "admin");
+            assertThat(result).hasStatusOk();
+            return JsonPath.read(new String(result.getResponse().getContentAsByteArray(), UTF_8), jsonPath);
         }
 
         @Test
@@ -694,6 +794,13 @@ class EnrollmentsDetailsTests {
     private static void assertNoItems(MvcTestResult list) {
         assertThat(list).hasStatusOk();
         assertThat(list).bodyJson().extractingPath("$.items").asArray().isEmpty();
+    }
+
+    private MvcTestResult send(HttpMethod method, URI uri, String subject) {
+        return mvc.method(method)
+                .uri(uri)
+                .header(HttpHeaders.AUTHORIZATION, issuer.token(subject).bearer())
+                .exchange();
     }
 
     private MvcTestResult send(HttpMethod method, String uri, String body, String subject) {

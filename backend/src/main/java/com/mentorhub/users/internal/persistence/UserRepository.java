@@ -219,13 +219,17 @@ public class UserRepository {
                 .collect(Collectors.toMap(UserName::id, Function.identity()));
     }
 
-    /** The users with the given ids, in any status; ids no user has are left out. */
-    public List<StoredUserSummary> findSummaries(Collection<UUID> userIds) {
+    /**
+     * The users with the given ids, in any status; ids no user has are left out.
+     *
+     * @param text as {@link UserSearch#text()}, or {@code null} for no search
+     */
+    public List<StoredUserSummary> findSummaries(Collection<UUID> userIds, @Nullable String text) {
         if (userIds.isEmpty()) {
             return List.of();
         }
-        return withRoleNames(jdbc.sql(SUMMARY_SELECT + "where u.id in (:ids)")
-                .param("ids", List.copyOf(userIds))
+        return withRoleNames(jdbc.sql(SUMMARY_SELECT + amongWhere(text))
+                .params(amongParams(userIds, text))
                 .query(UserRepository::summaryWithoutRoles)
                 .list());
     }

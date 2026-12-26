@@ -45,7 +45,7 @@ Requirements approved: 2026-12-26 "утверждаю"
 
 **Order.** `STUDENT`: the student's name, then the email, both turned by `DESC`. `START_DATE`, `END_DATE`: the date in the direction, enrollments without an end date last in both directions, then the name and the email from A whatever the direction. Then, in every order, what decides today between the enrollments of one student: active first, the end date latest first, the start date latest first, the id. The order is total, so pages never repeat or lose a row. Without the new parameters the answer is what it is today.
 
-**Backend.** `SearchText` for the search. The order comes from the enum through fixed SQL fragments, never from request text. The count of the page uses the same conditions as the page. No schema change, no migration and no new index: the query is already bounded by one track. Access and audit do not change: a read, `ENROLLMENTS_READ`.
+**Backend.** `SearchText` for the search. The order is applied in Java by the enum, as the list was ordered before: names and emails belong to `users` (decision 0001). The total is counted after the same conditions as the page. No schema change, no migration and no new index: the query is already bounded by one track. Access and audit do not change: a read, `ENROLLMENTS_READ`.
 
 **Frontend.** The approved components are connected, not written again: `SearchField`, `SortHeader`, `SortSelect`, `NoMatches` in `frontend/src/app/shared/list/`.
 
@@ -74,9 +74,9 @@ Texts of the approved look, for the detail tests:
 | 0. The look on the real page, `NoMatches` shared by the three lists | ENR-7, no scenario | frontend-dev | done, uncommitted |
 | 1. The contract; the backend accepts the parameters and ignores them, the build green | ENR-4.8 to ENR-4.11 | backend-dev | done, uncommitted |
 | 2. Red tests | ENR-4.8 to ENR-4.11 | test-engineer | done |
-| 3. The search, the status and the order in the backend; slice tests of the refused parameters | ENR-4.8 to ENR-4.11 | backend-dev | pending |
-| 4. Sample center: on Software Engineering at least three ended enrollments, two with the same end date, so that the order by the end date can be seen; only what is missing | ENR-7, no scenario | backend-dev | pending |
-| 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | pending |
+| 3. The search, the status and the order in the backend; slice tests of the refused parameters | ENR-4.8 to ENR-4.11 | backend-dev | done |
+| 4. Sample center: on Software Engineering at least three ended enrollments, two with the same end date, so that the order by the end date can be seen; only what is missing | ENR-7, no scenario | backend-dev | done |
+| 5. The controls connected, the URL through the shared parts; after 3 and 4 | ENR-7 and PLT-9, no scenario: detail tests, with specs for `NoMatches`, `SortHeader`, `SortSelect` | frontend-dev | in progress |
 
 No stop for the owner after the backend (Decisions); the next one is the final report, or a stop that stays in a run without the usual gates.
 
@@ -96,10 +96,12 @@ No stop for the owner after the backend (Decisions); the next one is the final r
 - Task 1: the stub is only `EnrollmentsController.listTrackEnrollments`; `EnrollmentService.listOfTrack` keeps its signature. The length of `q` is checked before the track is looked up (400 before 404). An unknown `status`, `sort` or `direction` should already give 400 by the binding rules, not tested yet.
 - Task 1: the running backend still has the old code, and its `target/classes` were rebuilt under it: restart it before looking at the parameters.
 - Task 2: no test with an id covers the email tie-break and the case-insensitivity of the order by the student, the escaping of `%`, `_` and `\`, the limit of 100 characters, the total under the filters, or `mentor` with the new parameters: detail tests of task 3, where no existing test of the shared `SearchText` or the mapping already covers them.
+- Tasks 3 and 4: Software Engineering has three ended enrollments, for a start on 2026-12-26: Julia Webb and Lily Barnes, both 2026-11-05, and Owen Fisher, 2026-10-16. By the end date, latest first: Julia, Lily, Owen, then the active ones by name; earliest first: Owen, Julia, Lily, then the same.
+- For the final report, task 3: a deviation, the order is made in Java and not in SQL (Design is corrected). Details the agent chose: Julia Webb is the third ended enrollment, graduated, so she is disabled as graduated and has left Mark Mentor's students. Repeated code from before this change, left alone: the search condition over the three columns stands four times in `UserRepository`.
 
 ## Red tests
 
-Commit: <the commit holding the requirements, the contract, this plan and the red tests>
+Commit: f982202
 
 ## Decisions
 
@@ -126,9 +128,9 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
   - `docs/requirements/enrollments.md`: changed; ENR-4 with ENR-4.8 to ENR-4.11, ENR-7, Out of scope
   - `docs/requirements/platform.md`: changed; PLT-9
   - `api/openapi.yaml`: changed; the parameters of `GET /api/v1/tracks/{id}/enrollments`, `EnrollmentSort`, `SortDirection` (new since the last stop)
-- State: nothing is committed. Tasks 0 and 1 are done: the look is approved and its controls are not connected; the backend accepts the new parameters and ignores them. Backend verification passes (1139 tests); the specs of the three lists pass (205), and lint; the full frontend verification was not run, nor its type check against the new contract. No migration
+- State: the red tests are in f982202 and the backend with its sample data is committed after it; full backend verification passes (1156 tests), the tests with ids unchanged. Task 5 is in progress. The owner's backend on :8080, started at 02:38, runs the old code: the owner is asked to stop it before the screen runs
 - Open questions: none
-- Next: task 2, `test-engineer`; commit the requirements, the contract, the plan, the look, the red tests and the usage record; then tasks 3 and 4, 5, the screen runs, the review
+- Next: task 5 (`frontend-dev`), the screen run, the interaction run, then the record and the stop before the review
 
 ## Agents
 
@@ -138,5 +140,5 @@ Commit: <the commit holding the requirements, the contract, this plan and the re
 |---|---|---|---|
 | reviewer | its definition | aad1089043c1dc794 | requirements review |
 | frontend-dev | its definition | aa8012747e03ef56e | plan: the look, rounds 1 and 2 |
-| backend-dev | its definition | a21f33821bbb9e383 | plan: the contract |
+| backend-dev | its definition | a21f33821bbb9e383 | plan: the contract; implementation: tasks 3 and 4, 151k, do not continue |
 | test-engineer | its definition | a09736fc883a26679 | implementation: the red tests |

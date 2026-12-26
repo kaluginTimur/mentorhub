@@ -2,6 +2,7 @@ package com.mentorhub.enrollments.internal.service;
 
 import com.mentorhub.enrollments.internal.EnrollmentProblems;
 import com.mentorhub.enrollments.internal.domain.EnrollmentOutcome;
+import com.mentorhub.enrollments.internal.domain.EnrollmentSort;
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
 import com.mentorhub.enrollments.internal.persistence.CohortRepository;
 import com.mentorhub.enrollments.internal.persistence.EnrollmentRepository;
@@ -116,41 +117,54 @@ public class EnrollmentService {
     }
 
     /**
-     * The enrollments of an active or an archived track, sorted by the student's name, then email, then id; one
-     * student's enrollments active first, then by the latest end date, then the latest start date, then by id.
+     * The enrollments of an active or an archived track that the query's filters leave, in its order: by the student's
+     * name and then email, both in the direction, or by a date in the direction, those without an end date last, and
+     * then by the student's name and email ascending. One student's enrollments that are still equal are always active
+     * first, then by the latest end date, then the latest start date, then by id.
      *
-     * @param mentorId narrows to the enrollments the user leads (ENR-15); {@code null} for all
-     * @param cohortId narrows to the enrollments in the cohort (ENR-4); a cohort of another track, or an id no cohort
-     *     has, gives an empty page; {@code null} for all
      * @return with the invitation of each student of an active enrollment who has not signed in when the caller may
      *     enroll on the track (ENR-1), read for the page at once
+     * @throws ValidationException for {@code q}
      */
     @Transactional(readOnly = true)
-    public ResultPage<TrackEnrollmentItem> listOfTrack(
-            UUID trackId, @Nullable UUID mentorId, @Nullable UUID cohortId, int page, int size) {
+    public ResultPage<TrackEnrollmentItem> listOfTrack(UUID trackId, TrackEnrollmentQuery query) {
+        String text = SearchText.check(query.text(), EnrollmentRules.MAX_QUERY_LENGTH);
         if (tracks.find(trackId).isEmpty()) {
             throw new NotFoundException();
         }
-        // A student may have several enrollments on a track, so the page is cut from all of them, in the order of the
-        // directory and, for one student, active first, then latest end date first.
-        Map<UUID, List<StoredEnrollment>> byStudent = enrollments.findByTrack(trackId, mentorId, cohortId).stream()
-                .sorted(OF_ONE_STUDENT)
-                .collect(Collectors.groupingBy(StoredEnrollment::studentId));
-        List<DirectoryUser> students = byStudent.isEmpty() ? List.of() : users.findUsers(byStudent.keySet());
-        List<DirectoryUser> studentOf = new ArrayList<>();
+        int page = query.page();
+        int size = query.size();
+        // The names belong to the users module, so the order is made here and the page is cut from every enrollment
+        // left; they are bounded by the track.
+        Map<UUID, List<StoredEnrollment>> byStudent =
+                enrollments.findByTrack(trackId, query.status(), query.mentorId(), query.cohortId()).stream()
+                        .sorted(OF_ONE_STUDENT)
+                        .collect(Collectors.groupingBy(StoredEnrollment::studentId));
+        List<DirectoryUser> students = byStudent.isEmpty() ? List.of() : users.findUsers(byStudent.keySet(), text);
+        if (query.sort() == EnrollmentSort.STUDENT && query.descending()) {
+            students = students.reversed();
+        }
         List<StoredEnrollment> all = new ArrayList<>();
         for (DirectoryUser student : students) {
-            for (StoredEnrollment enrollment : byStudent.getOrDefault(student.id(), List.of())) {
-                studentOf.add(student);
-                all.add(enrollment);
-            }
+            all.addAll(byStudent.getOrDefault(student.id(), List.of()));
         }
+        // The sort is stable: the enrollments of one date stay by student, and one student's in their own order.
+        switch (query.sort()) {
+            case STUDENT -> {}
+            case START_DATE -> all.sort(byDate(StoredEnrollment::startDate, query.descending()));
+            case END_DATE -> all.sort(byDate(StoredEnrollment::endDate, query.descending()));
+        }
+        Map<UUID, DirectoryUser> studentById =
+                students.stream().collect(Collectors.toMap(DirectoryUser::id, Function.identity()));
         int from = (int) Math.min((long) page * size, all.size());
         int to = (int) Math.min((long) from + size, all.size());
         List<StoredEnrollment> onPage = all.subList(from, to);
+        List<DirectoryUser> studentOf = onPage.stream()
+                .map(enrollment -> Objects.requireNonNull(studentById.get(enrollment.studentId())))
+                .toList();
         Map<UUID, List<LeadingMentor>> mentors = leadingMentors(onPage);
         Map<UUID, StudentInvitation> invitations = EnrollmentRules.mayEnroll(tracks, currentUser.currentUser(), trackId)
-                ? invitations(onPage, studentOf.subList(from, to))
+                ? invitations(onPage, studentOf)
                 : Map.of();
         Map<UUID, StoredCohort> cohortById = cohorts.findAll(onPage.stream()
                 .map(StoredEnrollment::cohortId)
@@ -161,7 +175,7 @@ public class EnrollmentService {
             StoredEnrollment enrollment = onPage.get(i);
             items.add(item(
                     enrollment,
-                    studentOf.get(from + i),
+                    studentOf.get(i),
                     namedCohort(cohortById, enrollment.cohortId()),
                     mentors.getOrDefault(enrollment.id(), List.of()),
                     enrollment.status() == EnrollmentStatus.ACTIVE ? invitations.get(enrollment.studentId()) : null));
@@ -776,6 +790,12 @@ public class EnrollmentService {
             .thenComparing(StoredEnrollment::endDate, Comparator.nullsFirst(Comparator.reverseOrder()))
             .thenComparing(StoredEnrollment::startDate, Comparator.reverseOrder())
             .thenComparing(StoredEnrollment::id);
+
+    private static Comparator<StoredEnrollment> byDate(
+            Function<StoredEnrollment, @Nullable LocalDate> date, boolean descending) {
+        Comparator<LocalDate> direction = descending ? Comparator.reverseOrder() : Comparator.naturalOrder();
+        return Comparator.comparing(date, Comparator.nullsLast(direction));
+    }
 
     private static TrackEnrollmentItem item(
             StoredEnrollment enrollment,

@@ -218,7 +218,7 @@ public class CohortService {
         if (track.archived()) {
             throw trackArchived();
         }
-        List<StoredEnrollment> active = enrollments.findByTrack(trackId, null, cohortId).stream()
+        List<StoredEnrollment> active = enrollments.findByTrack(trackId, null, null, cohortId).stream()
                 .filter(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE)
                 .toList();
         if (active.isEmpty()) {
