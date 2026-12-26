@@ -1,6 +1,5 @@
-import { Component, computed, effect, inject, linkedSignal, resource } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { Component, computed, effect, inject, resource } from '@angular/core';
+import { Params, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
 import { HlmButton } from '@spartan-ng/helm/button';
@@ -11,10 +10,11 @@ import { Api } from '../../core/api/api';
 import { createTrack } from '../../core/api/fn/tracks/create-track';
 import { listTracks } from '../../core/api/fn/tracks/list-tracks';
 import { TrackCreate } from '../../core/api/models/track-create';
-import { TrackList } from '../../core/api/models/track-list';
 import { TrackStatusFilter } from '../../core/api/models/track-status-filter';
 import { CurrentUserService } from '../../core/auth/current-user.service';
 import { isForbidden } from '../../core/problem';
+import { keepPrevious } from '../../shared/list/keep-previous';
+import { ListQuery } from '../../shared/list/list-query';
 import { ToastService } from '../../shared/toast/toast.service';
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { Unavailable } from '../../shared/unavailable/unavailable';
@@ -44,20 +44,18 @@ const FILTERS: TrackStatusFilter[] = ['ACTIVE', 'ARCHIVED', 'ALL'];
 })
 export class TracksList {
   private readonly api = inject(Api);
-  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly dialog = inject(HlmDialogService);
   private readonly toast = inject(ToastService);
   private readonly currentUser = inject(CurrentUserService);
   private readonly listState = inject(TracksListState);
 
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  protected readonly status = computed<TrackStatusFilter>(() => {
-    const value = this.params().get('status');
-    return FILTERS.find((f) => f === value) ?? 'ACTIVE';
-  });
+  private readonly query = new ListQuery();
+  protected readonly status = this.query.oneOf<TrackStatusFilter, TrackStatusFilter>(
+    'status',
+    FILTERS,
+    'ACTIVE',
+  );
 
   protected readonly canManage = computed(() => this.currentUser.hasPermission('TRACKS_MANAGE'));
 
@@ -69,11 +67,7 @@ export class TracksList {
   protected readonly failed = computed(
     () => !!this.tracks.error() && !isForbidden(this.tracks.error()),
   );
-  /** The last loaded list: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<TrackList | undefined, TrackList | undefined>({
-    source: () => (this.tracks.hasValue() ? this.tracks.value() : undefined),
-    computation: (list, previous) => list ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.tracks);
 
   protected readonly filters = FILTERS;
   protected readonly filterLabels = TRACK_FILTER_LABELS;
@@ -88,19 +82,16 @@ export class TracksList {
     });
     effect(() => {
       const query: Params = {};
-      for (const key of this.params().keys) {
-        query[key] = this.params().get(key);
+      const params = this.query.params();
+      for (const key of params.keys) {
+        query[key] = params.get(key);
       }
       this.listState.query.set(query);
     });
   }
 
   protected setStatus(value: TrackStatusFilter | null | undefined): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { status: value && value !== 'ACTIVE' ? value : null },
-      queryParamsHandling: 'merge',
-    });
+    this.query.set({ status: value && value !== 'ACTIVE' ? value : null });
   }
 
   protected create(): void {

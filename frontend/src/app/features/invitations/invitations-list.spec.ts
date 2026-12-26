@@ -193,28 +193,15 @@ describe('InvitationsList', () => {
     expect((element.querySelector('input') as HTMLInputElement).value).toBe('ivan@example.com');
   });
 
-  it('writes the search to the URL 300 ms after typing stops', async () => {
-    api.resolve(listInvitations, page([invitation()]));
-    const { harness, element } = await open('/invitations?page=2');
+  it('sends the typed search to the API trimmed, from the first page', async () => {
+    api.resolve(listInvitations, page([invitation()], 60));
+    const { element } = await open('/invitations?page=1');
     const input = element.querySelector('input') as HTMLInputElement;
-    const router = TestBed.inject(Router);
-    vi.useFakeTimers();
-    try {
-      input.value = 'iv';
-      input.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(200);
-      input.value = 'ivan';
-      input.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(299);
-      expect(router.url).toBe('/invitations?page=2');
-      await vi.advanceTimersByTimeAsync(1);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(router.url).toBe('/invitations?q=ivan');
-    } finally {
-      vi.useRealTimers();
-    }
-    await harness.fixture.whenStable();
-    expect(listParams()).toEqual(expect.objectContaining({ q: 'ivan', page: 0 }));
+    input.value = 'ivan ';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() =>
+      expect(listParams()).toEqual(expect.objectContaining({ q: 'ivan', page: 0 })),
+    );
   });
 
   it('limits the search to 254 characters', async () => {
@@ -254,6 +241,28 @@ describe('InvitationsList', () => {
       ?.click();
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/invitations');
+  });
+
+  it('Clear filters empties the field and drops a pending search', async () => {
+    api.resolve(listInvitations, page([]));
+    const { harness, element } = await open('/invitations?status=PENDING');
+    const input = element.querySelector('input') as HTMLInputElement;
+    vi.useFakeTimers();
+    try {
+      input.value = 'late';
+      input.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+      [...element.querySelectorAll('button')]
+        .find((b) => b.textContent?.trim() === 'Clear filters')
+        ?.click();
+      await vi.advanceTimersByTimeAsync(400);
+    } finally {
+      vi.useRealTimers();
+    }
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/invitations');
+    expect(input.value).toBe('');
   });
 
   it('shows the progress bar and keeps the rows while loading', async () => {

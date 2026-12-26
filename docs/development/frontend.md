@@ -53,7 +53,7 @@ Sign-in is OIDC Authorization Code + PKCE through `angular-auth-oidc-client`. Co
 
 - The check is `CurrentUserService.hasPermission(permission)` (typed with the generated `Permission`); use it in components instead of reading `permissions` directly.
 - A route tree that needs a permission declares `canActivateChild: [requirePermission('USERS_READ')]` (`frontend/src/app/core/auth/permission.guard.ts`); users without it are redirected to `/`. It uses `canActivateChild` so it runs again between sibling child routes. The API is still the authority: a 403 `forbidden` from a page's load sends the user to `/` (the error interceptor shows the snackbar).
-- List state (search, filters, page) lives in the URL query and the page reads it from `ActivatedRoute.queryParamMap`, so reload and back restore it (see `frontend/src/app/features/users/users-list.ts`). Write the user's text untrimmed to the URL and trim only when calling the API. Detail pages link back with the list's last query (`UsersListState`).
+- List state (search, filters, page) lives in the URL query and the page reads it through the parts in `frontend/src/app/shared/list/`, so reload and back restore it. Write the user's text untrimmed to the URL and trim only when calling the API. Detail pages link back with the list's last query (`UsersListState`).
 
 ## Styling
 

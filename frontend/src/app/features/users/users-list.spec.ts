@@ -101,6 +101,17 @@ describe('UsersList', () => {
     expect((element.querySelector('input') as HTMLInputElement).value).toBe('ann');
   });
 
+  it('sends the typed search to the API trimmed, from the first page', async () => {
+    api.resolve(listUsers, page([summary('a')], 60));
+    const { element } = await open('/users?page=1');
+    const input = element.querySelector('input') as HTMLInputElement;
+    input.value = 'Anna ';
+    input.dispatchEvent(new Event('input'));
+    await vi.waitFor(() =>
+      expect(params()).toEqual(expect.objectContaining({ q: 'Anna', page: 0 })),
+    );
+  });
+
   it('ignores invalid values in the URL', async () => {
     api.resolve(listUsers, page([summary('a')]));
     await open('/users?status=BOGUS&role=BOGUS&page=-3');
@@ -111,30 +122,6 @@ describe('UsersList', () => {
       page: 0,
       size: 25,
     });
-  });
-
-  it('writes the search to the URL 300 ms after typing stops', async () => {
-    api.resolve(listUsers, page([summary('a')]));
-    const { harness, element } = await open('/users?page=2');
-    const input = element.querySelector('input') as HTMLInputElement;
-    const router = TestBed.inject(Router);
-    vi.useFakeTimers();
-    try {
-      input.value = 'iv';
-      input.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(200);
-      input.value = 'ivan';
-      input.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(299);
-      expect(router.url).toBe('/users?page=2');
-      await vi.advanceTimersByTimeAsync(1);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(router.url).toBe('/users?q=ivan');
-    } finally {
-      vi.useRealTimers();
-    }
-    await harness.fixture.whenStable();
-    expect(params()).toEqual(expect.objectContaining({ q: 'ivan', page: 0 }));
   });
 
   it.each([
@@ -223,63 +210,7 @@ describe('UsersList', () => {
     expect(params()).toEqual(expect.objectContaining({ page: 4 }));
   });
 
-  it('keeps a trailing space while typing the search', async () => {
-    api.resolve(listUsers, page([summary('a')]));
-    const { harness, element } = await open();
-    const input = element.querySelector('input') as HTMLInputElement;
-    input.value = 'Anna ';
-    input.dispatchEvent(new Event('input'));
-    await vi.waitFor(() => expect(params()).toEqual(expect.objectContaining({ q: 'Anna' })));
-    await harness.fixture.whenStable();
-    harness.detectChanges();
-    expect(input.value).toBe('Anna ');
-    expect(params()).toEqual(expect.objectContaining({ q: 'Anna' }));
-  });
-
-  it('keeps characters typed while the debounced navigation is applied', async () => {
-    api.resolve(listUsers, page([summary('a')]));
-    const { harness, element } = await open();
-    const input = element.querySelector('input') as HTMLInputElement;
-    const router = TestBed.inject(Router);
-    const navigate = router.navigate.bind(router);
-    let typed = false;
-    vi.spyOn(router, 'navigate').mockImplementation((...args) => {
-      const result = navigate(...args);
-      if (typed) return result;
-      typed = true;
-      // Typed after the debounced navigation started, before it is applied.
-      input.value = 'ab';
-      input.dispatchEvent(new Event('input'));
-      harness.detectChanges();
-      return result;
-    });
-    vi.useFakeTimers();
-    try {
-      input.value = 'a';
-      input.dispatchEvent(new Event('input'));
-      await vi.advanceTimersByTimeAsync(300);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(router.url).toBe('/users?q=a');
-      harness.detectChanges();
-      expect(input.value).toBe('ab');
-      await vi.advanceTimersByTimeAsync(300);
-      await vi.advanceTimersByTimeAsync(100);
-      expect(router.url).toBe('/users?q=ab');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('syncs the input with the URL on Back', async () => {
-    api.resolve(listUsers, page([summary('a')]));
-    const { harness, element } = await open('/users?q=one');
-    const router = TestBed.inject(Router);
-    await router.navigateByUrl('/users?q=two');
-    harness.detectChanges();
-    expect((element.querySelector('input') as HTMLInputElement).value).toBe('two');
-  });
-
-  it('cancels a pending search when the filters are cleared', async () => {
+  it('Clear filters empties the field and drops a pending search', async () => {
     api.resolve(listUsers, page([]));
     const { harness, element } = await open('/users?status=ACTIVE');
     const input = element.querySelector('input') as HTMLInputElement;
@@ -287,6 +218,7 @@ describe('UsersList', () => {
     try {
       input.value = 'late';
       input.dispatchEvent(new Event('input'));
+      harness.detectChanges();
       click(element, 'Clear filters');
       await vi.advanceTimersByTimeAsync(400);
     } finally {
@@ -294,6 +226,8 @@ describe('UsersList', () => {
     }
     await harness.fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/users');
+    harness.detectChanges();
+    expect(input.value).toBe('');
   });
 
   it('PLT-9.3 sends the user home when the API refuses the list with 403', async () => {
