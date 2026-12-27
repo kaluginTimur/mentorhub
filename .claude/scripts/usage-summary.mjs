@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The figures of /usage-review, computed from the records in .claude/usage/ (written by agent-usage.mjs --record).
 // Usage: node .claude/scripts/usage-summary.mjs [<change>...]
+//   The weighted totals are counted from the recorded tokens, not read from the records, so a corrected price reaches old records.
 //   Without changes it reads every record, in the order of their first entry.
 // Per change: size (inserted lines, scenarios or the old features' acceptance criteria), the effort each agent type ran
 // at, Opus, Sonnet and Haiku weighted totals, Opus per inserted line (also without the spec phase) and per scenario or
@@ -14,13 +15,15 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHECKED, weighRecord } from './usage-weights.mjs';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'usage');
 const load = (change) =>
   readFileSync(path.join(dir, `${change}.jsonl`), 'utf8')
     .split('\n')
     .filter((l) => l.trim())
-    .map((l) => JSON.parse(l));
+    .map((l) => JSON.parse(l))
+    .map((l) => (l.type === 'agent' ? { ...l, ...weighRecord(l) } : l));
 
 let changes = process.argv.slice(2);
 if (!changes.length) {
@@ -49,6 +52,7 @@ for (const change of changes) {
   const size = lines.filter((l) => l.type === 'size').at(-1) ?? {};
   const s = { change, lines: size.insertions ?? 0, units: size.scenarios ?? size.acs ?? 0, unit: size.scenarios != null ? 'scenarios' : 'acs' };
   s.opus = s.sonnet = s.haiku = s.other = s.mainCalls = s.mainOutput = 0;
+  s.notes = agents.filter((a) => a.note).map((a) => `${a.agent} (${a.phase}, "${a.description}") ${a.note}`);
   s.phases = {};
   s.types = {};
   for (const a of agents) {
@@ -92,6 +96,7 @@ for (const change of changes) {
   summaries.push(s);
 }
 
+console.log(`Weights as of ${CHECKED} (usage-weights.mjs), in each model's own input tokens: check them against the pricing page.`);
 for (const s of summaries) {
   console.log(`\n## ${s.change}: ${s.lines} lines, ${s.units} ${s.unit}`);
   console.log(`Opus ${M(s.opus)}, Sonnet ${M(s.sonnet)}${s.haiku ? `, Haiku ${M(s.haiku)}` : ''}${s.other ? `, other models ${M(s.other)}` : ''}; Opus per line ${s.opusPerLine == null ? '-' : (s.opusPerLine / 1000).toFixed(2) + 'k'}, without spec ${s.opusPerLineWithoutSpec == null ? '-' : (s.opusPerLineWithoutSpec / 1000).toFixed(2) + 'k'}`);
@@ -104,6 +109,7 @@ for (const s of summaries) {
       `| ${type} | ${[...t.models].join('/')} | ${[...t.efforts].join('/')} | ${t.runs} | ${t.calls} | ${t.calls ? K(t.context / t.calls) : '-'} | ${K(t.last)} | ${M(t.weighted)} | ${t.nestedWeighted ? M(t.weighted + t.nestedWeighted) : '-'} | ${pct(t.rebuild, t.weighted)} | ${pct(t.opus, s.opus)} | ${t.nestedWeighted ? pct(t.opus + t.nestedOpus, s.opus) : '-'} | ${t.inspections} | ${pct(t.w1h, t.w1h + t.w5m)} |`,
     );
   }
+  for (const note of s.notes) console.log(`Note: ${note}`);
 }
 
 if (summaries.length > 1) {
