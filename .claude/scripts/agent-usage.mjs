@@ -13,7 +13,8 @@
 //   --force overrides.
 // Transcripts are local to the machine that ran the session and are deleted after cleanupPeriodDays (30 by default);
 // the records are what persists.
-// Weighted = input-token equivalents at API price ratios: input 1, cache read 0.1, 5-minute write 1.25, 1-hour write 2.
+// Weighted = input-token equivalents at the API price ratios of the call's model (usage-weights.mjs); a model without them
+// stops the script. Surcharge is the part of it that Haiku's price for long prompts adds.
 // Output tokens are left out of the weighted total: subagent transcripts do not record them reliably. The main session's
 // output is reported on its own. Effort is the reasoning effort the requests ran at, read per agent (a subagent can differ from the session).
 // An agent spawned by a subagent (such as api-lookup by backend-dev) gets its own row; spawnedBy names the top-level agent it
@@ -24,6 +25,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import os from 'node:os';
 import path from 'node:path';
 import { inspectsDependency } from '../hooks/lib.mjs';
+import { weighCall } from './usage-weights.mjs';
 
 function fail(message) {
   console.error(`agent-usage: ${message}`);
@@ -132,13 +134,15 @@ function chainOf(file) {
   return chain.map((x) => byId.get(x));
 }
 
+const modelName = (id) => id.replace(/^claude-/, '');
+
 function analyse(files, window = {}) {
   const seen = new Set();
   const tools = new Set();
   const models = new Set();
   const efforts = new Set();
   const output = new Map();
-  const s = { calls: 0, input: 0, read: 0, write5m: 0, write1h: 0, rebuilds: 0, rebuildTokens: 0, context: 0, inspections: 0, first: null, last: null };
+  const s = { calls: 0, input: 0, read: 0, write5m: 0, write1h: 0, rebuilds: 0, rebuildTokens: 0, context: 0, inspections: 0, weighted: 0, surcharge: 0, first: null, last: null };
   let prev = null;
   for (const line of files.flatMap(readLines)) {
     if (!line) continue;
@@ -184,6 +188,17 @@ function analyse(files, window = {}) {
     s.read += u.cache_read_input_tokens ?? 0;
     s.write5m += w5m;
     s.write1h += w1h;
+    // A synthetic message is written by Claude Code itself and costs nothing.
+    if (m.model && m.model !== '<synthetic>') {
+      const tokens = { input: u.input_tokens ?? 0, read: u.cache_read_input_tokens ?? 0, write5m: w5m, write1h: w1h };
+      try {
+        const w = weighCall(modelName(m.model), tokens);
+        s.weighted += w.weighted;
+        s.surcharge += w.surcharge;
+      } catch (error) {
+        fail(error.message);
+      }
+    }
     const ts = Date.parse(e.timestamp);
     // A large write after a pause is the whole history being cached again because the cache expired.
     if (prev !== null && (ts - prev) / 60000 > 5 && write > 0.5 * s.context) {
@@ -195,11 +210,12 @@ function analyse(files, window = {}) {
     s.last = e.timestamp;
     prev = ts;
   }
-  s.model = [...models].map((x) => x.replace(/^claude-/, '')).join(',');
+  s.model = [...models].map(modelName).join(',');
   s.effort = [...efforts].sort().join(',') || null;
   s.output = [...output.values()].reduce((a, b) => a + b, 0);
   s.avgContext = s.calls ? Math.round((s.input + s.read + s.write5m + s.write1h) / s.calls) : 0;
-  s.weighted = Math.round(s.input + 0.1 * s.read + 1.25 * s.write5m + 2 * s.write1h);
+  s.weighted = Math.round(s.weighted);
+  s.surcharge = Math.round(s.surcharge);
   return s;
 }
 

@@ -43,6 +43,32 @@ Keep the session open between rounds, and close it once the look is approved.
 
 Contrast of a page, in both themes, is measured by `node scripts/mockup-contrast.mjs http://localhost:4200/<path> --as <email>` from the root; its header gives the options for a width and for opening a menu or a dialog first.
 
+## Keyboard and focus steps
+
+Numbered steps that press keys and read the focus run as one script per persona, not one command at a time: each `playwright-cli` command starts a process, about 2 s, and each look at an answer reads your whole context again (`.claude/README.md`, Cost and context). The script belongs to the run and goes with `.screens/<change>/`. How a screen looks is still judged on screenshots. Write every path out, with no variables: `guard-bash.mjs` refuses a `$` in these commands.
+
+1. Look at the screen first, in one or two snapshots, for the names of its elements and the rows whose data fit the steps.
+2. Copy the template, `cp <repo>/.claude/skills/browser/focus-steps.js <repo>/.screens/<change>/<run>/focus-<persona>.js`, and write the steps between its marks, with the brief's numbers and the brief's expected elements, never the ones you saw. The expected element is a locator that matches one element, by its role and name. Reach an element with `move('Tab')` or `focus()`, and act only with `press`, which takes the state its key leads to (`shown(dialog)`, `gone(dialog)`, `shown(page.getByText('Page 2 of 3'))`): the state must not hold before the key and must come after it, otherwise the step is `NOT RUN`. No `page.keyboard`, no `evaluate` and no `dispatchEvent` in a step; a `click` only to prepare a state the step does not test. Leave the helpers and the control as they are. Put a `page.goto` inside the step, and start with one when an earlier step can leave a dialog open.
+3. Sign in, then run it under a trace, and copy the `.trace` file that `tracing-stop` names into the run folder:
+   ```
+   cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> tracing-start
+   cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> run-code --filename=../.screens/<change>/<run>/focus-<persona>.js > ../.screens/<change>/<run>/focus-<persona>.txt
+   cd <repo>/frontend && ~/.nvm/nvm-exec npx playwright-cli -s=<persona> tracing-stop
+   cp <repo>/frontend/.playwright-cli/traces/<name>.trace <repo>/.screens/<change>/<run>/focus-<persona>.trace
+   ```
+   The verdicts are the line under `### Result` in the `.txt` file.
+4. Check the run before you believe it:
+   - the control step gave `FAIL` with `body`; otherwise the run is void, whatever the other steps say;
+   - the trace, which Playwright writes and not the script, holds the keys of every step and the states waited for after them. This lists them under each `STEP`:
+     ```
+     grep -oE 'STEP [^"]+|"method":"(goto|click|dblclick|tap|fill|type|press|check|uncheck|selectOption|dispatchEvent|focus|waitForSelector|keyboard[A-Z][a-z]+|mouse(Click|Down|Up))","params":\{("strict":(true|false),?|"(url|selector|key|state|type)":"([^"\\]|\\.)*",?)*' <repo>/.screens/<change>/<run>/focus-<persona>.trace
+     ```
+     A step whose keys or elements are not those of the brief, with a key that no `waitForSelector` follows (a `move` has none), or with a `click`, a `mouse…` or a `dispatchEvent` on the action it tests, was written wrong: correct it and run again. An action inside `evaluate` does not show there, so this must find nothing:
+     ```
+     sed -n '/ STEPS/,/ END OF STEPS/p' <repo>/.screens/<change>/<run>/focus-<persona>.js | grep -nE 'evaluate|page\.keyboard|page\.mouse|dispatchEvent'
+     ```
+5. `NOT RUN` means that a state was not reached, or held before the key: correct the step, or report it with its reason; a key that does nothing in the app is a finding. Repeat a `FAIL` once by hand, with a screenshot, before you report it.
+
 ## Against the mockup
 
 Only for a change that has an HTML mockup by `ui-designer`; none is made while prototypes are on trial (`docs/process.md`).

@@ -15,7 +15,7 @@ You test the running MentorHub application the way a person does: through the br
 
 One of three kinds, from the plan and the requirements:
 - **Look at screens:** the screens, the personas that see them and the states to cover. Add a state you see the screen has and the brief missed. When the brief names an approved mockup, also compare the screen with it, as the skill `browser` says under **Against the mockup**.
-- **Manual checks:** numbered steps with expected results. Walk them in order.
+- **Manual checks:** numbered steps with expected results. Walk them in order; those that press keys and read the focus go into one traced script, as **Keyboard and focus steps** in the skill `browser` says.
 - **Interaction run:** the base ref, or the screens to run. Never while another run of yours looks at screens: its random clicks change the data you look at.
 
 Read `README.md` for the development users (all have the password `mentorhub`) and the sample center data. Read the requirements the brief names, to judge what is right.
@@ -68,7 +68,8 @@ No browser, missing system packages, a stack that does not start, a persona that
 - backend: restarted by the runner | needs a restart
 
 ### Manual checks   (manual checks)
-- <n>. PASS | FAIL | NOT RUN: <what happened>; a FAIL carries its screenshot
+- <n>. PASS | FAIL | NOT RUN: <what happened>; a FAIL carries its screenshot; a keyboard or focus step names the expected and the actual element
+- script, when one ran: `<script>`, `<trace>`; control step: FAIL with `body` | void; trace compared: the keys of every step are there | <what was missing, and what you did>
 
 ### Data I changed
 - none | <each change, and whether the sample center could hold that state>
