@@ -123,16 +123,22 @@ public class EnrollmentRepository {
     }
 
     /**
-     * Every enrollment of the track, in any status.
+     * Every enrollment of the track that the filters, narrowing together, leave.
      *
+     * @param status {@code null} for any
      * @param mentorId narrows to the active enrollments the user leads, as a mentor of the enrollment or of its cohort;
      *     {@code null} for all
      * @param cohortId narrows to the enrollments in the cohort; {@code null} for all
      */
-    public List<StoredEnrollment> findByTrack(UUID trackId, @Nullable UUID mentorId, @Nullable UUID cohortId) {
+    public List<StoredEnrollment> findByTrack(
+            UUID trackId, @Nullable EnrollmentStatus status, @Nullable UUID mentorId, @Nullable UUID cohortId) {
         StringBuilder sql = new StringBuilder("select " + COLUMNS + " from enrollments where track_id = :trackId");
         Map<String, Object> params = new HashMap<>();
         params.put("trackId", trackId);
+        if (status != null) {
+            sql.append(" and status = :status");
+            params.put("status", status.name());
+        }
         if (mentorId != null) {
             sql.append(" and " + LED_BY);
             params.put("mentorId", mentorId);

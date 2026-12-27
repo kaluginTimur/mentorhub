@@ -23,6 +23,7 @@ import { MentorAssignmentCandidate } from '../../core/api/models/mentor-assignme
 import { MentorAssignmentCandidatePage } from '../../core/api/models/mentor-assignment-candidate-page';
 import { PICKER_PAGE_SIZE } from './cohort-candidate-picker';
 import { loadText, mentorsText } from './cohort-mentors-text';
+import { PageStep } from '../../shared/paginator/page-step';
 
 const SEARCH_DELAY = 300;
 const SEARCH_LIMIT = 100;
@@ -46,6 +47,7 @@ export interface AssignCohortMentorsDialogData {
     HlmDialogDescription,
     HlmDialogFooter,
     HlmButton,
+    PageStep,
     HlmInput,
   ],
   host: { class: 'block min-w-0' },
@@ -153,8 +155,8 @@ export interface AssignCohortMentorsDialogData {
                   variant="outline"
                   size="sm"
                   type="button"
-                  [disabled]="pageIndex() <= 0"
-                  (click)="pageIndex.set(pageIndex() - 1)"
+                  [appPageStep]="pageIndex() <= 0"
+                  (pageStep)="pageIndex.set(pageIndex() - 1)"
                 >
                   Previous
                 </button>
@@ -164,8 +166,8 @@ export interface AssignCohortMentorsDialogData {
                   variant="outline"
                   size="sm"
                   type="button"
-                  [disabled]="pageIndex() + 1 >= pages()"
-                  (click)="pageIndex.set(pageIndex() + 1)"
+                  [appPageStep]="pageIndex() + 1 >= pages()"
+                  (pageStep)="pageIndex.set(pageIndex() + 1)"
                 >
                   Next
                 </button>

@@ -168,10 +168,7 @@
           class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground"
         >
           @if (hasFilters()) {
-            <p>No users match the filters.</p>
-            <button hlmBtn variant="outline" type="button" (click)="clearFilters()">
-              Clear filters
-            </button>
+            <app-no-matches message="No users match the filters." (clearFilters)="clearFilters()" />
           } @else {
             <p>No users yet.</p>
           }

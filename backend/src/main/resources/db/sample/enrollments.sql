@@ -30,9 +30,10 @@
 -- Quality Assurance holds the Student persona, Ruby Hughes since disabled and Helen Park, who lost the student role
 -- when she came back as a mentor; QA Automation has one student and no coordinator to contact; DevOps has none. James
 -- Porter, Mason Ward and the students who joined in the last two weeks are the candidates, and so are the former
--- students Henry Ellis, Rosa Delgado and Owen Fisher, disabled by the end of their study (ENR-18), and Lily Barnes,
--- disabled by hers and enabled again by an administrator (users.sql), active without roles. Ended enrollments of
--- each outcome are among them: the Student persona has an ended one on Frontend Development besides her active one,
+-- students Henry Ellis, Rosa Delgado, Owen Fisher and Julia Webb, disabled by the end of their study (ENR-18), and
+-- Lily Barnes, disabled by hers and enabled again by an administrator (users.sql), active without roles. Ended
+-- enrollments of each outcome are among them: the Student persona has an ended one on Frontend Development besides her
+-- active one,
 -- on which she was enrolled again, and Henry Ellis has only an ended one.
 --
 -- The cohorts (COH). Software Engineering has four: Intake A and Intake B with students, the Evening Intake whose only
@@ -168,13 +169,16 @@ with sample (n, track, student, enrolled_by, enrolled_ago, start_ago) as (
          values (20, 3), (21, 3), (22, 3), (23, 3), (24, 3), (25, 3), (26, 3), (27, 3), (34, 3), (37, 6)),
      -- The enrollments that have ended (ENR-16), each after every other change of it below, by a coordinator of its
      -- track while the track was active, with an end date not before the start date nor after the day it was
-     -- recorded. Lily Barnes was expelled from Intake A and Owen Fisher withdrew from the Evening Intake, whose
-     -- enrollments have thus all ended, each disabled by the end (ENR-18, below; Lily Barnes was enabled again in
-     -- users.sql); Henry Ellis graduated from Quality Assurance, recorded two days later, and Rosa Delgado was
-     -- expelled from it, disabled by the end; the Student persona withdrew from Frontend Development, before it was
+     -- recorded. Lily Barnes was expelled from Intake A, on the day Julia Webb of the same cohort graduated ahead of
+     -- it, recorded the day after, so that two ended enrollments of Software Engineering share an end date; Owen
+     -- Fisher withdrew from the Evening Intake, whose enrollments have thus all ended; each was disabled by the end
+     -- (ENR-18, below; Lily Barnes was enabled again in users.sql). Henry Ellis graduated from
+     -- Quality Assurance, recorded two days later, and Rosa Delgado was expelled from it, disabled by the end; the
+     -- Student persona withdrew from Frontend Development, before it was
      -- archived, and moved to Quality Assurance.
      ended (n, outcome, end_ago, ended_by, ended_ago) as (
          values (6, 'EXPELLED', interval '51 days', 'coordinator@mentorhub.local', interval '51 days'),
+                (15, 'GRADUATED', interval '51 days', 'coordinator@mentorhub.local', interval '50 days'),
                 (35, 'GRADUATED', interval '103 days',
                  'irene.margaret.walsh@qa-faculty.northbridge-training-academy.example.com', interval '101 days'),
                 (36, 'WITHDRAWN', interval '142 days', 'sarah.lopez@mentorhub.local', interval '142 days'),
@@ -257,8 +261,9 @@ from enrollments e
 -- Engineering student but Alexandra Konstantinopoulou and the students enrolled before they signed in, of whom he
 -- leads Ines Moreau and Arjun, Noah Bennett only through Intake A since his end and return, and three of Quality Assurance, more
 -- than one page, among them Zoe Palmer and Ruby Hughes since disabled and Helen Park without the student role; he led
--- Lily Barnes, Owen Fisher and the Student persona on Frontend Development until their ends, and was removed from Mia
--- Foster. Daniel Kim led Henry Ellis until his end. Alma Admin-Mentor leads four, Milo Mentor-Coordinator none. The
+-- Lily Barnes, Julia Webb, Owen Fisher and the Student persona on Frontend Development until their ends, and was
+-- removed from Mia Foster. Daniel Kim led Henry Ellis until his end. Alma Admin-Mentor leads four, Milo
+-- Mentor-Coordinator none. The
 -- Student persona has four mentors and is shown two: Dan Disabled was disabled and Thomas Grant lost the mentor role
 -- afterwards, so they are marked on the track page. Paul Becker was disabled afterwards too. On Software Engineering
 -- every count of students shows, with the students of the mentors' cohorts (below): Mark Mentor more than a scroll of
@@ -476,8 +481,8 @@ from resolved c
 -- C and the cohort of Frontend Development have none. The Evening Intake had two, Mark Mentor and Milo
 -- Mentor-Coordinator, and lost them when it finished with the end of its last enrollment (COH-9), removed right after
 -- the end was recorded by the one who ended it; Milo Mentor-Coordinator was removed from Software Engineering after
--- that (tracks.sql). Intake A, with Lily Barnes ended and the others active, is the cohort to end. Daniel Kim and Victor
--- Novak are mentors of no cohort, so the students they lead stay two and none.
+-- that (tracks.sql). Intake A, with Lily Barnes and Julia Webb ended and the others active, is the cohort to end.
+-- Daniel Kim and Victor Novak are mentors of no cohort, so the students they lead stay two and none.
 with assignment (n, cohort, mentor, assigned_by, assigned_ago, removed_by, removed_ago) as (
     values (1, 1, 'admin.mentor@mentorhub.local', 'sarah.lopez@mentorhub.local', interval '97 days', null,
             null::interval),
@@ -693,8 +698,9 @@ where ended.id = ('00000000-0000-4000-9101-' || right(m.enrollment_id::text, 12)
   and ended.occurred_at > m.assigned_at;
 
 -- The student's access that followed each end, return and enrollment (ENR-18), in the student's history right after
--- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Henry Ellis,
--- Rosa Delgado and Owen Fisher were left without an active enrollment and disabled with the reason of the outcome
+-- the entry of the change, by its actor: the change of roles, then the disabling or enabling. Lily Barnes, Julia
+-- Webb, Henry Ellis, Rosa Delgado and Owen Fisher were left without an active enrollment and disabled with the reason
+-- of the outcome
 -- (an administrator enabled Lily Barnes later, users.sql); Noah Bennett too, until his return gave his access back;
 -- the Student persona until she was enrolled on Quality Assurance.
 insert into audit_log (id, occurred_at, actor_user_id, action, subject_type, subject_id, details)
@@ -707,6 +713,8 @@ select ('00000000-0000-4000-920' || s.kind || '-' || lpad(s.n::text, 12, '0'))::
        s.details::jsonb
 from (values (6, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
              (6, '1', 4, 2, 'USER_DISABLED', '{"reason": "EXPELLED"}'),
+             (15, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
+             (15, '1', 4, 2, 'USER_DISABLED', '{"reason": "GRADUATED"}'),
              (35, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),
              (35, '1', 4, 2, 'USER_DISABLED', '{"reason": "GRADUATED"}'),
              (37, '1', 3, 1, 'USER_ROLES_CHANGED', '{"rolesAdded": [], "rolesRemoved": ["STUDENT"]}'),

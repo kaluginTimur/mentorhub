@@ -9,9 +9,9 @@ import {
   output,
   resource,
   signal,
+  viewChild,
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   lucideEllipsisVertical,
@@ -30,6 +30,20 @@ import { HlmButton } from '@spartan-ng/helm/button';
 import { HlmCardImports } from '@spartan-ng/helm/card';
 import { HlmDialogService } from '@spartan-ng/helm/dialog';
 import { HlmDropdownMenuImports } from '@spartan-ng/helm/dropdown-menu';
+import { HlmLabel } from '@spartan-ng/helm/label';
+import { HlmSelectImports } from '@spartan-ng/helm/select';
+import { keepPrevious } from '../../shared/list/keep-previous';
+import { ListQuery } from '../../shared/list/list-query';
+import { NoMatches } from '../../shared/list/no-matches';
+import { SearchField } from '../../shared/list/search-field';
+import { ariaSortOf, Sort, SortColumn } from '../../shared/list/sort';
+import { SortHeader } from '../../shared/list/sort-header';
+import { SortSelect } from '../../shared/list/sort-select';
+import { UrlSearch } from '../../shared/list/url-search';
+import { UrlSort } from '../../shared/list/url-sort';
+import { EnrollmentSort } from '../../core/api/models/enrollment-sort';
+import { EnrollmentStatus } from '../../core/api/models/enrollment-status';
+import { ENROLLMENT_STATUS } from '../../core/api/models/enrollment-status-array';
 import { StudentInvitationState } from './student-invitation-state';
 import { Api } from '../../core/api/api';
 import { endCohort } from '../../core/api/fn/cohorts/end-cohort';
@@ -64,7 +78,6 @@ import { Cohort } from '../../core/api/models/cohort';
 import { CohortMentor } from '../../core/api/models/cohort-mentor';
 import { EnrollmentMentor } from '../../core/api/models/enrollment-mentor';
 import { TrackEnrollment } from '../../core/api/models/track-enrollment';
-import { TrackEnrollmentPage } from '../../core/api/models/track-enrollment-page';
 import { TrackStatus } from '../../core/api/models/track-status';
 import { PROBLEM, problemOf } from '../../core/problem';
 import { DATE_FORMAT, formatCalendarDate } from '../../shared/date/date-format';
@@ -112,6 +125,33 @@ const PAGE_SIZE = 25;
 const PAGE_PARAM = 'enrollmentsPage';
 const COHORT_PARAM = 'cohort';
 const NO_COHORTS: Cohort[] = [];
+const SEARCH_LIMIT = 100;
+
+type StatusFilter = EnrollmentStatus | '';
+const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
+  '': 'All',
+  ACTIVE: 'Active',
+  ENDED: 'Ended',
+};
+
+const DEFAULT_SORT: Sort<EnrollmentSort> = { by: 'STUDENT', direction: 'ASC' };
+// Short, so that the chosen one is not cut in the phone's half-width select.
+const DATE_OPTIONS = (name: string) => ({ DESC: `${name}: newest`, ASC: `${name}: oldest` });
+const SORT_COLUMNS: Record<EnrollmentSort, SortColumn<EnrollmentSort>> = {
+  STUDENT: {
+    key: 'STUDENT',
+    label: 'Student',
+    first: 'ASC',
+    options: { ASC: 'Student: A to Z', DESC: 'Student: Z to A' },
+  },
+  START_DATE: {
+    key: 'START_DATE',
+    label: 'Start date',
+    first: 'DESC',
+    options: DATE_OPTIONS('Start'),
+  },
+  END_DATE: { key: 'END_DATE', label: 'End date', first: 'DESC', options: DATE_OPTIONS('End') },
+};
 
 const HEADER_ITEMS: ActionMenuItem[] = [
   { key: 'create', label: 'Create cohort', testId: 'track-actions-create-cohort' },
@@ -190,6 +230,12 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
     HlmPopoverImports,
     Paginator,
     HlmDropdownMenuImports,
+    HlmLabel,
+    HlmSelectImports,
+    SearchField,
+    NoMatches,
+    SortHeader,
+    SortSelect,
     RouterLink,
   ],
   providers: [
@@ -209,10 +255,13 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
       hlmCard
       class="scroll-mt-20 overflow-visible"
       data-testid="enrollments-card"
+      data-focus-region
       [appScrollIntoViewOnChange]="pageIndex()"
     >
       <div hlmCardHeader class="items-center">
-        <h2 hlmCardTitle class="font-bold">Enrollments</h2>
+        <h2 hlmCardTitle tabindex="-1" data-focus-fallback class="font-bold outline-none">
+          Enrollments
+        </h2>
         @if (canChange()) {
           <div hlmCardAction class="row-span-1 flex items-center gap-2 self-center">
             <div class="hidden items-center gap-2 md:flex">
@@ -317,11 +366,12 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
                 </li>
                 @for (c of cohortItems(); track c.id) {
                   @let on = selectedCohort()?.id === c.id;
-                  <li [class]="rowFrame(on)">
+                  <li data-focus-item [class]="rowFrame(on)">
                     <div class="flex items-center">
                       <button
                         type="button"
                         data-testid="cohort-item"
+                        data-focus-replacement
                         class="flex min-w-0 flex-1 flex-col rounded-md px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         [attr.data-cohort-id]="c.id"
                         [attr.aria-current]="on ? 'true' : null"
@@ -367,24 +417,6 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
             </nav>
           }
           <div class="relative min-w-0 space-y-3">
-            @if (enrollments.isLoading()) {
-              <div
-                role="status"
-                class="pointer-events-none sticky top-20 z-10 flex h-12 justify-center"
-              >
-                <div
-                  class="flex size-12 items-center justify-center rounded-full bg-card/90 shadow-md ring-1 ring-border"
-                >
-                  <ng-icon
-                    name="lucideLoaderCircle"
-                    size="28"
-                    class="animate-spin text-primary motion-reduce:animate-none"
-                    aria-hidden="true"
-                  />
-                  <span class="sr-only">Loading enrollments</span>
-                </div>
-              </div>
-            }
             @if (hasCohorts()) {
               <div class="space-y-2 md:hidden">
                 <div class="flex items-end gap-1.5">
@@ -422,325 +454,434 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
             }
             @if (selectedCohort(); as c) {
               <app-cohort-mentors-line
+                data-focus-item="chosen-cohort"
                 [cohort]="c"
                 [canRemove]="canChange()"
                 (remove)="removeCohortMentorDialog(c, $event)"
               />
             }
-            @if (loaded(); as page) {
-              @if (page.items.length > 0) {
-                <table class="w-full text-sm md:table-fixed max-md:block">
-                  <colgroup class="max-md:hidden">
-                    <col class="w-[30%]" />
-                    <col class="w-26" />
-                    <col class="w-26" />
-                    @if (hasCohorts()) {
-                      <col class="w-[16%]" />
+            <div class="grid grid-cols-2 items-end gap-3 md:flex md:flex-wrap md:gap-4">
+              <app-search-field
+                class="col-span-2 md:min-w-56 md:flex-1"
+                inputId="enrollments-search"
+                label="Search by name or email"
+                [maxLength]="searchLimit"
+                [value]="search.text()"
+                (valueChange)="search.onInput($event)"
+              />
+              <div class="flex min-w-0 flex-col gap-2.5 md:w-44">
+                <label hlmLabel for="enrollments-status">Status</label>
+                <hlm-select
+                  [value]="statusFilter()"
+                  [itemToString]="statusText"
+                  (valueChange)="setStatus($event ?? '')"
+                >
+                  <!-- In the card's dark theme the muted text of "All" (no value to the select) and of the chevron under the pointer are below AA. -->
+                  <hlm-select-trigger
+                    buttonId="enrollments-status"
+                    class="w-full dark:data-placeholder:text-foreground dark:hover:[&>ng-icon]:text-foreground"
+                  >
+                    <hlm-select-value placeholder="All" />
+                  </hlm-select-trigger>
+                  <hlm-select-content *hlmSelectPortal>
+                    @for (s of statusFilters; track s) {
+                      <hlm-select-item [value]="s">{{ statusText(s) }}</hlm-select-item>
                     }
-                    <col />
-                    @if (canChange()) {
-                      <col class="w-14" />
-                    }
-                  </colgroup>
-                  <thead class="max-md:sr-only">
-                    <tr
-                      class="border-b border-border text-[11px] font-normal tracking-wider text-muted-foreground uppercase"
+                  </hlm-select-content>
+                </hlm-select>
+              </div>
+              <app-sort-select
+                class="min-w-0 md:hidden"
+                inputId="enrollments-sort"
+                [columns]="sortOptions"
+                [sort]="sort()"
+                (sortChange)="urlSort.set($event)"
+              />
+            </div>
+            <!-- The indicator lies over the results, so that loading moves nothing; it follows the scroll. -->
+            <div class="relative" [class.min-h-24]="enrollments.isLoading()">
+              @if (enrollments.isLoading()) {
+                <div class="pointer-events-none absolute inset-0 z-10">
+                  <div role="status" class="sticky top-20 flex justify-center pt-10">
+                    <div
+                      class="flex size-12 items-center justify-center rounded-full bg-card/90 shadow-md ring-1 ring-border"
                     >
-                      <th scope="col" class="pb-1.5 text-start font-normal">Student</th>
-                      <th scope="col" class="pb-1.5 text-start font-normal">Start date</th>
-                      <th scope="col" class="pb-1.5 text-start font-normal">End date</th>
-                      @if (hasCohorts()) {
-                        <th scope="col" class="pb-1.5 text-start font-normal">Cohort</th>
-                      }
-                      <th scope="col" class="pb-1.5 text-start font-normal">Mentors</th>
-                      @if (canChange()) {
-                        <th scope="col" class="pb-1.5 text-end font-normal">
-                          <span class="sr-only">Actions</span>
-                        </th>
-                      }
-                    </tr>
-                  </thead>
-                  <tbody class="max-md:block">
-                    @for (e of page.items; track e.id) {
-                      <tr
-                        class="border-b border-border last:border-b-0 max-md:relative max-md:flex max-md:flex-col max-md:gap-1.5 max-md:py-3"
-                      >
-                        <td class="min-w-0 py-2.5 pe-3 align-middle max-md:py-0 max-md:pe-12">
-                          <div class="flex min-w-0 flex-col gap-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                              @if (canOpenUsers()) {
-                                <a
-                                  data-testid="student-link"
-                                  class="font-medium wrap-anywhere text-mh-link hover:text-mh-link-hover hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                  [routerLink]="['/users', e.student.id]"
-                                  >{{ e.student.name }}</a
-                                >
-                              } @else {
-                                <span class="font-medium wrap-anywhere">{{ e.student.name }}</span>
-                              }
-                              @if (e.outcome) {
-                                <app-outcome-badge [outcome]="e.outcome" />
-                              }
-                              @if (e.status === 'ACTIVE' && e.student.disabled) {
-                                <app-assignment-mark label="Disabled" />
-                              }
-                              @if (e.status === 'ACTIVE' && !e.student.studentRole) {
-                                <app-assignment-mark label="No student role" />
-                              }
-                              @if (e.status === 'ACTIVE' && !e.student.signedIn) {
-                                <app-not-signed-in-mark />
-                              }
-                            </div>
-                            <span
-                              class="block truncate font-mono text-xs text-muted-foreground"
-                              [attr.title]="e.student.email"
-                              >{{ e.student.email }}</span
-                            >
-                            @if (
-                              canEnroll() && e.status === 'ACTIVE' && e.invitation;
-                              as invitation
-                            ) {
-                              <app-student-invitation-state [invitation]="invitation" />
-                            }
-                          </div>
-                        </td>
-                        <td class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0">
-                          <span class="md:hidden">Started </span>
-                          <time [attr.datetime]="e.startDate">{{
-                            e.startDate | date: dateFormat
-                          }}</time>
-                        </td>
-                        <td
-                          class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0"
-                          [class.max-md:hidden]="!e.endDate"
-                        >
-                          @if (e.endDate) {
-                            <span class="md:hidden">Ended </span>
-                            <time [attr.datetime]="e.endDate">{{
-                              e.endDate | date: dateFormat
-                            }}</time>
-                          } @else {
-                            <span aria-hidden="true">—</span>
-                            <span class="sr-only">Not ended</span>
-                          }
-                        </td>
+                      <ng-icon
+                        name="lucideLoaderCircle"
+                        size="28"
+                        class="animate-spin text-primary motion-reduce:animate-none"
+                        aria-hidden="true"
+                      />
+                      <span class="sr-only">Loading enrollments</span>
+                    </div>
+                  </div>
+                </div>
+              }
+              <div class="space-y-3">
+                @if (loaded(); as page) {
+                  @if (page.items.length > 0) {
+                    <table class="w-full text-sm md:table-fixed max-md:block">
+                      <colgroup class="max-md:hidden">
+                        <col class="w-[30%]" />
+                        <col class="w-26" />
+                        <col class="w-26" />
                         @if (hasCohorts()) {
-                          <td class="py-2.5 pe-3 align-middle max-md:py-0">
-                            <span class="md:hidden">Cohort: </span>
-                            <span
-                              data-testid="enrollment-cohort"
-                              class="inline-flex max-w-full items-center rounded-full border px-2 py-0.5 align-middle text-xs font-medium"
-                              [class]="
-                                e.cohort
-                                  ? 'border-transparent bg-secondary text-secondary-foreground'
-                                  : 'border-border text-muted-foreground'
-                              "
-                              ><span class="truncate">{{
-                                e.cohort?.name ?? 'No cohort'
-                              }}</span></span
-                            >
-                          </td>
+                          <col class="w-[16%]" />
                         }
-                        <td class="py-2.5 pe-3 align-middle max-md:py-0">
-                          <div
-                            #mg
-                            role="group"
-                            aria-label="Mentors"
-                            class="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground"
-                          >
-                            @let ms = ordered(e.mentors);
-                            @if (ms.length > 0) {
-                              @let first = ms[0];
-                              <span class="shrink-0 md:hidden">{{
-                                ms.length > 1 ? 'Mentors:' : 'Mentor:'
-                              }}</span>
-                              <hlm-popover
-                                [scrollStrategy]="scrolls.for(e.id + ':first')"
-                                [attachTo]="mg"
-                                class="min-w-0"
-                                align="start"
-                                sideOffset="6"
-                                [state]="popoverState(e.id, first.id)"
-                                (stateChanged)="onPopover(e.id, first.id, $event)"
-                              >
-                                <button
-                                  hlmPopoverTrigger
-                                  type="button"
-                                  class="flex max-w-full min-w-0 items-center gap-2 rounded-sm text-start text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                  [hlmTooltip]="isMarked(first) ? markOnly(first) : ''"
-                                  [tooltipDisabled]="popoverState(e.id, first.id) === 'open'"
-                                  [attr.aria-label]="mentorLabel(first)"
-                                >
-                                  <span>{{ first.name }}</span>
-                                  @if (isMarked(first)) {
-                                    <ng-icon
-                                      name="lucideTriangleAlert"
-                                      size="14"
-                                      class="shrink-0 !text-mh-warning-soft-foreground opacity-100"
-                                      aria-hidden="true"
-                                    />
-                                  }
-                                  @if (first.throughCohort) {
-                                    <span
-                                      class="inline-flex shrink-0 items-center"
-                                      title="Through cohort"
-                                      aria-hidden="true"
-                                      ><ng-icon name="lucideUsers" size="14"
-                                    /></span>
-                                  }
-                                  <span class="sr-only">{{ markText(first) }}</span>
-                                </button>
-                                <hlm-popover-content
-                                  *hlmPopoverPortal
-                                  class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
-                                  [attr.aria-label]="'Mentors of ' + e.student.name"
-                                >
-                                  <ng-container
-                                    *ngTemplateOutlet="
-                                      mentorCard;
-                                      context: { $implicit: first, e: e }
-                                    "
-                                  />
-                                </hlm-popover-content>
-                              </hlm-popover>
-                              @if (ms.length > 1) {
-                                <hlm-popover
-                                  [scrollStrategy]="scrolls.for(e.id + ':more')"
-                                  [attachTo]="mg"
-                                  align="start"
-                                  sideOffset="6"
-                                  [state]="popoverState(e.id, '+')"
-                                  (stateChanged)="onPopover(e.id, '+', $event)"
-                                >
-                                  <button
-                                    hlmPopoverTrigger
-                                    type="button"
-                                    class="flex shrink-0 items-center gap-0.5 rounded-sm px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                    [hlmTooltip]="inactiveCount(ms) > 0 ? moreLabel(ms) : ''"
-                                    [tooltipDisabled]="popoverState(e.id, '+') === 'open'"
-                                    [attr.aria-label]="moreLabel(ms)"
-                                  >
-                                    +{{ ms.length - 1 }}
-                                    @if (inactiveCount(ms) > 0) {
-                                      <ng-icon
-                                        name="lucideTriangleAlert"
-                                        size="14"
-                                        class="!text-mh-warning-soft-foreground opacity-100"
-                                        aria-hidden="true"
-                                      />
-                                    }
-                                  </button>
-                                  <hlm-popover-content
-                                    *hlmPopoverPortal
-                                    class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] gap-0 divide-y overflow-y-auto p-3"
-                                    [attr.aria-label]="'Mentors of ' + e.student.name"
-                                  >
-                                    @for (m of ms.slice(1); track m.id) {
-                                      <div class="py-2 first:pt-0 last:pb-0">
-                                        <ng-container
-                                          *ngTemplateOutlet="
-                                            mentorCard;
-                                            context: { $implicit: m, e: e }
-                                          "
-                                        />
-                                      </div>
-                                    }
-                                  </hlm-popover-content>
-                                </hlm-popover>
-                              }
-                            } @else {
-                              <span aria-hidden="true" class="text-muted-foreground/60">—</span>
-                              <span class="sr-only">No mentor</span>
-                            }
-                          </div>
-                        </td>
+                        <col />
                         @if (canChange()) {
-                          <td
-                            class="py-1 text-end align-middle max-md:absolute max-md:inset-e-0 max-md:top-1/2 max-md:-translate-y-1/2 max-md:py-0"
+                          <col class="w-14" />
+                        }
+                      </colgroup>
+                      <thead class="max-md:hidden">
+                        <tr
+                          class="border-b border-border text-[11px] font-normal tracking-wider text-muted-foreground uppercase"
+                        >
+                          <th
+                            scope="col"
+                            class="pb-1.5 text-start font-normal"
+                            [attr.aria-sort]="ariaSort(sort(), 'STUDENT')"
                           >
-                            @if (e.status === 'ENDED') {
-                              <button
-                                type="button"
-                                data-testid="enrollment-return"
-                                class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:size-8"
-                                hlmTooltip="Return"
-                                [attr.aria-label]="'Return enrollment of ' + e.student.name"
-                                (click)="returnDialog(e)"
-                              >
-                                <ng-icon name="lucideRotateCcw" size="18" aria-hidden="true" />
-                              </button>
-                            } @else {
-                              @let items = rowItems().get(e.id) ?? [];
-                              <div class="flex items-center justify-end gap-0.5 max-md:flex-col">
-                                <button
-                                  type="button"
-                                  class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
-                                  [hlmDropdownMenuTrigger]="rowMenu"
-                                  align="end"
-                                  [attr.aria-label]="'Actions for ' + e.student.name"
-                                  data-testid="enrollment-actions-menu"
+                            <app-sort-header
+                              [column]="sortColumns.STUDENT"
+                              [sort]="sort()"
+                              (sortChange)="urlSort.set($event)"
+                            />
+                          </th>
+                          <th
+                            scope="col"
+                            class="pb-1.5 text-start font-normal"
+                            [attr.aria-sort]="ariaSort(sort(), 'START_DATE')"
+                          >
+                            <app-sort-header
+                              [column]="sortColumns.START_DATE"
+                              [sort]="sort()"
+                              (sortChange)="urlSort.set($event)"
+                            />
+                          </th>
+                          <th
+                            scope="col"
+                            class="pb-1.5 text-start font-normal"
+                            [attr.aria-sort]="ariaSort(sort(), 'END_DATE')"
+                          >
+                            <app-sort-header
+                              [column]="sortColumns.END_DATE"
+                              [sort]="sort()"
+                              (sortChange)="urlSort.set($event)"
+                            />
+                          </th>
+                          @if (hasCohorts()) {
+                            <th scope="col" class="pb-1.5 text-start font-normal">Cohort</th>
+                          }
+                          <th scope="col" class="pb-1.5 text-start font-normal">Mentors</th>
+                          @if (canChange()) {
+                            <th scope="col" class="pb-1.5 text-end font-normal">
+                              <span class="sr-only">Actions</span>
+                            </th>
+                          }
+                        </tr>
+                      </thead>
+                      <tbody class="max-md:block">
+                        @for (e of page.items; track e.id) {
+                          <tr
+                            data-focus-item
+                            class="border-b border-border last:border-b-0 max-md:relative max-md:flex max-md:flex-col max-md:gap-1.5 max-md:py-3"
+                          >
+                            <td class="min-w-0 py-2.5 pe-3 align-middle max-md:py-0 max-md:pe-12">
+                              <div class="flex min-w-0 flex-col gap-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                  @if (canOpenUsers()) {
+                                    <a
+                                      data-testid="student-link"
+                                      class="font-medium wrap-anywhere text-mh-link hover:text-mh-link-hover hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                      [routerLink]="['/users', e.student.id]"
+                                      >{{ e.student.name }}</a
+                                    >
+                                  } @else {
+                                    <span class="font-medium wrap-anywhere">{{
+                                      e.student.name
+                                    }}</span>
+                                  }
+                                  @if (e.outcome) {
+                                    <app-outcome-badge [outcome]="e.outcome" />
+                                  }
+                                  @if (e.status === 'ACTIVE' && e.student.disabled) {
+                                    <app-assignment-mark label="Disabled" />
+                                  }
+                                  @if (e.status === 'ACTIVE' && !e.student.studentRole) {
+                                    <app-assignment-mark label="No student role" />
+                                  }
+                                  @if (e.status === 'ACTIVE' && !e.student.signedIn) {
+                                    <app-not-signed-in-mark />
+                                  }
+                                </div>
+                                <span
+                                  class="block truncate font-mono text-xs text-muted-foreground"
+                                  [attr.title]="e.student.email"
+                                  >{{ e.student.email }}</span
                                 >
-                                  <ng-icon
-                                    name="lucideEllipsisVertical"
-                                    size="18"
-                                    aria-hidden="true"
-                                  />
-                                </button>
+                                @if (
+                                  canEnroll() && e.status === 'ACTIVE' && e.invitation;
+                                  as invitation
+                                ) {
+                                  <app-student-invitation-state [invitation]="invitation" />
+                                }
                               </div>
-                              <ng-template #rowMenu>
-                                <hlm-dropdown-menu class="w-48">
-                                  @for (item of items; track item.key) {
+                            </td>
+                            <td class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0">
+                              <span class="md:hidden">Started </span>
+                              <time [attr.datetime]="e.startDate">{{
+                                e.startDate | date: dateFormat
+                              }}</time>
+                            </td>
+                            <td
+                              class="py-2.5 pe-3 align-middle text-muted-foreground max-md:py-0"
+                              [class.max-md:hidden]="!e.endDate"
+                            >
+                              @if (e.endDate) {
+                                <span class="md:hidden">Ended </span>
+                                <time [attr.datetime]="e.endDate">{{
+                                  e.endDate | date: dateFormat
+                                }}</time>
+                              } @else {
+                                <span aria-hidden="true">—</span>
+                                <span class="sr-only">Not ended</span>
+                              }
+                            </td>
+                            @if (hasCohorts()) {
+                              <td class="py-2.5 pe-3 align-middle max-md:py-0">
+                                <span class="md:hidden">Cohort: </span>
+                                <span
+                                  data-testid="enrollment-cohort"
+                                  class="inline-flex max-w-full items-center rounded-full border px-2 py-0.5 align-middle text-xs font-medium"
+                                  [class]="
+                                    e.cohort
+                                      ? 'border-transparent bg-secondary text-secondary-foreground'
+                                      : 'border-border text-muted-foreground'
+                                  "
+                                  ><span class="truncate">{{
+                                    e.cohort?.name ?? 'No cohort'
+                                  }}</span></span
+                                >
+                              </td>
+                            }
+                            <td class="py-2.5 pe-3 align-middle max-md:py-0">
+                              <div
+                                #mg
+                                role="group"
+                                aria-label="Mentors"
+                                class="relative flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm text-muted-foreground"
+                              >
+                                @let ms = ordered(e.mentors);
+                                @if (ms.length > 0) {
+                                  @let first = ms[0];
+                                  <span class="shrink-0 md:hidden">{{
+                                    ms.length > 1 ? 'Mentors:' : 'Mentor:'
+                                  }}</span>
+                                  <hlm-popover
+                                    [scrollStrategy]="scrolls.for(e.id + ':first')"
+                                    [attachTo]="mg"
+                                    class="min-w-0"
+                                    align="start"
+                                    sideOffset="6"
+                                    [state]="popoverState(e.id, first.id)"
+                                    (stateChanged)="onPopover(e.id, first.id, $event)"
+                                  >
+                                    <button
+                                      hlmPopoverTrigger
+                                      type="button"
+                                      class="flex max-w-full min-w-0 items-center gap-2 rounded-sm text-start text-muted-foreground hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                      [hlmTooltip]="isMarked(first) ? markOnly(first) : ''"
+                                      [tooltipDisabled]="popoverState(e.id, first.id) === 'open'"
+                                      [attr.aria-label]="mentorLabel(first)"
+                                    >
+                                      <span>{{ first.name }}</span>
+                                      @if (isMarked(first)) {
+                                        <ng-icon
+                                          name="lucideTriangleAlert"
+                                          size="14"
+                                          class="shrink-0 !text-mh-warning-soft-foreground opacity-100"
+                                          aria-hidden="true"
+                                        />
+                                      }
+                                      @if (first.throughCohort) {
+                                        <span
+                                          class="inline-flex shrink-0 items-center"
+                                          title="Through cohort"
+                                          aria-hidden="true"
+                                          ><ng-icon name="lucideUsers" size="14"
+                                        /></span>
+                                      }
+                                      <span class="sr-only">{{ markText(first) }}</span>
+                                    </button>
+                                    <hlm-popover-content
+                                      *hlmPopoverPortal
+                                      class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto p-3"
+                                      [attr.aria-label]="'Mentors of ' + e.student.name"
+                                    >
+                                      <ng-container
+                                        *ngTemplateOutlet="
+                                          mentorCard;
+                                          context: { $implicit: first, e: e }
+                                        "
+                                      />
+                                    </hlm-popover-content>
+                                  </hlm-popover>
+                                  @if (ms.length > 1) {
+                                    <hlm-popover
+                                      [scrollStrategy]="scrolls.for(e.id + ':more')"
+                                      [attachTo]="mg"
+                                      align="start"
+                                      sideOffset="6"
+                                      [state]="popoverState(e.id, '+')"
+                                      (stateChanged)="onPopover(e.id, '+', $event)"
+                                    >
+                                      <button
+                                        hlmPopoverTrigger
+                                        type="button"
+                                        class="flex shrink-0 items-center gap-0.5 rounded-sm px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        [hlmTooltip]="inactiveCount(ms) > 0 ? moreLabel(ms) : ''"
+                                        [tooltipDisabled]="popoverState(e.id, '+') === 'open'"
+                                        [attr.aria-label]="moreLabel(ms)"
+                                      >
+                                        +{{ ms.length - 1 }}
+                                        @if (inactiveCount(ms) > 0) {
+                                          <ng-icon
+                                            name="lucideTriangleAlert"
+                                            size="14"
+                                            class="!text-mh-warning-soft-foreground opacity-100"
+                                            aria-hidden="true"
+                                          />
+                                        }
+                                      </button>
+                                      <hlm-popover-content
+                                        *hlmPopoverPortal
+                                        class="max-h-[inherit] w-72 max-w-[calc(100vw-2rem)] gap-0 divide-y overflow-y-auto p-3"
+                                        [attr.aria-label]="'Mentors of ' + e.student.name"
+                                      >
+                                        @for (m of ms.slice(1); track m.id) {
+                                          <div class="py-2 first:pt-0 last:pb-0">
+                                            <ng-container
+                                              *ngTemplateOutlet="
+                                                mentorCard;
+                                                context: { $implicit: m, e: e }
+                                              "
+                                            />
+                                          </div>
+                                        }
+                                      </hlm-popover-content>
+                                    </hlm-popover>
+                                  }
+                                } @else {
+                                  <span aria-hidden="true" class="text-muted-foreground/60">—</span>
+                                  <span class="sr-only">No mentor</span>
+                                }
+                              </div>
+                            </td>
+                            @if (canChange()) {
+                              <td
+                                class="py-1 text-end align-middle max-md:absolute max-md:inset-e-0 max-md:top-1/2 max-md:-translate-y-1/2 max-md:py-0"
+                              >
+                                @if (e.status === 'ENDED') {
+                                  <button
+                                    type="button"
+                                    data-testid="enrollment-return"
+                                    data-focus-replacement
+                                    class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:size-8"
+                                    hlmTooltip="Return"
+                                    [attr.aria-label]="'Return enrollment of ' + e.student.name"
+                                    (click)="returnDialog(e)"
+                                  >
+                                    <ng-icon name="lucideRotateCcw" size="18" aria-hidden="true" />
+                                  </button>
+                                } @else {
+                                  @let items = rowItems().get(e.id) ?? [];
+                                  <div
+                                    class="flex items-center justify-end gap-0.5 max-md:flex-col"
+                                  >
                                     <button
                                       type="button"
-                                      hlmDropdownMenuItem
-                                      class="min-h-11 md:min-h-8"
-                                      [variant]="item.destructive ? 'destructive' : 'default'"
-                                      [attr.data-testid]="item.testId"
-                                      (triggered)="onRowAction(e, item.key)"
+                                      class="inline-flex size-11 items-center justify-center rounded-md text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-expanded:bg-muted aria-expanded:text-foreground md:size-8"
+                                      [hlmDropdownMenuTrigger]="rowMenu"
+                                      align="end"
+                                      [attr.aria-label]="'Actions for ' + e.student.name"
+                                      data-testid="enrollment-actions-menu"
+                                      data-focus-replacement
                                     >
-                                      {{ item.label }}
+                                      <ng-icon
+                                        name="lucideEllipsisVertical"
+                                        size="18"
+                                        aria-hidden="true"
+                                      />
                                     </button>
-                                  }
-                                </hlm-dropdown-menu>
-                              </ng-template>
+                                  </div>
+                                  <ng-template #rowMenu>
+                                    <hlm-dropdown-menu class="w-48">
+                                      @for (item of items; track item.key) {
+                                        <button
+                                          type="button"
+                                          hlmDropdownMenuItem
+                                          class="min-h-11 md:min-h-8"
+                                          [variant]="item.destructive ? 'destructive' : 'default'"
+                                          [attr.data-testid]="item.testId"
+                                          (triggered)="onRowAction(e, item.key)"
+                                        >
+                                          {{ item.label }}
+                                        </button>
+                                      }
+                                    </hlm-dropdown-menu>
+                                  </ng-template>
+                                }
+                              </td>
                             }
-                          </td>
+                          </tr>
                         }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              } @else if (page.totalItems > 0) {
-                <p class="text-xs text-muted-foreground">No students on this page.</p>
-              } @else if (!enrollments.isLoading() && !enrollments.error()) {
-                @if (selectedCohort(); as c) {
-                  <div data-testid="cohort-empty" class="space-y-1.5 px-2 py-6.5 text-center">
-                    <p class="text-sm text-muted-foreground">No students in {{ c.name }} yet.</p>
-                    @if (canChange()) {
-                      <p class="text-sm text-muted-foreground md:hidden">
-                        Use the menu next to the cohort to add students.
+                      </tbody>
+                    </table>
+                  } @else if (page.totalItems > 0) {
+                    <p class="text-xs text-muted-foreground">No students on this page.</p>
+                  } @else if (!enrollments.isLoading() && !enrollments.error()) {
+                    @if (hasFilters()) {
+                      <div
+                        class="flex flex-col items-center gap-3 px-2 py-6.5 text-center text-sm text-muted-foreground"
+                      >
+                        <app-no-matches
+                          message="No students match the filters."
+                          (clearFilters)="clearFilters()"
+                        />
+                      </div>
+                    } @else if (selectedCohort(); as c) {
+                      <div data-testid="cohort-empty" class="space-y-1.5 px-2 py-6.5 text-center">
+                        <p class="text-sm text-muted-foreground">
+                          No students in {{ c.name }} yet.
+                        </p>
+                        @if (canChange()) {
+                          <p class="text-sm text-muted-foreground md:hidden">
+                            Use the menu next to the cohort to add students.
+                          </p>
+                        }
+                      </div>
+                    } @else {
+                      <p
+                        data-testid="enrollments-empty"
+                        class="px-2 py-6.5 text-center text-sm text-muted-foreground"
+                      >
+                        No students enrolled yet
                       </p>
                     }
-                  </div>
-                } @else {
-                  <p
-                    data-testid="enrollments-empty"
-                    class="px-2 py-6.5 text-center text-sm text-muted-foreground"
-                  >
-                    No students enrolled yet
-                  </p>
+                  }
+                  @if (page.totalItems > PAGE_SIZE || (page.totalItems > 0 && pageIndex() > 0)) {
+                    <app-paginator
+                      borderless
+                      [totalItems]="page.totalItems"
+                      [pageSize]="PAGE_SIZE"
+                      [pageIndex]="pageIndex()"
+                      (pageChange)="onPage($event)"
+                    />
+                  }
                 }
-              }
-              @if (page.totalItems > PAGE_SIZE || (page.totalItems > 0 && pageIndex() > 0)) {
-                <app-paginator
-                  borderless
-                  [totalItems]="page.totalItems"
-                  [pageSize]="PAGE_SIZE"
-                  [pageIndex]="pageIndex()"
-                  (pageChange)="onPage($event)"
-                />
-              }
-            }
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -753,6 +894,7 @@ const enrollmentsText = (n: number) => `${n} ${n === 1 ? 'enrollment' : 'enrollm
         align="end"
         [attr.aria-label]="'Actions for ' + c.name"
         data-testid="cohort-actions-menu"
+        data-focus-replacement="chosen-cohort"
       >
         <ng-icon name="lucideEllipsisVertical" size="18" aria-hidden="true" />
       </button>
@@ -830,8 +972,6 @@ export class TrackEnrollments {
   private readonly api = inject(Api);
   private readonly dialog = inject(HlmDialogService);
   private readonly toast = inject(ToastService);
-  private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   private readonly currentUser = inject(CurrentUserService);
   protected readonly scrolls = new BelowHeaderScrolls();
   /** The user page needs USERS_READ: without it the name stays plain text. */
@@ -861,14 +1001,33 @@ export class TrackEnrollments {
     () => this.canEnroll() && this.trackStatus() === 'ACTIVE',
   );
 
-  private readonly params = toSignal(this.route.queryParamMap, {
-    initialValue: this.route.snapshot.queryParamMap,
-  });
-  protected readonly pageIndex = computed(() => {
-    const value = Number(this.params().get(PAGE_PARAM));
-    return Number.isInteger(value) && value > 0 ? value : 0;
-  });
-  private readonly cohortParam = computed(() => this.params().get(COHORT_PARAM) || null);
+  private readonly query = new ListQuery({ pageParam: PAGE_PARAM });
+  protected readonly search = new UrlSearch(this.query);
+  protected readonly statusFilter = this.query.oneOf('status', ENROLLMENT_STATUS, '' as const);
+  protected readonly urlSort = new UrlSort(this.query, Object.values(SORT_COLUMNS), DEFAULT_SORT);
+  protected readonly sort = this.urlSort.sort;
+  protected readonly pageIndex = this.query.pageIndex;
+  private readonly cohortParam = this.query.text(COHORT_PARAM);
+  private readonly q = computed(() => this.search.q().trim().slice(0, SEARCH_LIMIT));
+  protected readonly hasFilters = computed(() => this.q() !== '' || this.statusFilter() !== '');
+  private readonly searchField = viewChild.required(SearchField);
+  protected readonly searchLimit = SEARCH_LIMIT;
+  protected readonly statusFilters: StatusFilter[] = ['', ...ENROLLMENT_STATUS];
+  protected readonly statusText = (value: StatusFilter): string => STATUS_FILTER_LABELS[value];
+  protected readonly sortColumns = SORT_COLUMNS;
+  protected readonly sortOptions = Object.values(SORT_COLUMNS);
+  protected readonly ariaSort = ariaSortOf<EnrollmentSort>;
+
+  protected setStatus(value: StatusFilter): void {
+    this.query.set({ status: value || null });
+  }
+
+  protected clearFilters(): void {
+    // the button is about to disappear with the state it belongs to
+    this.searchField().focus();
+    this.search.clear();
+    this.query.clear('q', 'status');
+  }
 
   protected readonly cohorts = resource({
     params: () => this.trackId(),
@@ -888,27 +1047,26 @@ export class TrackEnrollments {
   private readonly cohortFilter = computed(() =>
     this.cohorts.hasValue()
       ? (this.selectedCohort()?.id ?? undefined)
-      : (this.cohortParam() ?? undefined),
+      : this.cohortParam() || undefined,
   );
 
   protected readonly enrollments = resource({
-    params: () => ({ id: this.trackId(), page: this.pageIndex(), cohortId: this.cohortFilter() }),
-    loader: ({ params }) =>
-      this.api.invoke(listTrackEnrollments, {
-        id: params.id,
-        page: params.page,
-        size: PAGE_SIZE,
-        cohortId: params.cohortId,
-      }),
+    params: () => {
+      const { by, direction } = this.sort();
+      return {
+        id: this.trackId(),
+        page: this.pageIndex(),
+        cohortId: this.cohortFilter(),
+        q: this.q() || undefined,
+        status: this.statusFilter() || undefined,
+        sort: by === DEFAULT_SORT.by ? undefined : by,
+        direction: direction === DEFAULT_SORT.direction ? undefined : direction,
+      };
+    },
+    loader: ({ params }) => this.api.invoke(listTrackEnrollments, { ...params, size: PAGE_SIZE }),
   });
   /** The last loaded page: it stays on screen while the next one loads. */
-  protected readonly loaded = linkedSignal<
-    TrackEnrollmentPage | undefined,
-    TrackEnrollmentPage | undefined
-  >({
-    source: () => (this.enrollments.hasValue() ? this.enrollments.value() : undefined),
-    computation: (page, previous) => page ?? previous?.value,
-  });
+  protected readonly loaded = keepPrevious(this.enrollments);
 
   protected readonly rowItems = computed(
     () =>
@@ -940,20 +1098,25 @@ export class TrackEnrollments {
       ),
   );
 
-  /** The size of the unfiltered list, asked only while a cohort is chosen. */
+  /** The list shows a part of the track's enrollments. */
+  private readonly narrowed = computed(
+    () => this.cohortFilter() !== undefined || this.hasFilters(),
+  );
+  /** The size of the unfiltered list, asked only while the list is narrowed beside the cohorts. */
   private readonly allTotal = resource({
-    params: () => (this.cohortFilter() === undefined ? undefined : this.trackId()),
+    params: () => (this.narrowed() && this.hasCohorts() ? this.trackId() : undefined),
     loader: async ({ params }) =>
       (await this.api.invoke(listTrackEnrollments, { id: params, page: 0, size: 1 })).totalItems,
   });
   /** All the track's enrollments, those in no cohort included. */
   protected readonly totalEnrollments = linkedSignal<number | undefined, number>({
-    source: () =>
-      this.cohortFilter() === undefined
-        ? this.loaded()?.totalItems
-        : this.allTotal.hasValue()
-          ? this.allTotal.value()
-          : undefined,
+    // not `loaded`: the page kept while the next one loads may be a narrowed one
+    source: () => {
+      if (this.narrowed()) {
+        return this.allTotal.hasValue() ? this.allTotal.value() : undefined;
+      }
+      return this.enrollments.hasValue() ? this.enrollments.value().totalItems : undefined;
+    },
     computation: (n, previous) => n ?? previous?.value ?? 0,
   });
 
@@ -1026,19 +1189,11 @@ export class TrackEnrollments {
   }
 
   protected onPage(index: number): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { [PAGE_PARAM]: index || null },
-      queryParamsHandling: 'merge',
-    });
+    this.query.setPage(index);
   }
 
   protected choose(id: string | null): void {
-    void this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { [COHORT_PARAM]: id, [PAGE_PARAM]: null },
-      queryParamsHandling: 'merge',
-    });
+    this.query.set({ [COHORT_PARAM]: id });
   }
 
   protected onHeaderAction(key: string): void {

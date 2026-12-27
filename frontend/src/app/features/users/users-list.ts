@@ -1,4 +1,4 @@
-import { Component, computed, effect, inject, resource } from '@angular/core';
+import { Component, computed, effect, inject, resource, viewChild } from '@angular/core';
 import { Params, Router, RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucidePlus } from '@ng-icons/lucide';
@@ -22,6 +22,7 @@ import { isForbidden } from '../../core/problem';
 import { Avatar } from '../../shared/avatar/avatar';
 import { ProgressBar } from '../../shared/progress-bar/progress-bar';
 import { keepPrevious } from '../../shared/list/keep-previous';
+import { NoMatches } from '../../shared/list/no-matches';
 import { ListQuery } from '../../shared/list/list-query';
 import { SearchField } from '../../shared/list/search-field';
 import { UrlSearch } from '../../shared/list/url-search';
@@ -44,6 +45,7 @@ const SEARCH_LIMIT = 100;
     HlmButton,
     HlmBadge,
     SearchField,
+    NoMatches,
     HlmLabel,
     HlmSelectImports,
     HlmTableImports,
@@ -67,6 +69,7 @@ export class UsersList {
   protected readonly status = this.query.oneOf('status', USER_STATUS, '' as const);
   protected readonly role = this.query.oneOf('role', ROLE_FILTER, '' as const);
   protected readonly pageIndex = this.query.pageIndex;
+  private readonly searchField = viewChild.required(SearchField);
   protected readonly hasFilters = computed(
     () => this.q().trim() !== '' || this.status() !== '' || this.role() !== '',
   );
@@ -157,6 +160,8 @@ export class UsersList {
   }
 
   protected clearFilters(): void {
+    // the button is about to disappear with the state it belongs to
+    this.searchField().focus();
     this.search.clear();
     this.query.clear('q', 'status', 'role');
   }

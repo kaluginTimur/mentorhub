@@ -13,6 +13,7 @@ import com.mentorhub.api.model.EnrollmentContact;
 import com.mentorhub.api.model.EnrollmentInvitationLink;
 import com.mentorhub.api.model.EnrollmentMentor;
 import com.mentorhub.api.model.EnrollmentOutcome;
+import com.mentorhub.api.model.EnrollmentSort;
 import com.mentorhub.api.model.EnrollmentStatus;
 import com.mentorhub.api.model.HistoryActor;
 import com.mentorhub.api.model.InvitationEmail;
@@ -25,6 +26,7 @@ import com.mentorhub.api.model.MentoredEnrollmentPage;
 import com.mentorhub.api.model.MyEnrollment;
 import com.mentorhub.api.model.MyEnrollmentList;
 import com.mentorhub.api.model.NewStudentEnrollment;
+import com.mentorhub.api.model.SortDirection;
 import com.mentorhub.api.model.StudentInvitation;
 import com.mentorhub.api.model.StudentInvitationStatus;
 import com.mentorhub.api.model.TrackEnrollment;
@@ -39,6 +41,7 @@ import com.mentorhub.enrollments.internal.service.NamedCohort;
 import com.mentorhub.enrollments.internal.service.NewStudentEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.OwnEnrollment;
 import com.mentorhub.enrollments.internal.service.TrackEnrollmentItem;
+import com.mentorhub.enrollments.internal.service.TrackEnrollmentQuery;
 import com.mentorhub.shared.ResultPage;
 import com.mentorhub.tracks.TrackSummary;
 import com.mentorhub.users.DirectoryUser;
@@ -52,12 +55,35 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** Maps the {@code enrollments} and cohorts service types to the generated contract types; enums map by constant name. */
 final class EnrollmentsMapper {
 
     private EnrollmentsMapper() {}
+
+    static TrackEnrollmentQuery trackEnrollmentQuery(
+            @Nullable String q,
+            @Nullable EnrollmentStatus status,
+            @Nullable UUID mentor,
+            @Nullable UUID cohortId,
+            EnrollmentSort sort,
+            SortDirection direction,
+            int page,
+            int size) {
+        return new TrackEnrollmentQuery(
+                q,
+                status == null
+                        ? null
+                        : com.mentorhub.enrollments.internal.domain.EnrollmentStatus.valueOf(status.name()),
+                mentor,
+                cohortId,
+                com.mentorhub.enrollments.internal.domain.EnrollmentSort.valueOf(sort.name()),
+                direction == SortDirection.DESC,
+                page,
+                size);
+    }
 
     static TrackEnrollmentPage trackEnrollmentPage(ResultPage<TrackEnrollmentItem> page) {
         return new TrackEnrollmentPage(

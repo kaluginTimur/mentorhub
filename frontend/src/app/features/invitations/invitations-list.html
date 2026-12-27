@@ -1,9 +1,14 @@
 @if (failed()) {
   <app-unavailable (retry)="invitations.reload()" />
 } @else {
-  <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6" [attr.aria-busy]="invitations.isLoading()">
+  <main
+    class="mx-auto max-w-6xl px-4 py-8 sm:px-6"
+    data-focus-region
+    [attr.aria-busy]="invitations.isLoading()"
+  >
     <div data-testid="heading" class="mb-6 flex items-center justify-between gap-4">
-      <h1 class="font-display text-2xl font-bold tracking-tight">Invitations</h1>
+      <!-- prettier-ignore -->
+      <h1 tabindex="-1" data-focus-fallback class="font-display text-2xl font-bold tracking-tight outline-none">Invitations</h1>
       <button hlmBtn type="button" (click)="invite()">
         <ng-icon name="lucidePlus" aria-hidden="true" />
         Invite
@@ -285,10 +290,10 @@
           class="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center text-sm text-muted-foreground"
         >
           @if (hasFilters()) {
-            <p>No invitations match the filters.</p>
-            <button hlmBtn variant="outline" type="button" (click)="clearFilters()">
-              Clear filters
-            </button>
+            <app-no-matches
+              message="No invitations match the filters."
+              (clearFilters)="clearFilters()"
+            />
           } @else {
             <p>No invitations yet.</p>
           }

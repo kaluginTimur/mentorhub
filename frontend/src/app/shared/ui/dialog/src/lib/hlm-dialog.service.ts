@@ -6,6 +6,7 @@ import {
   BrnDialogService,
   cssClassesToArray,
 } from '@spartan-ng/brain/dialog';
+import { holdDialogFocus } from '../../../../focus/dialog-focus';
 import { HlmDialogContent } from './hlm-dialog-content';
 import { hlmDialogOverlayClass } from './hlm-dialog-overlay';
 
@@ -38,11 +39,14 @@ export class HlmDialogService {
       },
     };
 
-    return this._brnDialogService.open<unknown, TResult>(
+    const keepFocus = holdDialogFocus();
+    const ref = this._brnDialogService.open<unknown, TResult>(
       HlmDialogContent,
       undefined,
       mergedOptions.context,
       mergedOptions,
     );
+    ref.closed$.subscribe(keepFocus);
+    return ref;
   }
 }

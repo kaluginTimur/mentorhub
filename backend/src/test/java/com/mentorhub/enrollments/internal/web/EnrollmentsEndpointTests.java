@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -705,6 +706,122 @@ class EnrollmentsEndpointTests {
         assertThat(inForeign).bodyJson().extractingPath("$.items").asArray().isEmpty();
         assertThat(inUnknown).hasStatusOk();
         assertThat(inUnknown).bodyJson().extractingPath("$.items").asArray().isEmpty();
+    }
+
+    @Test
+    @DisplayName("ENR-4.8 The enrollments of a track are searched by name or email")
+    void theEnrollmentsOfATrackAreSearchedByNameOrEmail() {
+        UUID coordinator = person("clara@x.test", "Clara", "Coordinator", UserStatus.ACTIVE, Role.COORDINATOR);
+        users.link(coordinator, "clara");
+        tracks.addCoordinator(tracks.active("SWE", "Software Engineering"), coordinator);
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID first = person("first@x.test", "Alice", "Smith", UserStatus.ACTIVE, Role.STUDENT);
+        UUID second = person("zorro@x.test", "Boris", "Jones", UserStatus.ACTIVE, Role.STUDENT);
+        UUID third = person("third@x.test", "Cleo", "Nolan", UserStatus.ACTIVE, Role.STUDENT);
+        enrollments.enroll(first, track, admin, START);
+        enrollments.end(enrollments.enroll(second, track, admin, START), LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        enrollments.enroll(third, track, admin, START);
+
+        assertThat(listedStudents(track, "q=lic", "clara")).containsExactly(first.toString());
+        assertThat(listedStudents(track, "q=orro", "clara")).containsExactly(second.toString());
+    }
+
+    @Test
+    @DisplayName("ENR-4.9 The status, the cohort and the search narrow the enrollments together")
+    void theStatusTheCohortAndTheSearchNarrowTheEnrollmentsTogether() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID cohort = cohorts.create(track, "Spring", START);
+        UUID active = person("one@x.test", "Alex", "Adams", UserStatus.ACTIVE, Role.STUDENT);
+        UUID ended = person("two@x.test", "Alex", "Brown", UserStatus.ACTIVE, Role.STUDENT);
+        UUID otherName = person("three@x.test", "Boris", "Clark", UserStatus.ACTIVE, Role.STUDENT);
+        UUID withoutCohort = person("four@x.test", "Alex", "Davis", UserStatus.ACTIVE, Role.STUDENT);
+        LocalDate end = LocalDate.of(2026, 11, 1);
+        cohorts.put(enrollments.enroll(active, track, admin, START), cohort);
+        UUID endedEnrollment = enrollments.enroll(ended, track, admin, START);
+        cohorts.put(endedEnrollment, cohort);
+        enrollments.end(endedEnrollment, end, "GRADUATED", admin);
+        UUID otherNameEnrollment = enrollments.enroll(otherName, track, admin, START);
+        cohorts.put(otherNameEnrollment, cohort);
+        enrollments.end(otherNameEnrollment, end, "GRADUATED", admin);
+        enrollments.end(enrollments.enroll(withoutCohort, track, admin, START), end, "WITHDRAWN", admin);
+
+        assertThat(listedStudents(track, "status=ACTIVE", "admin")).containsExactly(active.toString());
+        assertThat(listedStudents(track, "status=ENDED", "admin"))
+                .containsExactlyInAnyOrder(ended.toString(), otherName.toString(), withoutCohort.toString());
+        assertThat(listedStudents(track, "status=ENDED&cohortId=" + cohort + "&q=Alex", "admin"))
+                .containsExactly(ended.toString());
+    }
+
+    @Test
+    @DisplayName("ENR-4.10 The active enrollments come last in the order by the end date")
+    void theActiveEnrollmentsComeLastInTheOrderByTheEndDate() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        // The active ones are first by name, and the ended ones are in neither date order by name.
+        UUID activeFirst = person("anna@x.test", "Anna", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID activeSecond = person("boris@x.test", "Boris", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID earliest = person("cleo@x.test", "Cleo", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID latestFirst = person("dina@x.test", "Dina", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID latestSecond = person("emil@x.test", "Emil", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        // Enrolled in reverse order, so the order of one date is the names'.
+        enrollments.end(
+                enrollments.enroll(latestSecond, track, admin, START), LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        enrollments.end(
+                enrollments.enroll(latestFirst, track, admin, START), LocalDate.of(2026, 11, 1), "GRADUATED", admin);
+        enrollments.end(
+                enrollments.enroll(earliest, track, admin, START), LocalDate.of(2026, 10, 1), "WITHDRAWN", admin);
+        enrollments.enroll(activeSecond, track, admin, START);
+        enrollments.enroll(activeFirst, track, admin, START);
+
+        assertThat(listedStudents(track, "sort=END_DATE&direction=DESC", "admin"))
+                .containsExactly(
+                        latestFirst.toString(),
+                        latestSecond.toString(),
+                        earliest.toString(),
+                        activeFirst.toString(),
+                        activeSecond.toString());
+        assertThat(listedStudents(track, "sort=END_DATE&direction=ASC", "admin"))
+                .containsExactly(
+                        earliest.toString(),
+                        latestFirst.toString(),
+                        latestSecond.toString(),
+                        activeFirst.toString(),
+                        activeSecond.toString());
+    }
+
+    @Test
+    @DisplayName("ENR-4.11 The order applies to the whole list, in either direction")
+    void theOrderAppliesToTheWholeListInEitherDirection() {
+        UUID track = tracks.active("QA", "Quality Assurance");
+        UUID anna = person("anna@x.test", "Anna", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID boris = person("boris@x.test", "Boris", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID cleo = person("cleo@x.test", "Cleo", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        UUID dan = person("dan@x.test", "Dan", "Student", UserStatus.ACTIVE, Role.STUDENT);
+        // Anna and Boris started on one day, between Dan and Cleo.
+        enrollments.enroll(boris, track, admin, START);
+        enrollments.enroll(anna, track, admin, START);
+        enrollments.enroll(cleo, track, admin, START.plusDays(7));
+        enrollments.enroll(dan, track, admin, START.minusDays(7));
+
+        assertThat(listedOnTwoPages(track, "sort=START_DATE&direction=DESC"))
+                .containsExactly(cleo.toString(), anna.toString(), boris.toString(), dan.toString());
+        assertThat(listedOnTwoPages(track, "sort=START_DATE&direction=ASC"))
+                .containsExactly(dan.toString(), anna.toString(), boris.toString(), cleo.toString());
+        assertThat(listedOnTwoPages(track, "sort=STUDENT&direction=DESC"))
+                .containsExactly(dan.toString(), cleo.toString(), boris.toString(), anna.toString());
+    }
+
+    private List<String> listedStudents(UUID track, String query, String caller) {
+        MvcTestResult result = send(HttpMethod.GET, "/api/v1/tracks/" + track + "/enrollments?" + query, "", caller);
+        assertThat(result).hasStatusOk();
+        return JsonPath.read(
+                new String(result.getResponse().getContentAsByteArray(), StandardCharsets.UTF_8),
+                "$.items[*].student.id");
+    }
+
+    private List<String> listedOnTwoPages(UUID track, String order) {
+        return Stream.of(0, 1)
+                .flatMap(page -> listedStudents(track, order + "&size=2&page=" + page, "admin").stream())
+                .toList();
     }
 
     private static String enrollBody(UUID student, UUID cohort) {

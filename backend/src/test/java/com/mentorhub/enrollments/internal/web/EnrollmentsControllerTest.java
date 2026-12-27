@@ -10,12 +10,15 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.mentorhub.enrollments.internal.domain.EnrollmentSort;
 import com.mentorhub.enrollments.internal.domain.EnrollmentStatus;
 import com.mentorhub.enrollments.internal.service.CorrectedStudentItem;
 import com.mentorhub.enrollments.internal.service.EnrollmentService;
 import com.mentorhub.enrollments.internal.service.NamedCohort;
 import com.mentorhub.enrollments.internal.service.NewStudentEnrollmentItem;
 import com.mentorhub.enrollments.internal.service.TrackEnrollmentItem;
+import com.mentorhub.enrollments.internal.service.TrackEnrollmentQuery;
+import com.mentorhub.shared.ResultPage;
 import com.mentorhub.support.ControllerSliceTest;
 import com.mentorhub.users.DirectoryUser;
 import com.mentorhub.users.Permission;
@@ -85,6 +88,71 @@ class EnrollmentsControllerTest {
                 HttpStatus.BAD_REQUEST,
                 Problems.VALIDATION_FAILED);
         verifyNoInteractions(enrollments);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status=active", "status=GONE", "sort=NAME", "direction=desc", "direction=DOWN"})
+    void listTrackEnrollmentsRejectsUnknownValues(String parameter) {
+        MvcTestResult result = mvc.get()
+                .uri("/api/v1/tracks/" + TRACK_ID + "/enrollments?" + parameter)
+                .with(reader())
+                .exchange();
+
+        assertProblem(result, HttpStatus.BAD_REQUEST, Problems.VALIDATION_FAILED);
+        assertThat(result)
+                .bodyJson()
+                .extractingPath("$.errors[*].field")
+                .asArray()
+                .containsExactly(parameter.substring(0, parameter.indexOf('=')));
+        verifyNoInteractions(enrollments);
+    }
+
+    @Test
+    void listTrackEnrollmentsPassesTheFiltersTheOrderAndThePage() {
+        UUID mentor = UUID.randomUUID();
+        given(enrollments.listOfTrack(any(), any())).willReturn(new ResultPage<>(List.of(), 2, 10, 0));
+
+        assertThat(mvc.get()
+                        .uri("/api/v1/tracks/" + TRACK_ID + "/enrollments?q= ivan &status=ENDED&mentor=" + mentor
+                                + "&cohortId=" + COHORT_ID + "&sort=END_DATE&direction=DESC&page=2&size=10")
+                        .with(reader())
+                        .exchange())
+                .hasStatusOk();
+
+        then(enrollments)
+                .should()
+                .listOfTrack(
+                        TRACK_ID,
+                        new TrackEnrollmentQuery(
+                                " ivan ",
+                                EnrollmentStatus.ENDED,
+                                mentor,
+                                COHORT_ID,
+                                EnrollmentSort.END_DATE,
+                                true,
+                                2,
+                                10));
+    }
+
+    @Test
+    void listTrackEnrollmentsIsByTheStudentAscendingByDefault() {
+        given(enrollments.listOfTrack(any(), any())).willReturn(new ResultPage<>(List.of(), 0, 25, 0));
+
+        assertThat(mvc.get()
+                        .uri("/api/v1/tracks/" + TRACK_ID + "/enrollments")
+                        .with(reader())
+                        .exchange())
+                .hasStatusOk();
+
+        then(enrollments)
+                .should()
+                .listOfTrack(
+                        TRACK_ID,
+                        new TrackEnrollmentQuery(null, null, null, null, EnrollmentSort.STUDENT, false, 0, 25));
+    }
+
+    static RequestPostProcessor reader() {
+        return TestAuthentications.activeUser(CALLER_ID, Permission.ENROLLMENTS_READ);
     }
 
     static RequestPostProcessor withoutTheEnrollmentPermissions() {
